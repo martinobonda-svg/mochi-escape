@@ -61,3 +61,52 @@
 #panelArt:after{content:'';position:absolute;inset:3px;background:var(--seal) center/contain no-repeat}
 #travelLoad:not([hidden]){display:grid;place-content:center;justify-items:center;gap:12px;position:fixed;inset:0;z-index:30;color:#fff4d6;text-shadow:0 2px 4px #302532;background:linear-gradient(#172b39bb,#24333ed9),url(islands/horizon-0.webp) center/cover;font:700 1.4rem Georgia,serif}#travelLoad progress{width:95px;accent-color:#f4c581}
 @media(prefers-reduced-motion:reduce){.bookSpread{transform:none}.arrival-gate{animation:none}}
+
+/* Scenic confirmations use the level painting from edge to edge. */
+#panel[open]:not([data-kind=plain]){
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;margin:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;isolation:isolate;
+  padding: max(12px,env(safe-area-inset-top)) 5vw max(14px,env(safe-area-inset-bottom));overflow:auto;
+  border:0;border-radius:0;box-shadow:none;color:#fff8da;background-color:#193237;
+  background-image:linear-gradient(0deg,#081e24ec 0%,#0b232ce6 27%,#102932b8 48%,transparent 79%),
+    radial-gradient(ellipse at 46% 24%,transparent 18%,#112b3c59 82%),var(--vista);
+  background-position:center;background-size:cover;text-align:center;
+}
+#panel:not([data-kind=plain]) #panelArt{
+  flex:none;width:min(49vw,27dvh,240px);height:min(49vw,27dvh,240px);
+  margin:0 0 clamp(5px,1.4dvh,16px);border:0;border-radius:0;
+  background:radial-gradient(ellipse at 50% 88%,#0721298c 0%,transparent 50%);
+}
+#panel:not([data-kind=plain]) #panelArt::after{inset:0;filter:drop-shadow(0 4px 4px #12292799);animation:relic-settle .34s ease-out}
+@keyframes relic-settle{from{transform:translateY(7px);opacity:.35}}
+#panel:not([data-kind=plain]) #panelTitle{
+  max-width:19ch;margin:0;text-wrap:balance;color:#fff6d8;font:700 clamp(25px,7vmin,42px)/1.05 Georgia,serif;
+  text-shadow:0 2px 4px #0a2028;
+}
+#panel:not([data-kind=plain]) #panelBody{
+  max-width:34ch;background:none;border:0;box-shadow:none;color:#fbf6e5;padding:0;margin:10px 0 0;
+  font-size:clamp(15px,3.8vmin,19px);line-height:1.38;text-wrap:balance;text-shadow:0 1px 4px #081a24;
+}
+#panel[data-kind=win] #panelArt{display:none}
+#panel[data-kind=win] #panelBody{display:contents}
+#panel[data-kind=win] #panelBody img{order:-1;width:min(48vw,25dvh,200px);margin:0 auto 8px;filter:drop-shadow(0 6px 5px #09252aa1)}
+#panel[data-kind=win] #panelBody p{margin:12px auto 0;max-width:32ch}
+#panel[data-kind=win] #panelBody p::before{content:'';display:inline-block;vertical-align:middle;width:27px;height:27px;margin-right:5px;background:var(--seal) center/contain no-repeat}
+#panel:not([data-kind=plain]) #panelActions{margin-top:clamp(16px,3dvh,30px);gap:10px}
+#panel:not([data-kind=plain]) #panelActions button{min-height:46px;min-width:min(32vw,150px);border:1px solid #9cbba5;background:linear-gradient(150deg,#365a55,#1b383a);color:#fffae6;text-shadow:0 1px #183433;box-shadow:inset 0 1px #a7c3a399,0 3px 6px #03192288}
+#panel:not([data-kind=plain]) #panelActions button:last-child{color:#213c37;text-shadow:none;background:linear-gradient(155deg,#fff0ad,#edbc63);border-color:#efdc9b}
+@media(max-height:430px){#panel:not([data-kind=plain]) #panelArt{width:18dvh;height:18dvh}}
+@media(prefers-reduced-motion:reduce){#panel:not([data-kind=plain]) #panelArt::after{animation:none}}
+
+/* The fitting bench, window light and foreground velvet form one room. */
+#home[data-tab=tailor]{background:#143c39 url(islands/atelier-013.webp) center 55%/cover no-repeat}
+#home[data-tab=tailor] .workshop-props{display:none}
+#home[data-tab=tailor] h1{background:radial-gradient(ellipse,#183a33df 26%,transparent 73%);color:#fff1c6;border:0;border-radius:0;box-shadow:none;text-shadow:0 2px 4px #102d24}
+#home[data-tab=tailor] #room{width:min(100%,580px);padding:0 2vw 4px;align-self:end;margin:auto auto 0}
+#home[data-tab=tailor] .atelier,#home[data-tab=tailor] .fitting{background:transparent;border:0;box-shadow:none;border-radius:0}
+#home[data-tab=tailor] .fitting::before,#home[data-tab=tailor] .fitting::after,#home[data-tab=tailor] .atelier-arc{display:none}
+#home[data-tab=tailor] .fitting-fox{height:clamp(86px,23dvh,240px);filter:drop-shadow(1px 4px 2px #1c332352)}
+#home[data-tab=tailor] .ensemble{background:#143c34ed;color:#fff2cc;border-color:#b5bb83;padding:3px 10px}
+#home[data-tab=tailor] .swatch,#home[data-tab=tailor] .rack-tabs button{color:#fff5d9;background:linear-gradient(145deg,#305850ef,#173e3cee);border-color:#77978a;box-shadow:inset 0 1px #9ab59a59,0 2px 4px #122a2d99}
+#home[data-tab=tailor] .swatch[aria-pressed=true],#home[data-tab=tailor] .rack-tabs button[aria-pressed=true]{background:linear-gradient(135deg,#587658,#304e42);outline:2px solid #ebc47f;outline-offset:-2px}
+@media(max-height:620px){#home[data-tab=tailor] .fitting-fox{height:19dvh}}
