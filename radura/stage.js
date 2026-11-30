@@ -168,7 +168,7 @@ async function resolveMove(serial){
       const delta=(target-facing+12)%8-4;facing=(facing+Math.sign(delta)*.5+8)%8;
       orient(Math.min(facing,8-facing),0,facing>4);await pause(42);if(sequence!==serial)return;
     }
-    cells[next].classList.add('route');stand(next);
+    cells[next].style.setProperty('--heading',({1:'90deg','-1':'-90deg',6:'180deg','-6':'0deg'})[d]);cells[next].classList.add('route');stand(next);
     for(let frame=0;frame<4;frame++){
       orient(Math.min(facing,8-facing),frame,facing>4);await pause(65);if(sequence!==serial)return;
     }
@@ -179,6 +179,7 @@ async function resolveMove(serial){
   const earned=complete===index;if(earned)journeyFrom=index;complete=Math.max(complete,index+1);save();
   Feedback.play('win');phase='ended';render();$('again').textContent='Torna al viaggio';$('message').textContent=level().friend?friends[level().friend].name+' è nella collezione!':'Runa ha raggiunto il portale!';$('pieces').hidden=true;$('again').hidden=false;$('restart').hidden=true;
   dialog(index===Radura.levels.length-1?'Il viaggio è completo!':level().friend?friends[level().friend].name+' è al sicuro!':'Portale raggiunto!');
+  $('panel').dataset.outcome=$('stage').dataset.biome;
   const portrait=new Image();portrait.src=level().friend?'assets/'+level().friend+'.webp':outfitFrame(1,0);portrait.alt='';
   const recap=document.createElement('p');recap.textContent='Percorso aperto in '+moves+(moves===1?' mossa.':' mosse.')+(earned?' Hai raccolto una gemma.':'');$('panelBody').append(portrait,recap);
   action('Al viaggio',()=>{closePanel();home()});if(index<Radura.levels.length-1)action('Livello '+(index+2),()=>{closePanel();enter(index+1)});
@@ -249,6 +250,7 @@ function tailor(){
   Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save()});
 }
 function dialog(title){
+  delete $('panel').dataset.outcome;
   $('panel').classList.remove('friendFolio');
   $('panelTitle').textContent=title;$('panelBody').replaceChildren();$('panelActions').replaceChildren();if(!$('panel').open)$('panel').showModal();
 }

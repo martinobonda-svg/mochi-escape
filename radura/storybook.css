@@ -1,0 +1,45 @@
+#stage[data-biome=forest],#panel[data-outcome=forest]{--vista:url("islands/horizon-0.webp");--door:url("islands/door-0.webp");--light:#ffe59e}
+#stage[data-biome=snow],#panel[data-outcome=snow]{--vista:url("islands/horizon-1.webp");--door:url("islands/door-1.webp");--light:#a8f3ff}
+#stage[data-biome=stars],#panel[data-outcome=stars]{--vista:url("islands/horizon-2.webp");--door:url("islands/door-2.webp");--light:#e4c3ff}
+#stage #scene{background-image:linear-gradient(0deg,#18263255,transparent 65%),var(--vista);background-size:cover;background-position:center}
+#stage #scene>.land{opacity:.09}
+#stage .biome-scenery{opacity:.9}
+#board .gate::before{inset:-7%;border:0;border-radius:0;background:var(--door) center/contain no-repeat;box-shadow:none;animation:none;pointer-events:none}
+#board .gate::after{content:"";inset:38% 35% 25%;border-radius:50%;background:radial-gradient(ellipse,#fff9,transparent 72%);animation:door-breathe 2.6s ease-in-out infinite;pointer-events:none}
+#board .gate.arriving::after{animation:door-bloom .55s ease-out both}
+@keyframes door-breathe{50%{opacity:.3;transform:scale(.7)}}
+@keyframes door-bloom{from{opacity:1;transform:scale(.6)}to{opacity:0;transform:scale(3)}}
+#home #tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;position:relative}
+#tabs .nav-charm{display:block;width:auto;height:clamp(24px,4.1dvh,38px);object-fit:contain}
+#tabs [aria-current=page] .nav-charm{animation:charm-settle .32s ease-out}
+@keyframes charm-settle{from{transform:translateY(3px) rotate(-8deg)}65%{transform:translateY(-1px) rotate(3deg)}}
+#home[data-tab=mochi] .bookSpread{transform-origin:9% 50%;animation:page-turn .34s ease-out both}
+@keyframes page-turn{from{transform:perspective(720px) rotateY(-8deg);opacity:.7}to{transform:perspective(720px) rotateY(0);opacity:1}}
+#home[data-tab=tailor] .fitting::before,#home[data-tab=tailor] .fitting::after{animation:draw-drape .45s ease-out both}
+.fitting::before{transform-origin:top left}.fitting::after{transform-origin:top right}
+@keyframes draw-drape{from{scale:1.55 1}to{scale:1 1}}
+.emporium{position:relative;isolation:isolate}
+.emporium::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(120deg,transparent 32%,#ffefaf36 48%,transparent 63%);animation:market-light 8s ease-in-out infinite alternate}
+@keyframes market-light{from{opacity:.15;transform:translateX(-4%)}to{opacity:.8;transform:translateX(4%)}}
+.stop.current::before{content:"";position:absolute;inset:-8px;border:2px solid #fff0aa;border-radius:inherit;pointer-events:none;animation:trail-beacon 3s ease-out infinite}
+@keyframes trail-beacon{0%,20%{opacity:0;scale:.9}35%{opacity:.8}90%,100%{opacity:0;scale:1.17}}
+#panel[data-outcome] #panelBody{background:linear-gradient(0deg,#fff0d2 5%,#fff0d2ec 29%,transparent 63%),var(--vista) center/cover;border-radius:14px;overflow:hidden;padding:5px 10px 9px}
+#panel[data-outcome] #panelBody img{filter:drop-shadow(0 3px 3px #372d3755)}
+#stage:not([hidden]) .field{animation:stage-reveal .32s ease-out}
+@keyframes stage-reveal{from{opacity:.55;transform:translateY(5px)}}
+@media(prefers-reduced-motion:reduce){
+ #board .gate::after,#tabs .nav-charm,#home .bookSpread,#home .fitting::before,#home .fitting::after,.emporium::before,.stop.current::before,#stage .field{animation:none!important}
+ .stop.current::before{opacity:0}
+}
+.cell.route:not(.gate)::after{content:"";position:absolute;inset:30%;pointer-events:none;background:radial-gradient(ellipse at 50% 70%,var(--light) 0 24%,transparent 28%),radial-gradient(circle at 20% 36%,var(--light) 0 10%,transparent 13%),radial-gradient(circle at 51% 21%,var(--light) 0 11%,transparent 14%),radial-gradient(circle at 81% 36%,var(--light) 0 10%,transparent 13%);transform:rotate(var(--heading));opacity:.8}
+[data-mark="1"]{--fabric:url("islands/felt-1.webp")}
+[data-mark="2"]{--fabric:url("islands/felt-2.webp")}
+[data-mark="3"]{--fabric:url("islands/felt-3.webp")}
+[data-mark="4"]{--fabric:url("islands/felt-4.webp")}
+[data-mark="5"]{--fabric:url("islands/felt-5.webp")}
+[data-mark="6"]{--fabric:url("islands/felt-6.webp")}
+:is(.cell[data-tile],.unit):is([data-mark="1"],[data-mark="2"],[data-mark="3"],[data-mark="4"],[data-mark="5"],[data-mark="6"]){background:var(--fabric) center/100% 100% no-repeat;box-shadow:none}
+:is(.cell[data-tile],.unit):is([data-mark="1"],[data-mark="2"],[data-mark="3"],[data-mark="4"],[data-mark="5"],[data-mark="6"])::after{content:none}
+#mapVista::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 13% 68%,#ffe9a2b0 0 1px,transparent 3px),radial-gradient(ellipse at 84% 63%,#fff3b999 0 1px,transparent 3px),radial-gradient(ellipse at 89% 38%,#fff9e098 0 1px,transparent 3px),radial-gradient(ellipse at 9% 27%,#ffeeaebd 0 2px,transparent 4px);animation:lantern-drift 7s ease-in-out infinite alternate}
+@keyframes lantern-drift{from{opacity:.22;transform:translateY(6px)}to{opacity:.95;transform:translateY(-10px)}}
+@media(prefers-reduced-motion:reduce){#mapVista::after{animation:none;opacity:.55}}
