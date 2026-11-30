@@ -61,6 +61,7 @@ const Archipelago=(()=>{
         if(gate.hidden)continue;
         const name=(delta<0?'Torna a ':'Vai a ')+dest.name;
         gate.setAttribute('aria-label',name);gate.title=name;gate.querySelector('img').src='islands/door-'+(region+delta)+'.webp';
+        gate.onpointerdown=()=>stopMapInertia(scroll);
         gate.onclick=()=>visit(region+delta,delta<0?dest.last:dest.first);
       }
       document.getElementById('chapter').textContent=r.name+' · '+(r.first+1)+'–'+(r.last+1);
@@ -68,6 +69,13 @@ const Archipelago=(()=>{
     scroll.onscroll=schedule;redraw();
   }
 
+  function stopMapInertia(sc){
+    const y=sc.scrollTop;
+    sc.style.overflowY='hidden';
+    sc.getBoundingClientRect();
+    sc.scrollTop=y;
+    sc.style.overflowY='';
+  }
   function visit(regionIndex,levelIndex){
     const sc=document.getElementById('scrollMap'),pin=sc.querySelectorAll('.stop')[levelIndex];
     if(!pin||!regions[regionIndex])return;
