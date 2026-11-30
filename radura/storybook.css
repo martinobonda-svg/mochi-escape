@@ -164,3 +164,10 @@
 
 /* Outcome actions live in the modal while the board remains visible behind it. */
 body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibility:hidden}
+
+#panel[data-region="1"]{--ribbon-top:#f8ffff;--ribbon-base:#a5cbdc;--ribbon-edge:#7294a5}
+#panel[data-region="2"]{--ribbon-top:#e7dcfa;--ribbon-base:#ae9acb;--ribbon-edge:#79668e}
+#panel[data-region="3"]{--ribbon-top:#ffe8b5;--ribbon-base:#dc9764;--ribbon-edge:#ac7250}
+#panel[data-region="4"]{--ribbon-top:#f2d5b6;--ribbon-base:#b89186;--ribbon-edge:#896760}
+#panel[data-region="5"]{--ribbon-top:#e0f5e6;--ribbon-base:#a1c8b4;--ribbon-edge:#648c7e}
+#panel[data-variant][data-region]:not([data-region="0"]) #panelTitle{background:linear-gradient(165deg,var(--ribbon-top),var(--ribbon-base));border-color:var(--ribbon-edge);color:#342d37;text-shadow:0 1px #fff4;box-shadow:inset 0 1px 2px #fffd,0 2px var(--ribbon-edge)}

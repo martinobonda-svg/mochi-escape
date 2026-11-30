@@ -255,9 +255,11 @@ for(const kind of Object.keys(outcomeTurn)){
   try{const n=Number(localStorage.getItem('mochi-scene-'+kind));if(Number.isInteger(n)&&n>=0&&n<3)outcomeTurn[kind]=n}catch{}
 }
 function dialog(title,kind='plain'){
+  const region=$('stage').dataset.region||'0';
+  $('panel').dataset.region=region;
   if(Object.hasOwn(outcomeTurn,kind)){
     const n=outcomeTurn[kind];$('panel').dataset.variant=n;
-    $('panel').style.setProperty('--diorama','url("islands/outcome-'+kind+'-'+n+'.webp")');
+    $('panel').style.setProperty('--diorama','url("islands/outcome-'+(region==='0'?'':region+'-')+kind+'-'+n+'.webp")');
     outcomeTurn[kind]=(n+1)%3;
     try{localStorage.setItem('mochi-scene-'+kind,String(outcomeTurn[kind]))}catch{}
   }else{delete $('panel').dataset.variant;$('panel').style.removeProperty('--diorama')}
