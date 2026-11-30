@@ -37,15 +37,55 @@ if(current){data=JSON.parse(current)}else{
   }
 }complete=Math.max(0,Math.min(Radura.levels.length,parseInt(data.complete)||0));owned=coats.filter(c=>!c.price||data.owned?.includes(c.id)).map(c=>c.id);({look,hat,neck}=Wardrobe.restore(data));if(friends[data.friend]?.at<=complete)equipped=data.friend}catch{}
 function save(){try{localStorage.setItem(saveKey,JSON.stringify({complete,friend:equipped,owned,look,hat,neck}))}catch{}}
-let journeyFrom=null;
+let journeyFrom=null,mapRegion=Archipelago.at(Math.min(complete,Radura.levels.length-1)),travelling=false;
+async function travelRegion(target,toLevel=false){
+  const region=Archipelago.regions[target];if(travelling||!region||region.first>complete||target===mapRegion)return;
+  const from=mapRegion;
+  travelling=true;const veil=document.createElement('div');veil.className='journey-passage';veil.setAttribute('role','status');
+  veil.style.backgroundImage='url("islands/horizon-'+target+'.webp")';
+  veil.innerHTML='<div class="passage-departure"><img class="passage-arch" alt=""><img class="passage-traveller" alt=""><span class="passage-sparks"></span></div><strong>'+region.name+'</strong>';
+  const departure=veil.firstElementChild;departure.style.backgroundImage='url("islands/horizon-'+from+'.webp")';
+  departure.querySelector('.passage-arch').src='islands/door-'+from+'.webp';
+  departure.querySelector('.passage-traveller').src=outfitFrame(4,0);
+  const sparks=departure.querySelector('.passage-sparks');
+  for(let i=0;i<12;i++){const spark=document.createElement('i');spark.style.setProperty('--ray',i*30+'deg');sparks.append(spark)}
+  const scenes=[$('home'),$('stage')];scenes.forEach(scene=>{scene.inert=true});
+  document.body.append(veil);const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  try{await Promise.allSettled([...veil.querySelectorAll('img')].map(img=>img.decode()));veil.classList.add('crossing');
+    await pause(reduced?120:1150);mapRegion=target;journeyFrom=null;arrivalFocus=target<from?region.last:region.first;
+    if(toLevel){arrivalFocus=null;enter(region.first,null,true)}else home();
+    await veil.animate([{opacity:1},{opacity:0}],{duration:reduced?60:330}).finished;
+  }finally{veil.remove();scenes.forEach(scene=>{scene.inert=false});travelling=false;if(toLevel&&phase==='ready')explainNewBlocks()}
+}
+let arrivalFocus=null;
 let index=0,bonus=0,powerUsed=false,guestPosition=null;
 const guest=document.createElement('img');guest.className='friend';guest.hidden=true;
+const attemptKey='mochi-attempt-24';
+function discardAttempt(){try{localStorage.removeItem(attemptKey)}catch{}}
+function rememberAttempt(){
+  if(phase!=='ready')return;
+  const previous=lastMove?{...lastMove,spent:[...lastMove.spent]}:null;
+  try{localStorage.setItem(attemptKey,JSON.stringify({index,complete,board,chosen,moves,spent:[...spent],bonus,powerUsed,lastMove:previous}))}catch{}
+}
+function readAttempt(){
+  try{
+    const state=JSON.parse(localStorage.getItem(attemptKey));
+    if(!state||state.complete!==complete||!Number.isInteger(state.index)||state.index<0||state.index>complete)return null;
+    const level=Radura.levels[state.index];if(!level)return null;
+    function valid(step){
+      return step&&Array.isArray(step.board)&&step.board.length===36&&step.board.every((v,i)=>Number.isInteger(v)&&v>=-1&&v<=10&&(v===-1)===(level.initial[i]===-1))
+        &&Number.isInteger(step.moves)&&step.moves>=0&&step.moves<=6&&Number.isInteger(step.chosen)&&step.chosen>=0&&step.chosen<3
+        &&Array.isArray(step.spent)&&step.spent.length<=2&&step.spent.every(i=>Number.isInteger(i)&&i>=0&&i<3)&&!step.spent.includes(step.chosen);
+    }
+    return valid(state)&&(state.lastMove===null||valid(state.lastMove))&&[0,1].includes(state.bonus)&&typeof state.powerUsed==='boolean'?state:null;
+  }catch{return null}
+}
 function level(){return Radura.level}
 function goal(){return level().friend?'Trova '+friends[level().friend].name:'Al portale'}
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 for(let i=0;i<36;i++){
   const cell=document.createElement('button');cell.className='cell';cell.dataset.index=i;
-  cell.onclick=()=>play(i);cells.push(cell);$('board').append(cell);
+  cell.onclick=()=>phase==='ready'&&!breaking&&fieldNotes[board[i]]?explainBlocks([board[i]]):play(i);cells.push(cell);$('board').append(cell);
 }
 $('board').append(guest,hero);
 function outfitFrame(angle,gait){return Wardrobe.frame({look,hat,neck},angle,gait)}
@@ -56,7 +96,7 @@ function stand(i){
 }
 function choose(i){
   if(phase!=='ready'||spent.has(i))return;
-  if(chosen!==i)Feedback.play('select');chosen=i;buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+  if(chosen!==i)Feedback.play('select');chosen=i;rememberAttempt();buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
 }
 function buildPieces(){buttons.length=0;$('pieces').replaceChildren();for(const [i,shape] of level().shapes.entries()){
   const button=document.createElement('button'),pattern=document.createElement('span');
@@ -65,7 +105,7 @@ function buildPieces(){buttons.length=0;$('pieces').replaceChildren();for(const 
   button.append(pattern);button.style.touchAction='none';button.onclick=()=>choose(i);
   button.onpointerdown=e=>{
     if(drag||phase!=='ready'||spent.has(i)||breaking)return;
-    choose(i);const r=$('board').getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,card:e.target.closest('.portraitCard'),originX:e.clientX,originY:e.clientY,rect:r,slot:i,anchor:-1,request:0,active:false};
+    choose(i);const r=$('board').getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,originX:e.clientX,originY:e.clientY,rect:r,slot:i,anchor:-1,request:0,active:false};
     button.setPointerCapture(e.pointerId);
   };
   button.onpointermove=e=>{
@@ -107,18 +147,23 @@ function render(){
     cell.setAttribute('aria-label','Riga '+(Math.floor(i/6)+1)+', colonna '+(i%6+1)+', '+(board[i]===-1?'fuori dal sentiero':board[i]>=6?['roccia','crosta di cenere','crosta incrinata','radici','loti gemelli'][board[i]-6]:board[i]?'occupata':i===level().exit?'portale':i===level().start?'Lea':i===level().friendCell?friends[level().friend].name:'libera'));
   });
   buttons.forEach((b,i)=>{b.disabled=spent.has(i)||phase!=='ready';b.setAttribute('aria-pressed',String(i===chosen))});
+  rememberAttempt();
   $('counter').textContent='Livello '+(index+1)+' · '+(6+bonus-moves)+' mosse';
   $('support').dataset.active=equipped?'yes':'no';$('support').innerHTML=equipped?'<img src="assets/'+equipped+'.webp" alt="'+friends[equipped].name+'">':'♧';
   $('support').disabled=phase!=='ready';
   $('leave').disabled=phase==='moving'||phase==='walking';
 
 }
-function reset(){
+function reset(resume=null){
   sequence++;endDrag();cells.forEach(c=>c.classList.remove('arriving'));lastMove=null;breaking=false;bonus=0;powerUsed=false;guestPosition=level().friendCell??null;
   hero.classList.remove('enterPortal');guest.classList.remove('enterPortal');
   guest.hidden=!level().friend;if(level().friend){guest.src='assets/'+level().friend+'.webp';guest.alt=friends[level().friend].name;placeGuest(guestPosition)}
   $('stageTitle').textContent=level().title;
   board=level().initial.slice();chosen=0;moves=0;spent=new Set();phase='ready';
+  if(resume){
+    board=resume.board;chosen=resume.chosen;moves=resume.moves;spent=new Set(resume.spent);bonus=resume.bonus;powerUsed=resume.powerUsed;
+    lastMove=resume.lastMove?{...resume.lastMove,spent:new Set(resume.lastMove.spent)}:null;
+  }
   hero.classList.remove('walking');orient(1,0);stand(level().start);render();
   $('pieces').hidden=false;$('again').hidden=true;$('hint').hidden=false;$('restart').hidden=false;
   $('message').textContent=level().friend?'Accompagna '+friends[level().friend].name+' al portale.':index===0?'Posa il pezzo singolo e completa la riga per aprire il sentiero.':index===15?'Libera una linea accanto alle radici per scioglierle.':index===35?'Completa due linee sulla crosta di cenere per spezzarla.':index===55?'Libera un loto gemello per farli fiorire tutti.':'';
@@ -144,6 +189,12 @@ async function play(i){
   for(const k of Radura.fit(board,chosen,i)){delete cells[k].dataset.visual;cells[k].dataset.tile=1;paintTile(cells[k],[1,2,4][chosen])}
   Feedback.play(result.clear.size?'clear':'place');
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){for(const k of Radura.fit(board,chosen,i))if(!result.clear.has(k))cells[k].animate([{transform:'scale(.82)'},{transform:'scale(1.04)',offset:.65},{transform:'scale(1)'}],{duration:200})}
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+    for(let k=0;k<board.length;k++)if(board[k]>=7&&result.next[k]!==board[k]){
+      const fx=document.createElement('i');fx.className='block-release';fx.textContent=board[k]===10?'✿':board[k]===9?'❧':'✧';cells[k].append(fx);
+      fx.animate([{opacity:1,transform:'scale(.6)'},{opacity:.95,offset:.36},{opacity:0,transform:'translateY(-45%) rotate(22deg) scale(1.4)'}],{duration:360}).finished.finally(()=>fx.remove());
+    }
+  }
   StoryArt.clear(cells,result.clear);
   board=result.next;
   for(const k of result.clear){cells[k].animate([{opacity:1},{opacity:.1}],{duration:180})}
@@ -155,7 +206,7 @@ async function resolveMove(serial){
   const route=Radura.path(board);
   if(moves===0||!route.length){
     if(moves>=6+bonus||!buttons.some((_,j)=>!spent.has(j)&&board.some((_,k)=>Radura.fit(board,j,k)))){
-      Feedback.play('lost');phase='lost';$('leave').disabled=false;$('again').textContent='Riprova';$('pieces').hidden=true;$('again').hidden=false;$('hint').hidden=true;$('restart').hidden=true;$('message').textContent='La strada è ancora chiusa.';dialog('Sentiero chiuso', 'lost');$('panelBody').textContent=moves>=6+bonus?'Hai esaurito le mosse.':'Nessun pezzo disponibile entra nel tavoliere.';action('Al viaggio',()=>{closePanel();home()});action('Riprova',()=>{closePanel();reset()});
+      discardAttempt();Feedback.play('lost');phase='lost';$('leave').disabled=false;$('again').textContent='Riprova';$('pieces').hidden=true;$('again').hidden=false;$('hint').hidden=true;$('restart').hidden=true;$('message').textContent='La strada è ancora chiusa.';dialog('Sentiero chiuso', 'lost');$('panelBody').textContent=moves>=6+bonus?'Hai esaurito le mosse.':'Nessun pezzo disponibile entra nel tavoliere.';action('Al viaggio',()=>{closePanel();home()});action('Riprova',()=>{closePanel();reset()});
     }else{phase='ready';render();$('message').textContent=''}
     return;
   }
@@ -177,8 +228,18 @@ async function resolveMove(serial){
   cells[level().exit].classList.add('arriving');hero.classList.add('enterPortal');
   if(together){placeGuest(level().exit);await pause(250);if(sequence!==serial)return;guest.classList.add('enterPortal')}
   await pause(350);if(sequence!==serial)return;
-  const earned=complete===index;if(earned)journeyFrom=index;complete=Math.max(complete,index+1);save();
-  Feedback.play('win');phase='ended';render();$('again').textContent='Torna al viaggio';$('message').textContent=level().friend?friends[level().friend].name+' è nella collezione!':'Lea ha raggiunto il portale!';$('pieces').hidden=true;$('again').hidden=false;$('restart').hidden=true;
+  const earned=complete===index;if(earned&&level().friend){rescued.add(level().friend);storeList('mochi-book-reveals',rescued)}if(earned)journeyFrom=index;complete=Math.max(complete,index+1);save();
+  discardAttempt();Feedback.play('win');phase='ended';render();$('again').textContent='Torna al viaggio';$('message').textContent=level().friend?friends[level().friend].name+' è nella collezione!':'Lea ha raggiunto il portale!';$('pieces').hidden=true;$('again').hidden=false;$('restart').hidden=true;
+  const nextRegion=Archipelago.at(index+1);
+  if(nextRegion>=0&&nextRegion!==Archipelago.at(index)){
+    const region=Archipelago.regions[nextRegion];let n=0;
+    try{n=(Number(localStorage.getItem('mochi-gate-scene'))||0)%3;localStorage.setItem('mochi-gate-scene',String((n+1)%3))}catch{}
+    dialog(['Oltre la soglia','Un nuovo sentiero','La porta si risveglia'][n],'win',{region:nextRegion,variant:n});
+    $('panel').dataset.crossing=nextRegion;
+    $('panelBody').textContent=['Lea scorge il prossimo sentiero.','Una luce filtra dalle pietre.','Le rune tornano a brillare.'][n]+' '+region.name+' ti aspetta.';
+    action('Esplora la mappa',()=>{closePanel();travelRegion(nextRegion)});
+    action('Attraversa il portale',()=>{closePanel();travelRegion(nextRegion,true)});return;
+  }
   dialog(index===Radura.levels.length-1?'Il viaggio è completo!':level().friend?friends[level().friend].name+' è al sicuro!':'Via libera!', 'win');
   $('panel').dataset.outcome=$('stage').dataset.biome;
   const recap=document.createElement('p');recap.textContent='Percorso aperto in '+moves+(moves===1?' mossa.':' mosse.')+(earned?' Hai raccolto una gemma.':'');$('panelBody').append(recap);
@@ -211,11 +272,37 @@ $('hint').onclick=()=>{
   if(!move){$('message').textContent='Prova a liberare una linea vicino al portale.';return}
   choose(move[0]);cells.forEach(c=>c.classList.remove('suggest'));cells[move[1]].classList.add('suggest');$('message').textContent='Tocca la casella illuminata.';
 };
-function enter(i){
+const fieldNotes={
+  6:['Masso','Le righe complete lasciano il masso al suo posto. Apri un sentiero intorno alla pietra.'],
+  7:['Crosta di cenere','Completa una riga o una colonna che attraversa la crosta. Il primo colpo la incrina, il secondo la libera.'],
+  8:['Crosta incrinata','Completa ancora una linea che passa da questa casella per liberarla.'],
+  9:['Radici','Completa una linea che passa sulle radici oppure elimina una tessera a contatto con loro, sopra, sotto o di lato.'],
+  10:['Loti gemelli','Completa una linea con un loto. Tutti i loti del tavoliere si aprono insieme e liberano le loro caselle.']
+};
+function readList(key){try{const a=JSON.parse(localStorage.getItem(key));return new Set(Array.isArray(a)?a:[])}catch{return new Set()}}
+function storeList(key,set){try{localStorage.setItem(key,JSON.stringify([...set]))}catch{}}
+const learned=readList('mochi-known-blocks'),rescued=readList('mochi-book-reveals');
+function explainBlocks(types){
+  if(!types.length)return;
+  dialog(types.length===1?fieldNotes[types[0]][0]:'Sul sentiero');
+  for(const id of types){
+    const note=document.createElement('div');note.className='field-note';
+    const sample=cells[board.indexOf(id)];
+    const tile=document.createElement('span');tile.className='note-tile';tile.dataset.type=id;tile.textContent=({6:'◆',7:'▧',8:'ϟ',9:'⌁',10:'✿'})[id];
+    if(sample){const bg=getComputedStyle(sample).backgroundImage;if(bg.includes('url(')){tile.style.backgroundImage=bg;tile.textContent=''}}
+    const text=document.createElement('span');text.innerHTML='<strong>'+fieldNotes[id][0]+'</strong>'+fieldNotes[id][1];note.append(tile,text);$('panelBody').append(note);
+  }
+  action('Ho capito',()=>{for(const id of types)learned.add(id===8?7:id);storeList('mochi-known-blocks',learned);closePanel();
+    if(!matchMedia('(prefers-reduced-motion:reduce)').matches)cells.forEach((c,i)=>{if(types.includes(board[i]))c.animate([{outline:'3px solid #fff1a1'},{outline:'3px solid transparent'}],{duration:800})});
+  });
+}
+function explainNewBlocks(){explainBlocks([...new Set(board.filter(n=>fieldNotes[n]&&!learned.has(n===8?7:n)))])}
+function enter(i,resume=null,deferNotes=false){
   if(i>complete||!Radura.levels[i])return;
-  index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars'][level().biome];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();Voyage.stage();reset();loadScene();
+  mapRegion=Archipelago.at(i);index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars'][level().biome];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();Voyage.stage();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
 }
 function home(){
+  if(phase&&phase!=='home')discardAttempt();
   loadSerial++;$('travelLoad').hidden=true;
   sequence++;phase='home';endDrag();$('stage').hidden=true;$('home').hidden=false;tab('home');
 }
@@ -232,14 +319,25 @@ function tab(name){
     friendCards($('roomContent'),false,()=>tab('mochi'));return;
   }
   $('trail').replaceChildren();const current=Math.min(Radura.levels.length-1,complete);
-  Radura.levels.forEach((l,i)=>{
+  const region=Archipelago.regions[mapRegion],focus=arrivalFocus??Math.max(region.first,Math.min(current,region.last));arrivalFocus=null;$('trail').dataset.region=mapRegion;
+  Radura.levels.forEach((l,i)=>{if(i<region.first||i>region.last)return;
     const btn=document.createElement('button');btn.className='stop';btn.textContent=i+1;btn.disabled=i>complete;
     btn.setAttribute('aria-label','Livello '+(i+1)+' · '+l.title);
     if(i<complete)btn.classList.add('cleared');if(Radura.levels[i+1]?.region!==l.region)btn.classList.add('crossing');
-    if(i===current){btn.classList.add('current');const pip=new Image();pip.src=outfitFrame(1,0);pip.alt='Lea';btn.append(pip)}
+    if(i===focus){btn.classList.add('current');const pip=new Image();pip.src=outfitFrame(1,0);pip.alt='Lea';btn.append(pip)}
     btn.onclick=()=>enter(i);$('trail').append(btn);
   });
-  Archipelago.map();requestAnimationFrame(()=>{if($('scrollMap').hidden)return;const map=$('scrollMap');const stops=$('trail').querySelectorAll('.stop'),offset=i=>stops[i].offsetTop-map.clientHeight*.63;map.scrollTop=offset(journeyFrom??current);if(journeyFrom!==null){Archipelago.advance(stops[journeyFrom],stops[current],outfitFrame);journeyFrom=null;map.scrollTo({top:offset(current),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})}});
+  Archipelago.map();requestAnimationFrame(()=>{
+    if($('scrollMap').hidden||Number($('trail').dataset.region)!==mapRegion)return;
+    const sc=$('scrollMap'),pins=$('trail').querySelectorAll('.stop'),dest=focus;
+    const pin=i=>pins[i-region.first],offset=i=>pin(i).offsetTop-sc.clientHeight*.58;
+    if(!pin(dest))return;
+    const from=journeyFrom;journeyFrom=null;
+    if(from!=null&&from>=region.first&&from<=region.last&&dest!==from){
+      sc.scrollTop=offset(from);Archipelago.advance(pin(from),pin(dest),outfitFrame);
+      sc.scrollTo({top:offset(dest),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+    }else sc.scrollTop=offset(dest);
+  });
 }
 function emporium(){
   $('roomTitle').textContent='Il bazar del viaggio';
@@ -254,14 +352,17 @@ const outcomeTurn={win:0,lost:0};
 for(const kind of Object.keys(outcomeTurn)){
   try{const n=Number(localStorage.getItem('mochi-scene-'+kind));if(Number.isInteger(n)&&n>=0&&n<3)outcomeTurn[kind]=n}catch{}
 }
-function dialog(title,kind='plain'){
-  const region=$('stage').dataset.region||'0';
+function dialog(title,kind='plain',scene=null){
+  delete $('panel').dataset.crossing;
+  const region=String(scene?.region??$('stage').dataset.region??0);
   $('panel').dataset.region=region;
   if(Object.hasOwn(outcomeTurn,kind)){
-    const n=outcomeTurn[kind];$('panel').dataset.variant=n;
+    const n=scene?.variant??outcomeTurn[kind];$('panel').dataset.variant=n;
     $('panel').style.setProperty('--diorama','url("islands/outcome-'+(region==='0'?'':region+'-')+kind+'-'+n+'.webp")');
-    outcomeTurn[kind]=(n+1)%3;
-    try{localStorage.setItem('mochi-scene-'+kind,String(outcomeTurn[kind]))}catch{}
+    if(!scene){
+      outcomeTurn[kind]=(n+1)%3;
+      try{localStorage.setItem('mochi-scene-'+kind,String(outcomeTurn[kind]))}catch{}
+    }
   }else{delete $('panel').dataset.variant;$('panel').style.removeProperty('--diorama')}
   $('panel').dataset.kind=kind;
   $('panel').style.setProperty('--vista',$('stage').style.getPropertyValue('--vista')||'url("islands/horizon-0.webp")');
@@ -281,13 +382,21 @@ function friendCards(container,inLevel,refresh){
   const perPage=4,count=Math.ceil(cast.length/perPage);
   const list=document.createElement('div');list.className=inLevel?'supportList':'bookSpread';container.append(list);
   const visible=inLevel?cast:cast.slice(albumPage*perPage,(albumPage+1)*perPage);
-  function makeCard([id,f]){
+  function makeCard([id,f],preview=false){
     const locked=f.at>complete,card=document.createElement('button');
     card.className=inLevel?'friendCard':'friendCard portraitCard';
     card.disabled=inLevel&&(locked||powerUsed);
     card.setAttribute('aria-pressed',String(id===equipped));card.dataset.locked=String(locked);
     card.innerHTML='<img src="assets/'+id+'.webp" alt=""><span><strong>'+f.name+'</strong><small>'+(locked?'Livello '+f.at:id===equipped?'In squadra':f.ability)+'</small></span>';
     card.setAttribute('aria-label',f.name+' · '+(locked?'Da salvare al livello '+f.at:f.ability));
+    if(!inLevel){
+      if(locked||rescued.has(id)){
+        const seal=document.createElement('i');seal.className='friend-seal';seal.ariaHidden='true';
+        seal.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 11V8a5 5 0 0110 0v3"/><rect x="4" y="10" width="16" height="12" rx="4"/><path d="M12 15v3"/></svg>';card.append(seal);
+        if(!locked&&!preview){card.classList.add('opening-seal');requestAnimationFrame(()=>{if(card.isConnected){rescued.delete(id);storeList('mochi-book-reveals',rescued)}})}
+      }
+      if(locked)card.querySelector('small').textContent='Da liberare · Liv. '+f.at;
+    }
     card.onclick=()=>{
       if(inLevel){equipped=id;save();render();refresh();return}
       dialog(f.name);
@@ -306,7 +415,7 @@ function friendCards(container,inLevel,refresh){
     };
     return card;
   }
-  list.append(...visible.map(makeCard));
+  list.append(...visible.map(entry=>makeCard(entry)));
   if(inLevel)return;
   let start=null,drag=false,turn=null,busy=false;
   const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -319,22 +428,23 @@ function friendCards(container,inLevel,refresh){
     if(next<0||next>=count||next===albumPage)return;
     const direction=Math.sign(next-albumPage),stack=document.createElement('div');
     stack.className='turn-stack';stack.inert=true;stack.setAttribute('aria-hidden','true');
-    const side=direction>0?'right':'left',opposite=direction>0?'left':'right';
-    function face(page,half,role){
-      const plane=document.createElement('div');plane.className='bookSpread leaf-face leaf-'+half+' '+role;
-      plane.append(...cast.slice(page*perPage,(page+1)*perPage).map(makeCard));stack.append(plane);return plane;
-    }
-    face(next,side,'leaf-under');
-    const front=face(albumPage,side,'leaf-front'),back=face(next,opposite,'leaf-back');
-    list.append(stack);turn={stack,front,back,next,direction,amount:0};
+    const nextPage=document.createElement('div');nextPage.className='bookSpread paper-destination';
+    nextPage.append(...cast.slice(next*perPage,(next+1)*perPage).map(entry=>makeCard(entry,true)));
+    const curl=document.createElement('i');curl.className='paper-curl';
+    stack.append(nextPage,curl);list.append(stack);
+    turn={stack,nextPage,curl,next,direction,amount:0};
     paint(0);
   }
   function paint(amount){
     if(!turn)return;
-    turn.amount=amount;const angle=turn.direction*amount*180;
-    turn.front.style.transform='rotateY('+(-angle)+'deg)';
-    turn.back.style.transform='rotateY('+(turn.direction*180-angle)+'deg)';
-    turn.stack.style.setProperty('--shade',String(.26*Math.sin(Math.PI*amount)));
+    const {direction,nextPage,curl}=turn;
+    turn.amount=amount;
+    const edge=(direction>0?1-amount:amount)*100;
+    const bend=Math.sin(Math.PI*amount)*2.8*direction;
+    const outer=direction>0?100:0;
+    nextPage.style.clipPath='polygon('+outer+'% 0,'+(edge+bend)+'% 0,'+(edge-bend)+'% 100%,'+outer+'% 100%)';
+    curl.style.left=edge+'%';curl.style.opacity=Math.sin(Math.PI*amount);
+    curl.style.transform='translateX(-50%) skewX('+bend+'deg) scaleX('+direction+')';
   }
   function settle(commit){
     if(!turn||busy)return;
@@ -350,13 +460,19 @@ function friendCards(container,inLevel,refresh){
     }
     tick(t0);
   }
+  // A WebView can interrupt a captured drag when the app loses focus.
+  let gestureEvents=null;
+  function detachGestureEvents(){gestureEvents?.abort();gestureEvents=null}
+  function abandonGesture(){detachGestureEvents();if(!busy){start=null;drag=false;clearTurn()}}
   list.onpointerdown=e=>{
-    if(!busy&&e.isPrimary&&e.button===0){start={id:e.pointerId,x:e.clientX,y:e.clientY,card:e.target.closest('.portraitCard')};drag=false}
+    if(!busy&&e.isPrimary&&e.button===0){abandonGesture();gestureEvents=new AbortController();
+      window.addEventListener('blur',abandonGesture,{once:true,signal:gestureEvents.signal});
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)abandonGesture()},{signal:gestureEvents.signal});start={id:e.pointerId,x:e.clientX,y:e.clientY,card:e.target.closest('.portraitCard')};drag=false}
   };
   list.onpointermove=e=>{
     if(!start||e.pointerId!==start.id)return;
     const dx=e.clientX-start.x,dy=e.clientY-start.y;
-    if(!drag&&Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){start=null;return}
+    if(!drag&&Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){abandonGesture();return}
     if(!drag&&Math.abs(dx)>9){drag=true;list.setPointerCapture(e.pointerId)}
     if(!drag)return;
     prepare(albumPage-Math.sign(dx));
@@ -364,7 +480,7 @@ function friendCards(container,inLevel,refresh){
   };
   list.onpointerup=e=>{
     if(start?.id!==e.pointerId)return;
-    const dx=e.clientX-start.x,card=start.card;start=null;
+    detachGestureEvents();const dx=e.clientX-start.x,card=start.card;start=null;
     if(!drag&&e.pointerType==='touch'&&card&&card.contains(document.elementFromPoint(e.clientX,e.clientY))){
       e.preventDefault();card.click();drag=true;return;
     }
@@ -372,7 +488,7 @@ function friendCards(container,inLevel,refresh){
   };
   list.onpointercancel=list.onlostpointercapture=e=>{
     if(e.type==='lostpointercapture'&&e.target!==list)return;
-    if(start?.id!==e.pointerId)return;start=null;settle(false);
+    if(start?.id!==e.pointerId)return;abandonGesture();
   };
   list.addEventListener('click',e=>{if(busy||(drag&&e.detail>0)){e.stopImmediatePropagation();e.preventDefault()}},true);
   const nav=document.createElement('nav');nav.className='bookTabs';nav.setAttribute('aria-label','Capitoli degli amici');
@@ -417,8 +533,14 @@ $('again').onclick=()=>phase==='ended'?home():reset();$('restart').onclick=()=>{
 new ResizeObserver(()=>{if(!$('scrollMap').hidden&&!$('home').hidden)Archipelago.map()}).observe($('trail'));
 new ResizeObserver(()=>{if(!$('stage').hidden)Voyage.stage()}).observe($('stage'));
 new ResizeObserver(()=>{if(!$('stage').hidden&&Number.isInteger(position)){stand(position);if(guestPosition!=null)placeGuest(guestPosition)}}).observe($('board'));
+function exitCrossing(){
+  const target=$('panel').dataset.crossing;if(target==null)return false;
+  closePanel();travelRegion(Number(target));return true;
+}
+$('panel').addEventListener('cancel',e=>{if($('panel').dataset.crossing!=null){e.preventDefault();exitCrossing()}});
 function handleBack(){
-  if($('panel').open){closePanel();return true}
+  if(travelling)return true;
+  if($('panel').open){if(!exitCrossing())closePanel();return true}
   if(phase==='home'){if($('home').dataset.tab==='home')return false;tab('home');return true}
   if(phase==='ready')$('leave').click();
   else if(phase==='ended'||phase==='lost')home();
@@ -436,4 +558,11 @@ function loadScene(){
     clearTimeout(show);if(ticket===loadSerial)overlay.hidden=true;
   });
 }
-document.body.dataset.look=look;home();
+document.body.dataset.look=look;
+const interrupted=readAttempt();if(!interrupted)discardAttempt();home();
+if(interrupted){
+  dialog('Riprendiamo il sentiero?');
+  $('panelBody').textContent='Livello '+(interrupted.index+1)+' · '+Radura.levels[interrupted.index].title+' · '+(6+interrupted.bonus-interrupted.moves)+' mosse rimaste';
+  action('Al viaggio',()=>{discardAttempt();closePanel()});action('Riprendi',()=>{closePanel();enter(interrupted.index,interrupted)});
+  $('panel').addEventListener('close',function onClose(){if(phase==='home')discardAttempt()},{once:true});
+}
