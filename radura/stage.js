@@ -179,10 +179,9 @@ async function resolveMove(serial){
   await pause(350);if(sequence!==serial)return;
   const earned=complete===index;if(earned)journeyFrom=index;complete=Math.max(complete,index+1);save();
   Feedback.play('win');phase='ended';render();$('again').textContent='Torna al viaggio';$('message').textContent=level().friend?friends[level().friend].name+' è nella collezione!':'Lea ha raggiunto il portale!';$('pieces').hidden=true;$('again').hidden=false;$('restart').hidden=true;
-  dialog(index===Radura.levels.length-1?'Il viaggio è completo!':level().friend?friends[level().friend].name+' è al sicuro!':'Portale raggiunto!', 'win');
+  dialog(index===Radura.levels.length-1?'Il viaggio è completo!':level().friend?friends[level().friend].name+' è al sicuro!':'Via libera!', 'win');
   $('panel').dataset.outcome=$('stage').dataset.biome;
-  const portrait=new Image();portrait.src=level().friend?'assets/'+level().friend+'.webp':outfitFrame(1,0);portrait.alt='';
-  const recap=document.createElement('p');recap.textContent='Percorso aperto in '+moves+(moves===1?' mossa.':' mosse.')+(earned?' Hai raccolto una gemma.':'');$('panelBody').append(portrait,recap);
+  const recap=document.createElement('p');recap.textContent='Percorso aperto in '+moves+(moves===1?' mossa.':' mosse.')+(earned?' Hai raccolto una gemma.':'');$('panelBody').append(recap);
   action('Al viaggio',()=>{closePanel();home()});if(index<Radura.levels.length-1)action('Livello '+(index+2),()=>{closePanel();enter(index+1)});
 }
 
@@ -251,7 +250,17 @@ function emporium(){
 function tailor(){
   Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save()});
 }
+const outcomeTurn={win:0,lost:0};
+for(const kind of Object.keys(outcomeTurn)){
+  try{const n=Number(localStorage.getItem('mochi-scene-'+kind));if(Number.isInteger(n)&&n>=0&&n<3)outcomeTurn[kind]=n}catch{}
+}
 function dialog(title,kind='plain'){
+  if(Object.hasOwn(outcomeTurn,kind)){
+    const n=outcomeTurn[kind];$('panel').dataset.variant=n;
+    $('panel').style.setProperty('--diorama','url("islands/outcome-'+kind+'-'+n+'.webp")');
+    outcomeTurn[kind]=(n+1)%3;
+    try{localStorage.setItem('mochi-scene-'+kind,String(outcomeTurn[kind]))}catch{}
+  }else{delete $('panel').dataset.variant;$('panel').style.removeProperty('--diorama')}
   $('panel').dataset.kind=kind;
   $('panel').style.setProperty('--vista',$('stage').style.getPropertyValue('--vista')||'url("islands/horizon-0.webp")');
   delete $('panel').dataset.outcome;

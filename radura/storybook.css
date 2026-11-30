@@ -128,3 +128,39 @@
   outline:2px dashed #ffe09a;outline-offset:-4px;border-color:#ffd393;
 }
 #home[data-tab=tailor] .swatch[aria-pressed=true]::after{background:#fff0af;color:#3f311d;text-shadow:none}
+
+/* The silhouette of the miniature forms the top of the dialog. */
+#panel[open][data-variant]{
+  width:min(89vw,365px);padding:4px 8px 10px;overflow:auto;
+  background:none;border:0;border-radius:0;box-shadow:none;
+  filter:drop-shadow(0 5px 4px #142023a6);
+}
+#panel[data-variant] #panelArt{
+  display:block;width:min(66vw,32dvh,235px);height:min(66vw,32dvh,235px);
+  margin:0 auto -10px;background:none;z-index:1;pointer-events:none;
+}
+#panel[data-variant] #panelArt::after{background:var(--diorama) center bottom/contain no-repeat;filter:drop-shadow(1px 3px 2px #11231f66)}
+#panel[data-variant] #panelTitle{
+  position:relative;z-index:2;max-width:100%;min-width:68%;padding:10px 20px;
+  background:linear-gradient(175deg,#fff2c7,#f9ddaa 56%,#e9c283);
+  border:1px solid #a37b4d;border-radius:48% 48% 35% 32% / 17% 20% 15% 16%;
+  box-shadow:inset 0 0 0 2px #ffedbd,0 2px 1px #5b442c;
+  color:#503525;text-shadow:0 1px #fff1ca;
+}
+#panel[data-kind=win][data-variant="2"] #panelTitle{color:#ffe5a2;background:linear-gradient(160deg,#394f71,#293857);text-shadow:0 1px #14253c;box-shadow:inset 0 0 0 1px #d9b671}
+#panel[data-variant] #panelBody{display:block;margin:0;padding:9px 12px 4px;max-width:32ch;color:#fff9dc;background:radial-gradient(ellipse,#102d30ed 28%,#102d30c9 57%,transparent 77%)}
+#panel[data-variant] #panelBody p{margin:0}
+#panel[data-variant] #panelBody p::before{display:none}
+#panel[data-variant] #panelActions{margin-top:4px}
+@media(max-height:440px){#panel[data-variant] #panelArt{width:20dvh;height:20dvh}}
+
+/* The parchment lies across the moss at the base of each loss scene. */
+#panel[data-kind=lost][data-variant] #panelArt{width:min(78vw,34dvh,278px);height:min(78vw,34dvh,278px);margin-bottom:-16px}
+#panel[data-kind=lost][data-variant] #panelTitle{min-width:74%;background:linear-gradient(105deg,#c99d69,#f4ddb5 19%,#ffebc8 49%,#e6c29a 87%,#bf9261);outline:1px dashed #aa845c;outline-offset:-5px}
+#panel[data-kind=lost][data-variant] #panelActions{display:grid;justify-items:center;gap:0}
+#panel[data-kind=lost][data-variant] #panelActions button:last-child{grid-row:1;min-width:min(48vw,180px);background:linear-gradient(145deg,#ffd782,#e8a239 80%);color:#51331c;outline:1px dashed #ae783c;outline-offset:-5px}
+#panel[data-kind=lost][data-variant] #panelActions button:first-child{min-width:88px;box-shadow:none;border:0;background:radial-gradient(ellipse,#152820db 30%,transparent 74%);text-decoration:underline;text-underline-offset:3px}
+@media(max-height:440px){#panel[data-kind=lost][data-variant] #panelArt{height:18dvh;margin-bottom:-6px}}
+
+/* Outcome actions live in the modal while the board remains visible behind it. */
+body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibility:hidden}
