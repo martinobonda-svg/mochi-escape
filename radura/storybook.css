@@ -253,3 +253,15 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 @keyframes portal-night{0%,45%,100%{opacity:0}76%,89%{opacity:1}}
 @keyframes arch-light{55%,80%{filter:drop-shadow(0 0 16px #ffe4a3) drop-shadow(0 0 6px #fff3cc)}}
 @media(prefers-reduced-motion:reduce){.journey-passage.crossing :is(.passage-departure,.passage-arch,.passage-traveller),.journey-passage.crossing::after{animation:none}.journey-passage.crossing::after{content:none}}
+
+.market-shelf{display:flex;align-items:center;justify-content:center;gap:clamp(8px,4vw,25px)}
+.market-shelf img{width:min(35vw,22dvh);height:min(35vw,22dvh);object-fit:contain;filter:drop-shadow(0 4px 4px #231d1bb3)}
+.market-shelf button{width:44px;height:44px;border-radius:50%;font:700 24px/1 Georgia}
+.emporium .emporium-note{background:linear-gradient(transparent,#233b36ea 52%,#1d3331);padding:8px 4% clamp(12px,2.6dvh,24px)}
+.passport .passport-friend{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:4px 12px;border:1px solid #938056;background:#486050;color:#fff4d5;border-radius:18px;font-weight:bold}
+.passport .passport-friend img{width:32px;height:32px}
+#home[data-tab=shop]{background:#344a40 url('islands/emporio.webp') center/cover no-repeat}
+#home[data-tab=shop] #room{width:100%;max-width:none;padding:0;justify-content:flex-end}
+#home[data-tab=shop] .emporium{background:none;border:0;border-radius:0;box-shadow:none;height:auto}
+#home[data-tab=shop] .emporium-note{padding:10px 4% clamp(12px,3dvh,26px);background:linear-gradient(transparent,#263e35eb 61%,#20352f)}
+#home[data-tab=shop] #room{align-self:stretch;height:100%}#home[data-tab=shop] .emporium-note{background:linear-gradient(transparent,#263e35eb 61%,#20352f)}

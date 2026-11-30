@@ -58,7 +58,7 @@ async function travelRegion(target,toLevel=false){
     await veil.animate([{opacity:1},{opacity:0}],{duration:reduced?60:540}).finished;
   }finally{veil.remove();scenes.forEach(scene=>{scene.inert=false});travelling=false;if(toLevel&&phase==='ready')explainNewBlocks()}
 }
-let arrivalFocus=null;
+let arrivalFocus=null, mapBookmark=null;
 let index=0,bonus=0,powerUsed=false,guestPosition=null;
 const guest=document.createElement('img');guest.className='friend';guest.hidden=true;
 const attemptKey='mochi-attempt-24';
@@ -303,11 +303,13 @@ function enter(i,resume=null,deferNotes=false){
   mapRegion=Archipelago.at(i);index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars'][level().biome];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();Voyage.stage();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
 }
 function home(){
+  mapBookmark=null;
   if(phase&&phase!=='home')discardAttempt();
   loadSerial++;$('travelLoad').hidden=true;
   sequence++;phase='home';endDrag();$('stage').hidden=true;$('home').hidden=false;tab('home');
 }
 function tab(name){
+  if($('home').dataset.tab==='home'&&name!=='home')mapBookmark={region:mapRegion,top:$('scrollMap').scrollTop};
   $('home').dataset.tab=name;$('scrollMap').hidden=name!=='home';$('room').hidden=name==='home';
   if(name==='home')$('profileButton').firstChild.src=outfitFrame(1,0);
   const title=name==='account'?'Il tuo profilo':name==='home'?'Mochi Escape':name==='mochi'?'Gli amici di Lea':name==='shop'?'Il bazar del viaggio':'La sartoria di Lea';
@@ -330,7 +332,9 @@ function tab(name){
     if(i===focus){btn.classList.add('current');const pip=new Image();pip.src=outfitFrame(1,0);pip.alt='Lea';btn.append(pip)}
     btn.onclick=()=>enter(i);$('trail').append(btn);
   });
-  Archipelago.map();requestAnimationFrame(()=>{
+  Archipelago.map();
+  if(journeyFrom==null&&mapBookmark?.region===mapRegion){$('scrollMap').scrollTop=mapBookmark.top;mapBookmark=null;return}
+  {
     if($('scrollMap').hidden||Number($('trail').dataset.region)!==mapRegion)return;
     const sc=$('scrollMap'),pins=$('trail').querySelectorAll('.stop'),dest=focus;
     const pin=i=>pins[i-region.first],offset=i=>pin(i).offsetTop-sc.clientHeight*.58;
@@ -340,7 +344,7 @@ function tab(name){
       sc.scrollTop=offset(from);Archipelago.advance(pin(from),pin(dest),outfitFrame);
       sc.scrollTo({top:offset(dest),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
     }else sc.scrollTop=offset(dest);
-  });
+  }
 }
 function showProfile(){
   const current=Math.min(complete+1,Radura.levels.length);
@@ -361,14 +365,31 @@ function showProfile(){
       location.reload();
     });
   };
-  card.append(portrait,name,stats,note,reset);$('roomContent').append(card);
+  const companion=document.createElement('button');companion.className='passport-friend';
+  const mate=friends[equipped];companion.textContent=mate?'In squadra · '+mate.name:'Apri il libro degli amici';
+  if(mate){const img=new Image();img.src='assets/'+equipped+'.webp';img.alt='';companion.prepend(img)}
+  companion.onclick=()=>{const cast=Object.keys(friends).sort((a,b)=>friends[a].at-friends[b].at);albumPage=Math.max(0,Math.floor(cast.indexOf(equipped)/4));tab('mochi')};
+  card.append(portrait,name,stats,companion,note,reset);$('roomContent').append(card);
 }
 $('profileButton').onclick=()=>tab('account');
 function emporium(){
   $('roomTitle').textContent='Il bazar del viaggio';
   const scene=document.createElement('article');scene.className='emporium';
-  scene.innerHTML='<div class="emporium-note"><h3>Apertura prossima</h3><p>Qui arriveranno gli articoli da acquistare. Puoi già provare tutti i costumi in sartoria.</p><button class="wood" type="button">Apri la sartoria</button></div>';
-  scene.querySelector('button').onclick=()=>tab('tailor');$('roomContent').append(scene);
+  scene.innerHTML='<div class="emporium-note"><div class="market-shelf"><button type="button" class="wood" aria-label="Costume precedente">‹</button><img alt=""><button type="button" class="wood" aria-label="Costume successivo">›</button></div><h3 aria-live="polite"></h3><p></p><button class="wood market-fit" type="button"></button></div>';
+  const catalogue=Wardrobe.costumes;
+  let slot=Math.max(0,catalogue.findIndex(([id])=>id===look));
+  const [prev,next]=scene.querySelectorAll('.market-shelf button'),portrait=scene.querySelector('img'),fit=scene.querySelector('.market-fit');
+  function display(){
+    const [id,name]=catalogue[slot];
+    portrait.src=Wardrobe.frame({look:id,hat:'none',neck:'none'},1,0);portrait.alt=name;
+    scene.querySelector('h3').textContent=name;
+    scene.querySelector('p').textContent=(slot+1)+' di '+catalogue.length+' · '+(id===look?'Costume in uso':'Disponibile in prova gratuita');
+    fit.textContent=id===look?'Apri la sartoria':'Indossa in sartoria';
+  }
+  prev.onclick=()=>{slot=(slot+catalogue.length-1)%catalogue.length;display()};
+  next.onclick=()=>{slot=(slot+1)%catalogue.length;display()};
+  fit.onclick=()=>{look=catalogue[slot][0];document.body.dataset.look=look;save();tab('tailor')};
+  display();$('roomContent').append(scene);
 }
 function tailor(){
   Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save()});

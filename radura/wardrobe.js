@@ -119,5 +119,5 @@ const Wardrobe=(()=>{
     for(const [key,label] of groups){const b=document.createElement('button');b.type='button';b.dataset.group=key;b.textContent=label;b.onclick=()=>{active=key;refresh()};tabs.append(b)}
     refresh();
   }
-  return {restore,frame,show};
+  return {restore,frame,show,costumes:coats};
 })();
