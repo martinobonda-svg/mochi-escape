@@ -235,3 +235,21 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 #stage #board .cell[data-tile="10"],.note-tile[data-type="10"]{background:url("islands/tile-loto.svg") center/contain no-repeat;font-size:0}
 #stage #board .cell[data-tile="10"]::after{content:none}
 #trail .stop{transform:scale(var(--depth,1))}
+#profileButton{position:absolute;z-index:4;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));width:45px;height:45px;padding:2px;overflow:hidden;border:2px solid #d5b875;border-radius:50%;background:radial-gradient(at 45% 28%,#fff5cd,#c5a376);box-shadow:0 2px 6px #322b2766}
+#profileButton img{width:100%;height:100%;object-fit:contain}
+#home:not([data-tab=home]) #profileButton{display:none}
+#home[data-tab=account]{background:linear-gradient(#263b342b,#372b2970),url('assets/desk-007.webp') center/cover}
+#home[data-tab=account] #room{max-width:480px}
+#home[data-tab=account] #roomTitle{color:#fff3cc;text-shadow:0 2px 4px #382a20}
+.passport{padding:clamp(12px,4vmin,26px);display:grid;justify-items:center;gap:clamp(6px,1.3dvh,12px);text-align:center;border:4px double #b69866;border-radius:22px 10px 20px 10px;background:radial-gradient(at 45% 18%,#fff6dc,#ecd3a8 80%);box-shadow:0 6px 16px #2b1c2166;color:#413527}
+.passport img{height:clamp(60px,19dvh,175px);width:auto}.passport h3{margin:0;font:700 clamp(19px,5vmin,27px) Georgia}.passport small{color:#554b39}
+#panel[data-kind=leave] #panelArt{display:none}
+.exit-island{width:min(48%,180px);height:clamp(55px,13dvh,112px);object-fit:contain;filter:drop-shadow(0 5px 5px #19232277)}
+.journey-passage.crossing .passage-departure{animation:portal-dusk 1.95s ease-in-out both}
+.journey-passage.crossing .passage-traveller{animation:enter-arch 1.1s .18s ease-in both}
+.journey-passage.crossing::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,#443958,#121525 62%);animation:portal-night 1.95s ease-in-out both}
+.journey-passage.crossing .passage-arch{animation:arch-light 1.55s ease-in both}
+@keyframes portal-dusk{0%,30%{transform:scale(1);opacity:1}78%{opacity:1}90%,100%{transform:scale(2.2);opacity:0}}
+@keyframes portal-night{0%,45%,100%{opacity:0}76%,89%{opacity:1}}
+@keyframes arch-light{55%,80%{filter:drop-shadow(0 0 16px #ffe4a3) drop-shadow(0 0 6px #fff3cc)}}
+@media(prefers-reduced-motion:reduce){.journey-passage.crossing :is(.passage-departure,.passage-arch,.passage-traveller),.journey-passage.crossing::after{animation:none}.journey-passage.crossing::after{content:none}}

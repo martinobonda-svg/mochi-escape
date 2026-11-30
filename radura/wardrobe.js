@@ -40,10 +40,10 @@ const Wardrobe=(()=>{
       if(!brooch||angle<2.5){
         const width=a.w*(brooch?pick([.115,.11,.072,.02,0]):pick([.49,.46,.42,.47,.5]));
         const height=brooch?width*piece.h/piece.w:width*piece.h/piece.w*pick([.76,.76,.68,.57,.53]);
-        const top=a.neckY+a.h*(brooch?.052:-.034);
+        const top=a.neckY+a.h*(brooch?.052:angle>=3?-.054:-.034);
         adorn+=fit(piece,pinX+(brooch?a.w*pick([.05,.09,.148,0,0]):0),top,width,height,pick([0,-3,-5,4,0]));
         if(!brooch){
-          adorn+='<use xlink:href="#body" clip-path="url(#chin)"/>';
+          if(angle<3)adorn+='<use xlink:href="#body" clip-path="url(#chin)"/>';
           if(['aurora','umber','honey'].includes(outfit.look)&&angle>=3)
             adorn+='<use xlink:href="#body" clip-path="url(#pack)"/>';
         }
@@ -54,7 +54,9 @@ const Wardrobe=(()=>{
       const width=a.w*(clip?pick([.18,.17,.12,.11,.16]):pick([.73,.71,.66,.70,.72]));
       const height=width*piece.h/piece.w*(clip?.88:.77);
       const cx=a.neckX+a.w*(clip?pick([-.21,-.22,-.18,-.11,.19]):pick([0,-.025,-.065,-.03,0]));
-      const top=clip?a.y+a.h*.147:a.y+a.h*.24-height*.84;
+      const crown=outfit.hat==='crown';
+      const brimDepth=outfit.hat==='wool'?.29:crown?.19:.25;
+      const top=clip?a.y+a.h*.147:a.y+a.h*brimDepth-height*(crown?.94:.85);
       adorn+=fit(piece,cx,top,width,height,clip?pick([-13,-16,-21,9,14]):pick([0,-4,-7,4,0]));
       // The brim covers the ear roots. Only uncovered pixels of the original ears remain visible.
     }

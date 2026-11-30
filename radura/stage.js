@@ -52,9 +52,10 @@ async function travelRegion(target,toLevel=false){
   const scenes=[$('home'),$('stage')];scenes.forEach(scene=>{scene.inert=true});
   document.body.append(veil);const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
   try{await Promise.allSettled([...veil.querySelectorAll('img')].map(img=>img.decode()));veil.classList.add('crossing');
-    await pause(reduced?120:1150);mapRegion=target;journeyFrom=null;arrivalFocus=target<from?region.last:region.first;
+    const scenery=new Image();scenery.src='islands/horizon-'+target+'.webp';
+    await Promise.allSettled([scenery.decode(),pause(reduced?120:1950)]);mapRegion=target;journeyFrom=null;arrivalFocus=target<from?region.last:region.first;
     if(toLevel){arrivalFocus=null;enter(region.first,null,true)}else home();
-    await veil.animate([{opacity:1},{opacity:0}],{duration:reduced?60:330}).finished;
+    await veil.animate([{opacity:1},{opacity:0}],{duration:reduced?60:540}).finished;
   }finally{veil.remove();scenes.forEach(scene=>{scene.inert=false});travelling=false;if(toLevel&&phase==='ready')explainNewBlocks()}
 }
 let arrivalFocus=null;
@@ -308,10 +309,12 @@ function home(){
 }
 function tab(name){
   $('home').dataset.tab=name;$('scrollMap').hidden=name!=='home';$('room').hidden=name==='home';
-  const title=name==='home'?'Mochi Escape':name==='mochi'?'Gli amici di Lea':name==='shop'?'Il bazar del viaggio':'La sartoria di Lea';
+  if(name==='home')$('profileButton').firstChild.src=outfitFrame(1,0);
+  const title=name==='account'?'Il tuo profilo':name==='home'?'Mochi Escape':name==='mochi'?'Gli amici di Lea':name==='shop'?'Il bazar del viaggio':'La sartoria di Lea';
   $('home').querySelector('h1').textContent=title;
   for(const [id,t] of [['album','mochi'],['shopTab','shop'],['tailorTab','tailor'],['homeTab','home']])$(id).setAttribute('aria-current',t===name?'page':'false');
   $('roomContent').replaceChildren();
+  if(name==='account'){showProfile();return}
   if(name==='tailor'){tailor();return}
   if(name==='shop'){emporium();return}
   if(name==='mochi'){
@@ -339,6 +342,28 @@ function tab(name){
     }else sc.scrollTop=offset(dest);
   });
 }
+function showProfile(){
+  const current=Math.min(complete+1,Radura.levels.length);
+  $('roomTitle').textContent='Il passaporto di Lea';
+  const card=document.createElement('article');card.className='passport';
+  const portrait=new Image();portrait.src=outfitFrame(1,0);portrait.alt='Lea';
+  const name=document.createElement('h3');name.textContent=Archipelago.regions[Archipelago.at(current-1)].name;
+  const stats=document.createElement('p');stats.textContent='Livello '+current+' · '+Object.values(friends).filter(f=>f.at<=complete).length+' di '+Object.keys(friends).length+' amici salvati';
+  const note=document.createElement('small');note.textContent='Profilo salvato su questo dispositivo';
+  const reset=document.createElement('button');reset.className='wood';reset.textContent='Ricomincia dal livello 1';
+  reset.onclick=()=>{
+    dialog('Un nuovo viaggio?');$('panelBody').textContent='Ripartirai dal Bosco con Lea. I livelli completati, gli amici salvati e il completo scelto su questo dispositivo verranno azzerati.';
+    action('Conserva i progressi',closePanel);action('Riparti dal livello 1',()=>{
+      try{
+        for(const key of [attemptKey,'mochi-known-blocks','mochi-book-reveals','mochi-scene-win','mochi-scene-lost','mochi-gate-scene'])localStorage.removeItem(key);
+        localStorage.setItem(saveKey,JSON.stringify({complete:0,friend:null,owned:['classic'],look:'classic',hat:'none',neck:'none'}));
+      }catch{dialog('Salvataggio non disponibile');$('panelBody').textContent='Riapri il profilo e riprova.';action('Chiudi',closePanel);return}
+      location.reload();
+    });
+  };
+  card.append(portrait,name,stats,note,reset);$('roomContent').append(card);
+}
+$('profileButton').onclick=()=>tab('account');
 function emporium(){
   $('roomTitle').textContent='Il bazar del viaggio';
   const scene=document.createElement('article');scene.className='emporium';
@@ -353,6 +378,7 @@ for(const kind of Object.keys(outcomeTurn)){
   try{const n=Number(localStorage.getItem('mochi-scene-'+kind));if(Number.isInteger(n)&&n>=0&&n<3)outcomeTurn[kind]=n}catch{}
 }
 function dialog(title,kind='plain',scene=null){
+  $('panel').querySelector('.exit-island')?.remove();
   delete $('panel').dataset.crossing;
   const region=String(scene?.region??$('stage').dataset.region??0);
   $('panel').dataset.region=region;
@@ -528,7 +554,11 @@ function abilityActions(inLevel){
   });
 }
 $('album').onclick=()=>tab('mochi');$('homeTab').onclick=()=>tab('home');$('tailorTab').onclick=()=>tab('tailor');$('shopTab').onclick=()=>tab('shop');$('support').onclick=()=>{if(phase==='ready'){breaking=false;collection(true)}};
-$('leave').onclick=()=>{if(phase==='ended'||phase==='lost'){home();return}if(phase!=='ready')return;dialog('Abbandonare il livello?', 'leave');$('panelBody').textContent='Tornerai al viaggio. Gli amici già salvati resteranno con te.';action('Continua a giocare',closePanel);action('Esci',()=>{closePanel();home()})};
+$('leave').onclick=()=>{if(phase==='ended'||phase==='lost'){home();return}if(phase!=='ready')return;dialog('Tornare alle isole?', 'leave');const island=new Image();island.className='exit-island';island.alt='';island.src='islands/isle-'+mapRegion+'.webp';$('panelTitle').before(island);$('panelBody').textContent='La partita in corso terminerà. I livelli completati e gli amici salvati resteranno nel tuo viaggio.';action('Continua a giocare',closePanel);action('Torna alle isole',async()=>{
+    closePanel();phase='leaving';const scene=$('stage');scene.inert=true;
+    try{if(!matchMedia('(prefers-reduced-motion:reduce)').matches)await scene.animate([{opacity:1},{opacity:.12}],{duration:280,easing:'ease-in'}).finished}
+    finally{scene.inert=false;home()}
+  })};
 $('again').onclick=()=>phase==='ended'?home():reset();$('restart').onclick=()=>{if(phase!=='ready')return;dialog('Ricominciare il livello?', 'restart');$('panelBody').textContent='Ripartirai dalla prima mossa.';action('Continua',closePanel);action('Riprova',()=>{closePanel();reset()})};
 new ResizeObserver(()=>{if(!$('scrollMap').hidden&&!$('home').hidden)Archipelago.map()}).observe($('trail'));
 new ResizeObserver(()=>{if(!$('stage').hidden)Voyage.stage()}).observe($('stage'));
