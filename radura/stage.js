@@ -5,7 +5,7 @@ function paintTile(el,n){
  el.style.setProperty('--pigment',n>=6?['#737381','#9bd1e6','#b7dceb','#987754','#9f84c8'][n-6]:palettes[level().biome][n-1]);el.dataset.mark=n;
 }
 const cells=[],buttons=[],sprites=new Map();
-const hero=document.createElement('img');hero.id='pip';hero.alt='Runa';
+const hero=document.createElement('img');hero.id='pip';hero.alt='Lea';
 for(let angle=0;angle<5;angle++)for(let pose=0;pose<4;pose++){
   const img=new Image();img.src='assets/walk'+angle+pose+'.webp';sprites.set(angle*4+pose,img);
 }
@@ -23,7 +23,7 @@ const friends={
 let albumPage=0;
 const saveKey='radura-viaggio-1';
 let complete=0,equipped=null,owned=['classic'],look='classic',hat='none',neck='none',lastMove=null,breaking=false;
-const coats=[{id:'classic',name:'Runa',price:0},{id:'honey',name:'Miele',price:2},{id:'moon',name:'Lunare',price:4}];
+const coats=[{id:'classic',name:'Lea',price:0},{id:'honey',name:'Miele',price:2},{id:'moon',name:'Lunare',price:4}];
 function balance(){return complete-coats.reduce((sum,c)=>sum+(owned.includes(c.id)?c.price:0),0)}
 
 try{const current=localStorage.getItem(saveKey);let data;
@@ -104,7 +104,7 @@ function render(){
     cell.dataset.visual=visual;cell.className='cell';delete cell.dataset.tile;delete cell.dataset.mark;
     cell.classList.toggle('void',board[i]===-1);cell.disabled=board[i]===-1;if(board[i]>0){cell.dataset.tile=board[i];paintTile(cell,board[i])}
     if(i===level().exit)cell.classList.add('gate');
-    cell.setAttribute('aria-label','Riga '+(Math.floor(i/6)+1)+', colonna '+(i%6+1)+', '+(board[i]===-1?'fuori dal sentiero':board[i]>=6?['roccia','crosta di cenere','crosta incrinata','radici','loti gemelli'][board[i]-6]:board[i]?'occupata':i===level().exit?'portale':i===level().start?'Runa':i===level().friendCell?friends[level().friend].name:'libera'));
+    cell.setAttribute('aria-label','Riga '+(Math.floor(i/6)+1)+', colonna '+(i%6+1)+', '+(board[i]===-1?'fuori dal sentiero':board[i]>=6?['roccia','crosta di cenere','crosta incrinata','radici','loti gemelli'][board[i]-6]:board[i]?'occupata':i===level().exit?'portale':i===level().start?'Lea':i===level().friendCell?friends[level().friend].name:'libera'));
   });
   buttons.forEach((b,i)=>{b.disabled=spent.has(i)||phase!=='ready';b.setAttribute('aria-pressed',String(i===chosen))});
   $('counter').textContent='Livello '+(index+1)+' · '+(6+bonus-moves)+' mosse';
@@ -178,7 +178,7 @@ async function resolveMove(serial){
   if(together){placeGuest(level().exit);await pause(250);if(sequence!==serial)return;guest.classList.add('enterPortal')}
   await pause(350);if(sequence!==serial)return;
   const earned=complete===index;if(earned)journeyFrom=index;complete=Math.max(complete,index+1);save();
-  Feedback.play('win');phase='ended';render();$('again').textContent='Torna al viaggio';$('message').textContent=level().friend?friends[level().friend].name+' è nella collezione!':'Runa ha raggiunto il portale!';$('pieces').hidden=true;$('again').hidden=false;$('restart').hidden=true;
+  Feedback.play('win');phase='ended';render();$('again').textContent='Torna al viaggio';$('message').textContent=level().friend?friends[level().friend].name+' è nella collezione!':'Lea ha raggiunto il portale!';$('pieces').hidden=true;$('again').hidden=false;$('restart').hidden=true;
   dialog(index===Radura.levels.length-1?'Il viaggio è completo!':level().friend?friends[level().friend].name+' è al sicuro!':'Portale raggiunto!', 'win');
   $('panel').dataset.outcome=$('stage').dataset.biome;
   const portrait=new Image();portrait.src=level().friend?'assets/'+level().friend+'.webp':outfitFrame(1,0);portrait.alt='';
@@ -222,7 +222,7 @@ function home(){
 }
 function tab(name){
   $('home').dataset.tab=name;$('scrollMap').hidden=name!=='home';$('room').hidden=name==='home';
-  const title=name==='home'?'Mochi Escape':name==='mochi'?'Gli amici di Runa':name==='shop'?'Il bazar del viaggio':'La sartoria di Runa';
+  const title=name==='home'?'Mochi Escape':name==='mochi'?'Gli amici di Lea':name==='shop'?'Il bazar del viaggio':'La sartoria di Lea';
   $('home').querySelector('h1').textContent=title;
   for(const [id,t] of [['album','mochi'],['shopTab','shop'],['tailorTab','tailor'],['homeTab','home']])$(id).setAttribute('aria-current',t===name?'page':'false');
   $('roomContent').replaceChildren();
@@ -237,7 +237,7 @@ function tab(name){
     const btn=document.createElement('button');btn.className='stop';btn.textContent=i+1;btn.disabled=i>complete;
     btn.setAttribute('aria-label','Livello '+(i+1)+' · '+l.title);
     if(i<complete)btn.classList.add('cleared');if(Radura.levels[i+1]?.region!==l.region)btn.classList.add('crossing');
-    if(i===current){btn.classList.add('current');const pip=new Image();pip.src=outfitFrame(1,0);pip.alt='Runa';btn.append(pip)}
+    if(i===current){btn.classList.add('current');const pip=new Image();pip.src=outfitFrame(1,0);pip.alt='Lea';btn.append(pip)}
     btn.onclick=()=>enter(i);$('trail').append(btn);
   });
   Archipelago.map();requestAnimationFrame(()=>{if($('scrollMap').hidden)return;const map=$('scrollMap');const stops=$('trail').querySelectorAll('.stop'),offset=i=>stops[i].offsetTop-map.clientHeight*.63;map.scrollTop=offset(journeyFrom??current);if(journeyFrom!==null){Archipelago.advance(stops[journeyFrom],stops[current],outfitFrame);journeyFrom=null;map.scrollTo({top:offset(current),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})}});
@@ -261,7 +261,7 @@ function dialog(title,kind='plain'){
 function action(label,fn){const btn=document.createElement('button');btn.className='wood';btn.textContent=label;btn.onclick=fn;$('panelActions').append(btn)}
 function closePanel(){$('panel').close()}
 function collection(inLevel){
-  dialog(inLevel?'Amico di squadra':'Gli amici di Runa');
+  dialog(inLevel?'Amico di squadra':'Gli amici di Lea');
   friendCards($('panelBody'),inLevel,()=>collection(inLevel));
   abilityActions(inLevel);action('Chiudi',closePanel);
 }
@@ -287,10 +287,10 @@ function friendCards(container,inLevel,refresh){
       const abilityName=document.createElement('strong');abilityName.textContent=f.ability;
       const abilityText=document.createElement('p');abilityText.textContent=f.description;
       const state=document.createElement('p');state.className='folioStatus';
-      state.textContent=locked?'Da salvare al livello '+f.at:id===equipped?'In squadra con Runa':'Amico salvato';
+      state.textContent=locked?'Da salvare al livello '+f.at:id===equipped?'In squadra con Lea':'Amico salvato';
       ability.append(abilityName,abilityText,state);
       $('panelBody').append(plate,ability);
-      if(!locked&&id!==equipped)action('In squadra con Runa',()=>{equipped=id;save();closePanel();refresh()});
+      if(!locked&&id!==equipped)action('In squadra con Lea',()=>{equipped=id;save();closePanel();refresh()});
       action('Chiudi',closePanel);
     };
     list.append(card);
