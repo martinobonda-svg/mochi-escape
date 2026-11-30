@@ -55,14 +55,33 @@ const Archipelago=(()=>{
       sky.forEach((layer,i)=>{const opacity=(one===i?1-mix:0)+(two===i?mix:0);const v=String(Math.round(opacity*32)/32);if(layer.style.opacity!==v)layer.style.opacity=v});
       const region=at(Math.round(pos));if(region===oldRegion)return;
       oldRegion=region;home.dataset.region=region;const r=regions[region];
+      for(const [id,delta] of [['previousGate',-1],['nextGate',1]]){
+        const gate=document.getElementById(id),dest=regions[region+delta];
+        gate.hidden=!dest||dest.first>complete;
+        if(gate.hidden)continue;
+        const name=(delta<0?'Torna a ':'Vai a ')+dest.name;
+        gate.setAttribute('aria-label',name);gate.title=name;gate.querySelector('img').src='islands/door-'+(region+delta)+'.webp';
+        gate.onclick=()=>visit(region+delta,delta<0?dest.last:dest.first);
+      }
       document.getElementById('chapter').textContent=r.name+' · '+(r.first+1)+'–'+(r.last+1);
     };
     scroll.onscroll=schedule;redraw();
   }
 
+  function visit(regionIndex,levelIndex){
+    const sc=document.getElementById('scrollMap'),pin=sc.querySelectorAll('.stop')[levelIndex];
+    if(!pin||!regions[regionIndex])return;
+    sc.scrollTo({top:pin.offsetTop-sc.clientHeight*.55,behavior:'instant'});redraw?.();
+    if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+      const glow=new Image();glow.alt='';glow.className='arrival-door';glow.src='islands/door-'+regionIndex+'.webp';
+      sc.querySelector('.arrival-door')?.remove();pin.append(glow);
+      glow.animate([{opacity:0,transform:'scale(.8)'},{opacity:1,offset:.35},{opacity:0,transform:'scale(1.15)'}],{duration:650}).finished.finally(()=>glow.remove());
+    }
+  }
+
   function guide(){
     dialog('Atlante del viaggio');
-    regions.forEach((r,i)=>{const b=document.createElement('button');b.className='atlas-row';b.innerHTML='<img src="islands/isle-'+i+'.webp" alt=""><span><strong>'+r.name+'</strong><small>Livelli '+(r.first+1)+'–'+(r.last+1)+'</small></span>';b.onclick=()=>{closePanel();const sc=document.getElementById('scrollMap'),pin=document.querySelectorAll('.stop')[r.first];sc.scrollTo({top:pin.offsetTop-sc.clientHeight*.58,behavior:'instant'});schedule()};document.getElementById('panelBody').append(b)});
+    regions.forEach((r,i)=>{const b=document.createElement('button');b.className='atlas-row';b.innerHTML='<img src="islands/isle-'+i+'.webp" alt=""><span><strong>'+r.name+'</strong><small>Livelli '+(r.first+1)+'–'+(r.last+1)+'</small></span>';b.onclick=()=>{closePanel();visit(i,r.first)};document.getElementById('panelBody').append(b)});
     action('Chiudi',closePanel);
   }
 
