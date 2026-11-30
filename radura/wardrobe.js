@@ -25,6 +25,7 @@ const Wardrobe=(()=>{
   }
   function frame(outfit,angle,gait){
     const token=[outfit.look,outfit.hat,outfit.neck,angle,gait].join('-');if(cache.has(token))return cache.get(token);
+    angle=Math.round(angle);
     const views=TAILOR[outfit.look],r=views[angle],a=anchor(outfit,angle),tilt=Math.sin(gait*Math.PI/4)*.72;
     // Attachment dimensions are expressed in the local portrait, like the costume seams.
     const pick=values=>inter(values[Math.floor(angle)],values[Math.ceil(angle)],angle%1);
@@ -50,12 +51,12 @@ const Wardrobe=(()=>{
     }
     if(outfit.hat!=='none'){
       const clip=['flower','leaf'].includes(outfit.hat),piece=TAILOR[outfit.hat][view];
-      const width=a.w*(clip?pick([.18,.17,.12,.11,.16]):pick([.61,.58,.52,.57,.62]));
+      const width=a.w*(clip?pick([.18,.17,.12,.11,.16]):pick([.73,.71,.66,.70,.72]));
       const height=width*piece.h/piece.w*(clip?.88:.77);
       const cx=a.neckX+a.w*(clip?pick([-.21,-.22,-.18,-.11,.19]):pick([0,-.025,-.065,-.03,0]));
-      const top=clip?a.y+a.h*.147:a.y+a.h*.175-height*.79;
+      const top=clip?a.y+a.h*.147:a.y+a.h*.24-height*.84;
       adorn+=fit(piece,cx,top,width,height,clip?pick([-13,-16,-21,9,14]):pick([0,-4,-7,4,0]));
-      if(!clip)adorn+='<use xlink:href="#body" clip-path="url(#earTips)"/>';
+      // The brim covers the ear roots. Only uncovered pixels of the original ears remain visible.
     }
     const y=a.neckY,x=a.neckX;
     const turn=0;
@@ -87,21 +88,22 @@ const Wardrobe=(()=>{
       fox.style.transform=heading>8?'scaleX(-1)':'';
     }
     const turnControl=sheet.querySelector('.turntable');
-    turnControl.onclick=()=>{
-      if(timer)return;
-      let remaining=4;
-      for(let i=1;i<=4;i++){
-        const h=(heading+i)%16,img=new Image();img.src=frame(outfit,Math.min(h,16-h)/2,0);img.decode().catch(()=>{});
-      }
-      function step(){
-        if(!sheet.isConnected){timer=0;return}
-        heading=(heading+1)%16;turnFrame();
-        timer=--remaining?setTimeout(step,55):0;
-      }
-      if(matchMedia('(prefers-reduced-motion:reduce)').matches){heading=(heading+4)%16;turnFrame()}else step();
+    let queued=0,revision=0;
+    turnControl.onclick=async()=>{
+      queued=Math.min(4,queued+1);if(timer)return;timer=1;
+      try{while(queued&&sheet.isConnected){
+        queued--;
+        for(let i=0;i<2;i++){
+          const next=(heading+2)%16,version=revision,img=new Image();
+          img.src=frame(outfit,Math.min(next,16-next)/2,0);await img.decode();
+          if(!sheet.isConnected)return;if(version!==revision){queued=0;break}
+          heading=next;fox.src=img.src;fox.style.transform=heading>8?'scaleX(-1)':'';
+          if(!matchMedia('(prefers-reduced-motion:reduce)').matches)await new Promise(resolve=>setTimeout(resolve,85));
+        }
+      }}finally{timer=0}
     };
     function refresh(){
-      const [,label,options]=groups.find(g=>g[0]===active);
+      revision++;queued=0;const [,label,options]=groups.find(g=>g[0]===active);
       turnFrame();description.textContent=groups.map(([key,,values])=>values.find(v=>v[0]===outfit[key])[1]).filter((_,i)=>i===0||outfit[groups[i][0]]!=='none').join(' · ');
       tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.group===active)));
       items.setAttribute('aria-label',label);items.replaceChildren();
