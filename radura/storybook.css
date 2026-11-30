@@ -179,3 +179,9 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 .region-gate[hidden]{display:none}#previousGate{grid-column:1}#nextGate{grid-column:3}
 .region-gate img{width:32px;height:32px;object-fit:contain}.region-gate span{position:absolute;bottom:-2px;right:1px;font:bold 21px/21px Georgia;color:#fff3d4;text-shadow:0 1px 3px #272522}
 #trail .stop .arrival-door{position:absolute;inset:auto auto 72% -10%;width:120%;height:128%;object-fit:contain;pointer-events:none}
+#home[data-tab=mochi] .bookSpread{animation:none;transition:none;transform:none}
+.turn-stack{position:absolute;inset:0;pointer-events:none;perspective:1050px;z-index:2}
+#home[data-tab=mochi] .turn-stack .leaf-face{position:absolute;inset:0;width:100%;height:100%;margin:0;aspect-ratio:auto;filter:none;backface-visibility:hidden;transform-origin:50% 50%}
+.leaf-right{clip-path:inset(7% 8% 12% 50% round 1px 5% 4% 1px)}
+.leaf-left{clip-path:inset(7% 50% 12% 8% round 5% 1px 1px 4%)}
+.leaf-front,.leaf-back{z-index:1}.leaf-front::after,.leaf-back::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 15%,#493420 50%,transparent 86%);opacity:var(--shade,0);pointer-events:none}

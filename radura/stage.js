@@ -65,7 +65,7 @@ function buildPieces(){buttons.length=0;$('pieces').replaceChildren();for(const 
   button.append(pattern);button.style.touchAction='none';button.onclick=()=>choose(i);
   button.onpointerdown=e=>{
     if(drag||phase!=='ready'||spent.has(i)||breaking)return;
-    choose(i);const r=$('board').getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,originX:e.clientX,originY:e.clientY,rect:r,slot:i,anchor:-1,request:0,active:false};
+    choose(i);const r=$('board').getBoundingClientRect();drag={id:e.pointerId,x:e.clientX,y:e.clientY,card:e.target.closest('.portraitCard'),originX:e.clientX,originY:e.clientY,rect:r,slot:i,anchor:-1,request:0,active:false};
     button.setPointerCapture(e.pointerId);
   };
   button.onpointermove=e=>{
@@ -281,7 +281,7 @@ function friendCards(container,inLevel,refresh){
   const perPage=4,count=Math.ceil(cast.length/perPage);
   const list=document.createElement('div');list.className=inLevel?'supportList':'bookSpread';container.append(list);
   const visible=inLevel?cast:cast.slice(albumPage*perPage,(albumPage+1)*perPage);
-  for(const [id,f] of visible){
+  function makeCard([id,f]){
     const locked=f.at>complete,card=document.createElement('button');
     card.className=inLevel?'friendCard':'friendCard portraitCard';
     card.disabled=inLevel&&(locked||powerUsed);
@@ -304,32 +304,81 @@ function friendCards(container,inLevel,refresh){
       if(!locked&&id!==equipped)action('In squadra con Lea',()=>{equipped=id;save();closePanel();refresh()});
       action('Chiudi',closePanel);
     };
-    list.append(card);
+    return card;
   }
+  list.append(...visible.map(makeCard));
   if(inLevel)return;
-  let start=null,drag=false;
-  list.onpointerdown=e=>{if(e.isPrimary&&e.button===0){start=[e.clientX,e.clientY];drag=false}};
-  list.onpointermove=e=>{
-    if(!start)return;
-    const dx=e.clientX-start[0],dy=e.clientY-start[1];
-    if(!drag&&Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){start=null;return}
-    if(!drag&&Math.abs(dx)>10){drag=true;list.setPointerCapture(e.pointerId)}
-    if(drag)list.style.setProperty('--fold',Math.max(-8,Math.min(8,dx/10))+'deg');
-  };
-  list.onpointercancel=()=>{start=null;drag=false;list.style.removeProperty('--fold')};
-  list.onpointerup=e=>{
-    if(!start)return;
-    const dx=e.clientX-start[0];start=null;list.style.removeProperty('--fold');
-    if(drag&&Math.abs(dx)>Math.max(32,list.offsetWidth*.11)){
-      const next=Math.max(0,Math.min(count-1,albumPage-Math.sign(dx)));
-      if(next!==albumPage){albumPage=next;refresh()}
+  let start=null,drag=false,turn=null,busy=false;
+  const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function clearTurn(){
+    if(turn){turn.stack.remove();turn=null}
+  }
+  function prepare(next){
+    if(turn?.next===next)return;
+    clearTurn();
+    if(next<0||next>=count||next===albumPage)return;
+    const direction=Math.sign(next-albumPage),stack=document.createElement('div');
+    stack.className='turn-stack';stack.inert=true;stack.setAttribute('aria-hidden','true');
+    const side=direction>0?'right':'left',opposite=direction>0?'left':'right';
+    function face(page,half,role){
+      const plane=document.createElement('div');plane.className='bookSpread leaf-face leaf-'+half+' '+role;
+      plane.append(...cast.slice(page*perPage,(page+1)*perPage).map(makeCard));stack.append(plane);return plane;
     }
+    face(next,side,'leaf-under');
+    const front=face(albumPage,side,'leaf-front'),back=face(next,opposite,'leaf-back');
+    list.append(stack);turn={stack,front,back,next,direction,amount:0};
+    paint(0);
+  }
+  function paint(amount){
+    if(!turn)return;
+    turn.amount=amount;const angle=turn.direction*amount*180;
+    turn.front.style.transform='rotateY('+(-angle)+'deg)';
+    turn.back.style.transform='rotateY('+(turn.direction*180-angle)+'deg)';
+    turn.stack.style.setProperty('--shade',String(.26*Math.sin(Math.PI*amount)));
+  }
+  function settle(commit){
+    if(!turn||busy)return;
+    busy=true;const original=turn,from=turn.amount,to=commit?1:0,t0=performance.now();
+    const duration=reduced()?0:Math.max(100,300*Math.abs(to-from));
+    function tick(now){
+      if(!list.isConnected||turn!==original)return;
+      const t=duration?Math.min(1,(now-t0)/duration):1;
+      paint(from+(to-from)*(1-(1-t)**3));
+      if(t<1){requestAnimationFrame(tick);return}
+      if(commit){albumPage=original.next;refresh()}else clearTurn();
+      busy=false;
+    }
+    tick(t0);
+  }
+  list.onpointerdown=e=>{
+    if(!busy&&e.isPrimary&&e.button===0){start={id:e.pointerId,x:e.clientX,y:e.clientY,card:e.target.closest('.portraitCard')};drag=false}
   };
-  list.addEventListener('click',e=>{if(drag){e.stopImmediatePropagation();e.preventDefault();drag=false}},true);
+  list.onpointermove=e=>{
+    if(!start||e.pointerId!==start.id)return;
+    const dx=e.clientX-start.x,dy=e.clientY-start.y;
+    if(!drag&&Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){start=null;return}
+    if(!drag&&Math.abs(dx)>9){drag=true;list.setPointerCapture(e.pointerId)}
+    if(!drag)return;
+    prepare(albumPage-Math.sign(dx));
+    if(turn)paint(reduced()?0:Math.min(.99,Math.abs(dx)/(list.clientWidth*.68)));
+  };
+  list.onpointerup=e=>{
+    if(start?.id!==e.pointerId)return;
+    const dx=e.clientX-start.x,card=start.card;start=null;
+    if(!drag&&e.pointerType==='touch'&&card&&card.contains(document.elementFromPoint(e.clientX,e.clientY))){
+      e.preventDefault();card.click();drag=true;return;
+    }
+    if(drag)settle(Math.abs(dx)>Math.max(36,list.clientWidth*.16)&&turn?.direction===-Math.sign(dx));
+  };
+  list.onpointercancel=list.onlostpointercapture=e=>{
+    if(e.type==='lostpointercapture'&&e.target!==list)return;
+    if(start?.id!==e.pointerId)return;start=null;settle(false);
+  };
+  list.addEventListener('click',e=>{if(busy||(drag&&e.detail>0)){e.stopImmediatePropagation();e.preventDefault()}},true);
   const nav=document.createElement('nav');nav.className='bookTabs';nav.setAttribute('aria-label','Capitoli degli amici');
   for(let i=0;i<count;i++){
     const btn=document.createElement('button');btn.textContent=['Il primo viaggio','Lumi e gli amici'][i]||'Capitolo '+(i+1);
-    btn.setAttribute('aria-pressed',String(albumPage===i));btn.onclick=()=>{albumPage=i;refresh()};nav.append(btn);
+    btn.setAttribute('aria-pressed',String(albumPage===i));btn.onclick=()=>{if(!busy&&i!==albumPage){prepare(i);settle(true)}};nav.append(btn);
   }
   container.prepend(nav);
 }
