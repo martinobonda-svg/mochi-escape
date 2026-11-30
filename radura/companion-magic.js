@@ -7,23 +7,32 @@ const CompanionMagic=(()=>{
     riccio:['#9bd488','❧',-12],lontra:['#71dbdc','≈',18]
   };
   const center=el=>{const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]};
-  async function cast(id,targets){
+  async function cast(id,targets,onImpact){
     const [color,mark,bend]=spells[id],layer=document.createElement('div');
     layer.className='spell-layer';layer.setAttribute('aria-hidden','true');layer.style.setProperty('--magic',color);
     document.body.append(layer);
     try{
       const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-      const from=center(document.getElementById('support')),points=targets.map(center),[x,y]=points[0];
-      const visitor=new Image();visitor.src='assets/'+id+'.webp';visitor.alt='';layer.append(visitor);
+      const points=targets.map(center),[x,y]=points[0],field=document.querySelector('.field').getBoundingClientRect();
       const size=Math.max(38,Math.min(76,document.querySelector('.cell').offsetWidth));
-      visitor.style.width=size+'px';visitor.style.left=x+'px';visitor.style.top=y+'px';
-      const dx=from[0]-x,dy=from[1]-y;
-      const travel=visitor.animate(reduced?[{opacity:.4},{opacity:1}]:[
-        {transform:'translate(-50%,-80%) translate('+dx+'px,'+dy+'px) scale(.55)',opacity:.3},
-        {transform:'translate(-50%,-80%) translate('+dx*.45+'px,'+(dy*.45+bend)+'px) rotate('+bend*.22+'deg)',offset:.5},
-        {transform:'translate(-50%,-80%)',opacity:1}
-      ],{duration:reduced?50:360,easing:'ease-out',fill:'forwards'});
-      await travel.finished;
+      const left=x<field.left+field.width/2,sx=left?field.left+size*.42:field.right-size*.42;
+      const sy=Math.max(field.top+size*.75,Math.min(field.bottom-size*.3,y+size*.65));
+      const gate=document.createElement('b');gate.className='arrival-gate';layer.append(gate);
+      gate.style.cssText='left:'+sx+'px;top:'+sy+'px;width:'+size+'px';
+      const visitor=new Image();visitor.src='assets/'+id+'.webp';visitor.alt='';layer.append(visitor);
+      visitor.style.cssText='width:'+size+'px;left:'+sx+'px;top:'+sy+'px;transform-origin:50% 86%';
+      const pose='translate(-50%,-85%) ';
+      await visitor.animate([{opacity:0,transform:pose+'scale(.82,.66)'},{opacity:1,transform:pose+'scale(1.03,1.04)',offset:.75},{opacity:1,transform:pose+'scale(1)'}],{duration:reduced?1:210,fill:'forwards'}).finished;
+      visitor.animate([{transform:pose+'rotate(0deg)'},{transform:pose+'rotate('+(left?-6:6)+'deg)',offset:.4},{transform:pose+'rotate(0deg)'}],{duration:reduced?1:260});
+      await Promise.all(points.map(async ([px,py])=>{
+        const mote=document.createElement('i');mote.textContent=mark;layer.append(mote);
+        mote.style.left=sx+'px';mote.style.top=(sy-size*.52)+'px';
+        const dx=px-sx,dy=py-sy+size*.52;
+        await mote.animate([{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'translate('+dx*.48+'px,'+(dy*.45+bend)+'px) scale(1.1)',offset:.52},{opacity:1,transform:'translate('+dx+'px,'+dy+'px) scale(.85)'}],{duration:reduced?1:260,easing:'ease-in-out'}).finished;
+        mote.remove();
+      }));
+      onImpact?.();
+      visitor.animate([{opacity:1,transform:pose+'scale(1)'},{opacity:0,transform:pose+'scale(.9,.83)'}],{duration:reduced?1:190,delay:50,fill:'forwards'});
       if(!reduced){
         // Ember spray, icy rewind, moon orbit, burrowing dirt, rising thorns and a water ripple.
         const motifs={bruma:['✴',88,-15],neve:['❄',-110,-12],luma:['✧',180,-24],talpa:['●',28,15],

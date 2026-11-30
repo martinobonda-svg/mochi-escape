@@ -25,37 +25,45 @@ const Wardrobe=(()=>{
   }
   function frame(outfit,angle,gait){
     const token=[outfit.look,outfit.hat,outfit.neck,angle,gait].join('-');if(cache.has(token))return cache.get(token);
-    const views=TAILOR[outfit.look],r=views[Math.round(angle)],a=anchor(outfit,angle),tilt=[0,-.8,.1,.9][gait];
-    const itemView=angle<.75?0:angle<1.75?1:angle<2.75?2:3;
+    const views=TAILOR[outfit.look],r=views[angle],a=anchor(outfit,angle),tilt=Math.sin(gait*Math.PI/4)*.72;
+    // Attachment dimensions are expressed in the local portrait, like the costume seams.
+    const pick=values=>inter(values[Math.floor(angle)],values[Math.ceil(angle)],angle%1);
+    const view=Math.min(3,Math.round(angle));
+    const seam={classic:.559,honey:.561,moon:.555,copper:.574,silver:.565,umber:.56,dawn:.56,aurora:.565}[outfit.look];
+    a.neckY=a.y+a.h*seam;
+    const pinX=a.neckX+a.w*pick([0,.025,.066,.028,0]);
+    const fit=(r,cx,cy,width,height,tilt)=>'<g transform="rotate('+tilt+' '+cx+' '+cy+')">'+image(r,cx-width/2,cy,width,height)+'</g>';
     let adorn='';
     if(outfit.neck!=='none'){
-      const brooch=['star','clover'].includes(outfit.neck),piece=TAILOR[outfit.neck][itemView];
-      // A brooch is pinned to the chest and disappears naturally round the side.
-      if(!brooch||angle<2.75){
-        const width=brooch?(angle>1.5?5:9):(angle>=3?32:30);
-        const height=brooch?10:outfit.neck==='knit'?10:angle>=3?8:17;
-        const cx=a.neckX+(brooch?Math.sin(angle*Math.PI/4)*8:0);
-        const top=a.neckY+(brooch?5:-4.4);
-        adorn+=image(piece,cx-width/2,top,width,height);
-        // Re-lay the fur at the bottom of the muzzle in front of the neck ring.
-        if(!brooch)adorn+='<use xlink:href="#body" clip-path="url(#chin)"/>';
+      const brooch=['star','clover'].includes(outfit.neck),piece=TAILOR[outfit.neck][view];
+      if(!brooch||angle<2.5){
+        const width=a.w*(brooch?pick([.115,.11,.072,.02,0]):pick([.49,.46,.42,.47,.5]));
+        const height=brooch?width*piece.h/piece.w:width*piece.h/piece.w*pick([.76,.76,.68,.57,.53]);
+        const top=a.neckY+a.h*(brooch?.052:-.034);
+        adorn+=fit(piece,pinX+(brooch?a.w*pick([.05,.09,.148,0,0]):0),top,width,height,pick([0,-3,-5,4,0]));
+        if(!brooch){
+          adorn+='<use xlink:href="#body" clip-path="url(#chin)"/>';
+          if(['aurora','umber','honey'].includes(outfit.look)&&angle>=3)
+            adorn+='<use xlink:href="#body" clip-path="url(#pack)"/>';
+        }
       }
     }
     if(outfit.hat!=='none'){
-      const clip=['flower','leaf'].includes(outfit.hat),piece=TAILOR[outfit.hat][clip&&itemView===3?2:itemView];
-      const width=clip?(itemView>=2?6.9:12):outfit.hat==='wool'?27:30;
-      const height=clip?11:outfit.hat==='wool'?24:17;
-      const cx=a.neckX+(clip?[-10,-9,-5,-1,8][Math.round(angle)]:-1.1);
-      const base=a.y+a.h*(clip?.19:outfit.hat==='crown'?.12:.15);
-      adorn+=image(piece,cx-width/2,base-height,width,height);
+      const clip=['flower','leaf'].includes(outfit.hat),piece=TAILOR[outfit.hat][view];
+      const width=a.w*(clip?pick([.18,.17,.12,.11,.16]):pick([.61,.58,.52,.57,.62]));
+      const height=width*piece.h/piece.w*(clip?.88:.77);
+      const cx=a.neckX+a.w*(clip?pick([-.21,-.22,-.18,-.11,.19]):pick([0,-.025,-.065,-.03,0]));
+      const top=clip?a.y+a.h*.147:a.y+a.h*.175-height*.79;
+      adorn+=fit(piece,cx,top,width,height,clip?pick([-13,-16,-21,9,14]):pick([0,-4,-7,4,0]));
+      if(!clip)adorn+='<use xlink:href="#body" clip-path="url(#earTips)"/>';
     }
     const y=a.neckY,x=a.neckX;
-    const turn=Number.isInteger(angle)?0:(angle<2?2:-2);
+    const turn=0;
     const body='<g transform="translate('+a.neckX+' 0) skewY('+turn+') translate('+(-a.neckX)+' 0)">'+image(r,a.x,a.y,a.w,a.h)+'</g>';
     // A four-phase foot cycle uses the actual illustrated boots instead of
     // translating the entire portrait. Face and garments share a body pivot.
-    const leg=[0,1.3,0,-1.3][gait],lift=[0,-.5,0,-.65][gait];
-    const defs='<defs><g id="body">'+body+'</g><clipPath id="chin"><path d="M0 0H100V'+(y-2.7)+'H'+(x+15)+'Q'+x+' '+(y+1.5)+' '+(x-15)+' '+(y-2.7)+'H0Z"/></clipPath><clipPath id="upper"><rect width="100" height="80.8"/></clipPath><clipPath id="left"><rect x="0" y="79" width="'+x+'" height="21"/></clipPath><clipPath id="right"><rect x="'+x+'" y="79" width="'+(100-x)+'" height="21"/></clipPath></defs>';
+    const leg=Math.sin(gait*Math.PI/4)*1.45,lift=-Math.abs(leg)*.45;
+    const defs='<defs><g id="body">'+body+'</g><clipPath id="earTips"><rect x="0" y="0" width="100" height="'+(a.y+a.h*.075)+'"/></clipPath><clipPath id="pack"><ellipse cx="'+(x+a.w*pick([0,0,-.2,-.16,0]))+'" cy="'+(y+a.h*.193)+'" rx="'+(a.w*.192)+'" ry="'+(a.h*.14)+'"/></clipPath><clipPath id="chin"><path d="M0 0H100V'+(y-2.7)+'H'+(x+15)+'Q'+x+' '+(y+1.5)+' '+(x-15)+' '+(y-2.7)+'H0Z"/></clipPath><clipPath id="upper"><rect width="100" height="80.8"/></clipPath><clipPath id="left"><rect x="0" y="79" width="'+x+'" height="21"/></clipPath><clipPath id="right"><rect x="'+x+'" y="79" width="'+(100-x)+'" height="21"/></clipPath></defs>';
     const legs='<g transform="translate('+(-leg*.65)+' '+Math.min(0,-leg)+')"><use xlink:href="#body" clip-path="url(#left)"/></g><g transform="translate('+(leg*.65)+' '+Math.min(0,leg)+')"><use xlink:href="#body" clip-path="url(#right)"/></g>';
     const upper='<g transform="translate(0 '+lift+') rotate('+tilt+' 51 80)"><use xlink:href="#body" clip-path="url(#upper)"/>'+adorn+'</g>';
     const dressed=leg===0?'<use xlink:href="#body"/>'+adorn:legs+upper;
@@ -82,10 +90,13 @@ const Wardrobe=(()=>{
     turnControl.onclick=()=>{
       if(timer)return;
       let remaining=4;
+      for(let i=1;i<=4;i++){
+        const h=(heading+i)%16,img=new Image();img.src=frame(outfit,Math.min(h,16-h)/2,0);img.decode().catch(()=>{});
+      }
       function step(){
         if(!sheet.isConnected){timer=0;return}
         heading=(heading+1)%16;turnFrame();
-        timer=--remaining?setTimeout(step,72):0;
+        timer=--remaining?setTimeout(step,55):0;
       }
       if(matchMedia('(prefers-reduced-motion:reduce)').matches){heading=(heading+4)%16;turnFrame()}else step();
     };

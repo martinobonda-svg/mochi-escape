@@ -43,3 +43,21 @@
 #mapVista::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 13% 68%,#ffe9a2b0 0 1px,transparent 3px),radial-gradient(ellipse at 84% 63%,#fff3b999 0 1px,transparent 3px),radial-gradient(ellipse at 89% 38%,#fff9e098 0 1px,transparent 3px),radial-gradient(ellipse at 9% 27%,#ffeeaebd 0 2px,transparent 4px);animation:lantern-drift 7s ease-in-out infinite alternate}
 @keyframes lantern-drift{from{opacity:.22;transform:translateY(6px)}to{opacity:.95;transform:translateY(-10px)}}
 @media(prefers-reduced-motion:reduce){#mapVista::after{animation:none;opacity:.55}}
+
+.atlas-sky.autumn{--land:url(islands/horizon-3.webp);--sky:#efc18a;--ground:#a46c51}
+.atlas-sky.ash{--land:url(islands/horizon-4.webp);--sky:#696279;--ground:#77585b}
+.atlas-sky.lagoon{--land:url(islands/horizon-5.webp);--sky:#9dd6c9;--ground:#659994}
+#stage #scene{background-position:var(--framing,50%) center}
+#stage[data-region="3"]{--light:#ffc37a}#stage[data-region="4"]{--light:#ffac81}#stage[data-region="5"]{--light:#b9f9de}
+.edge-weather .weather-3{filter:sepia(.9) saturate(2)}.edge-weather .weather-4{border-radius:50%;background:#ffc075;box-shadow:0 0 4px #e96c37;animation-direction:reverse}.edge-weather .weather-5{background:linear-gradient(35deg,transparent,#ffd9eb);border-radius:85% 0}
+#stage[data-region="4"] [data-tile="7"],#stage[data-region="4"] [data-tile="8"]{background:linear-gradient(145deg,#8e7573,#47353e);color:#ffbb76}
+#stage[data-region="4"] [data-tile="7"]::after,#stage[data-region="4"] [data-tile="8"]::after{content:'✴'}
+#stage[data-region="5"] [data-tile="10"]::after{content:'❀';color:#fff1ef}
+.arrival-gate{position:absolute;height:12px;border-radius:50%;transform:translate(-50%,-50%);border:2px solid var(--magic);box-shadow:0 0 10px var(--magic),inset 0 0 8px var(--magic);animation:gate-breathe .75s both}
+@keyframes gate-breathe{0%,100%{opacity:0;scale:.65}25%,72%{opacity:.92;scale:1}}
+.bookSpread{touch-action:pan-y;user-select:none;transform:perspective(850px) rotateY(var(--fold,0deg));transition:transform .14s ease-out}.bookSpread img{-webkit-user-drag:none}
+#panelArt{display:none}#panel[data-kind=leave]{--seal:url(islands/seal-leave.webp)}#panel[data-kind=restart]{--seal:url(islands/seal-restart.webp)}#panel[data-kind=lost]{--seal:url(islands/seal-lost.webp)}#panel[data-kind=win]{--seal:url(islands/seal-win.webp)}
+#panel:not([data-kind=plain]) #panelArt{display:block;position:relative;height:clamp(54px,11dvh,100px);border-radius:14px 14px 4px 4px;background:linear-gradient(0deg,#392a3066,transparent 90%),var(--vista) center 42%/cover;border-bottom:2px solid #bf9d67}
+#panelArt:after{content:'';position:absolute;inset:3px;background:var(--seal) center/contain no-repeat}
+#travelLoad:not([hidden]){display:grid;place-content:center;justify-items:center;gap:12px;position:fixed;inset:0;z-index:30;color:#fff4d6;text-shadow:0 2px 4px #302532;background:linear-gradient(#172b39bb,#24333ed9),url(islands/horizon-0.webp) center/cover;font:700 1.4rem Georgia,serif}#travelLoad progress{width:95px;accent-color:#f4c581}
+@media(prefers-reduced-motion:reduce){.bookSpread{transform:none}.arrival-gate{animation:none}}

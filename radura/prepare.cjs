@@ -12,5 +12,12 @@ const atelier={};
 for(const file of fs.readdirSync(path.join(__dirname,'tailor')).filter(f=>f.endsWith('.json'))){
   const id=path.basename(file,'.json');atelier[id]=read(path.join(__dirname,'tailor'),id);
 }
+for(const coat of ['classic','honey','moon','copper','silver','umber','dawn','aurora']){
+  for(let i=0;i<4;i++){
+    const a=atelier[coat][i],b=atelier[coat][i+1];
+    const file=path.join(__dirname,'islands','turn-'+coat+'-'+i+'.webp');
+    atelier[coat][i+.5]={w:(a.w+b.w)/2,h:(a.h+b.h)/2,texture:fs.readFileSync(file).toString('base64')};
+  }
+}
 fs.writeFileSync(path.join(destination,'wardrobe-frames.js'),'const TAILOR='+JSON.stringify(atelier)+';');
 for(const [id,data] of Object.entries(read(__dirname,'album-art')))store(id,data);

@@ -51,7 +51,7 @@ const Archipelago=(()=>{
     let oldRegion=-1;
     redraw=()=>{
       const raw=(length-margin-scroll.scrollTop-h*.55)/spacing,pos=Math.max(0,Math.min(levels.length-1,raw));
-      const a=Math.floor(pos),b=Math.ceil(pos),mix=pos-a,one=levels[a].biome,two=levels[b].biome;
+      const a=Math.floor(pos),b=Math.ceil(pos),mix=pos-a,one=at(a),two=at(b);
       sky.forEach((layer,i)=>{const opacity=(one===i?1-mix:0)+(two===i?mix:0);const v=String(Math.round(opacity*32)/32);if(layer.style.opacity!==v)layer.style.opacity=v});
       const region=at(Math.round(pos));if(region===oldRegion)return;
       oldRegion=region;home.dataset.region=region;const r=regions[region];
@@ -75,7 +75,7 @@ const Archipelago=(()=>{
     const track=fox.animate(frames,{duration:820,easing:'ease-in-out'});
     function stride(){
       if(!fox.isConnected||track.playState==='finished'||track.playState==='idle'){fox.src=portrait;fox.style.scale='';return}
-      const gait=Math.floor((track.currentTime||0)/78)%4;
+      const gait=Math.floor((track.currentTime||0)/39)%8;
       const src=frameFor(heading,gait);if(fox.src!==src)fox.src=src;
       fox.style.scale=dx>0?'-1 1':'1';requestAnimationFrame(stride);
     }

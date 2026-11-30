@@ -104,7 +104,7 @@ function render(){
     cell.dataset.visual=visual;cell.className='cell';delete cell.dataset.tile;delete cell.dataset.mark;
     cell.classList.toggle('void',board[i]===-1);cell.disabled=board[i]===-1;if(board[i]>0){cell.dataset.tile=board[i];paintTile(cell,board[i])}
     if(i===level().exit)cell.classList.add('gate');
-    cell.setAttribute('aria-label','Riga '+(Math.floor(i/6)+1)+', colonna '+(i%6+1)+', '+(board[i]===-1?'fuori dal sentiero':board[i]>=6?['roccia','ghiaccio doppio','ghiaccio incrinato','radici','stelle gemelle'][board[i]-6]:board[i]?'occupata':i===level().exit?'portale':i===level().start?'Runa':i===level().friendCell?friends[level().friend].name:'libera'));
+    cell.setAttribute('aria-label','Riga '+(Math.floor(i/6)+1)+', colonna '+(i%6+1)+', '+(board[i]===-1?'fuori dal sentiero':board[i]>=6?['roccia','crosta di cenere','crosta incrinata','radici','loti gemelli'][board[i]-6]:board[i]?'occupata':i===level().exit?'portale':i===level().start?'Runa':i===level().friendCell?friends[level().friend].name:'libera'));
   });
   buttons.forEach((b,i)=>{b.disabled=spent.has(i)||phase!=='ready';b.setAttribute('aria-pressed',String(i===chosen))});
   $('counter').textContent='Livello '+(index+1)+' · '+(6+bonus-moves)+' mosse';
@@ -121,7 +121,7 @@ function reset(){
   board=level().initial.slice();chosen=0;moves=0;spent=new Set();phase='ready';
   hero.classList.remove('walking');orient(1,0);stand(level().start);render();
   $('pieces').hidden=false;$('again').hidden=true;$('hint').hidden=false;$('restart').hidden=false;
-  $('message').textContent=level().friend?'Accompagna '+friends[level().friend].name+' al portale.':index===0?'Posa il pezzo singolo e completa la riga per aprire il sentiero.':index===15?'Libera una linea accanto alle radici per scioglierle.':index===35?'Completa due linee sul ghiaccio per romperlo.':index===55?'Libera una stella gemella per accenderle tutte.':'';
+  $('message').textContent=level().friend?'Accompagna '+friends[level().friend].name+' al portale.':index===0?'Posa il pezzo singolo e completa la riga per aprire il sentiero.':index===15?'Libera una linea accanto alle radici per scioglierle.':index===35?'Completa due linee sulla crosta di cenere per spezzarla.':index===55?'Libera un loto gemello per farli fiorire tutti.':'';
 }
 async function play(i){
   if(phase!=='ready'||$('panel').open)return;
@@ -131,10 +131,11 @@ async function play(i){
     const nextBoard=board.slice();for(const target of targets)nextBoard[target]=0;
     if(moves===0&&Radura.path(nextBoard).length){breaking=false;$('message').textContent='Questo aiuto aprirebbe il portale. Gioca prima un pezzo.';return}
     breaking=false;powerUsed=true;const serial=sequence;phase='moving';render();
-    await CompanionMagic.cast(equipped,targets.map(k=>cells[k]));if(serial!==sequence)return;
-    board=nextBoard;
-
-    Feedback.play('clear');StoryArt.clear(cells,targets);render();await resolveMove(serial);return;
+    await CompanionMagic.cast(equipped,targets.map(k=>cells[k]),()=>{
+      if(serial!==sequence)return;
+      board=nextBoard;Feedback.play('clear');StoryArt.clear(cells,targets);render();
+    });
+    if(serial===sequence)await resolveMove(serial);return;
   }
   const result=Radura.move(board,chosen,i);
   if(!result){Feedback.play('invalid');$('message').textContent='Qui il pezzo non entra.';return}
@@ -154,7 +155,7 @@ async function resolveMove(serial){
   const route=Radura.path(board);
   if(moves===0||!route.length){
     if(moves>=6+bonus||!buttons.some((_,j)=>!spent.has(j)&&board.some((_,k)=>Radura.fit(board,j,k)))){
-      Feedback.play('lost');phase='lost';$('leave').disabled=false;$('again').textContent='Riprova';$('pieces').hidden=true;$('again').hidden=false;$('hint').hidden=true;$('restart').hidden=true;$('message').textContent='La strada è ancora chiusa.';dialog('Sentiero chiuso');$('panelBody').textContent=moves>=6+bonus?'Hai esaurito le mosse.':'Nessun pezzo disponibile entra nel tavoliere.';action('Al viaggio',()=>{closePanel();home()});action('Riprova',()=>{closePanel();reset()});
+      Feedback.play('lost');phase='lost';$('leave').disabled=false;$('again').textContent='Riprova';$('pieces').hidden=true;$('again').hidden=false;$('hint').hidden=true;$('restart').hidden=true;$('message').textContent='La strada è ancora chiusa.';dialog('Sentiero chiuso', 'lost');$('panelBody').textContent=moves>=6+bonus?'Hai esaurito le mosse.':'Nessun pezzo disponibile entra nel tavoliere.';action('Al viaggio',()=>{closePanel();home()});action('Riprova',()=>{closePanel();reset()});
     }else{phase='ready';render();$('message').textContent=''}
     return;
   }
@@ -169,8 +170,8 @@ async function resolveMove(serial){
       orient(Math.min(facing,8-facing),0,facing>4);await pause(42);if(sequence!==serial)return;
     }
     cells[next].style.setProperty('--heading',({1:'90deg','-1':'-90deg',6:'180deg','-6':'0deg'})[d]);cells[next].classList.add('route');stand(next);
-    for(let frame=0;frame<4;frame++){
-      orient(Math.min(facing,8-facing),frame,facing>4);await pause(65);if(sequence!==serial)return;
+    for(let frame=0;frame<8;frame++){
+      orient(Math.min(facing,8-facing),frame,facing>4);await pause(32);if(sequence!==serial)return;
     }
   }
   cells[level().exit].classList.add('arriving');hero.classList.add('enterPortal');
@@ -178,7 +179,7 @@ async function resolveMove(serial){
   await pause(350);if(sequence!==serial)return;
   const earned=complete===index;if(earned)journeyFrom=index;complete=Math.max(complete,index+1);save();
   Feedback.play('win');phase='ended';render();$('again').textContent='Torna al viaggio';$('message').textContent=level().friend?friends[level().friend].name+' è nella collezione!':'Runa ha raggiunto il portale!';$('pieces').hidden=true;$('again').hidden=false;$('restart').hidden=true;
-  dialog(index===Radura.levels.length-1?'Il viaggio è completo!':level().friend?friends[level().friend].name+' è al sicuro!':'Portale raggiunto!');
+  dialog(index===Radura.levels.length-1?'Il viaggio è completo!':level().friend?friends[level().friend].name+' è al sicuro!':'Portale raggiunto!', 'win');
   $('panel').dataset.outcome=$('stage').dataset.biome;
   const portrait=new Image();portrait.src=level().friend?'assets/'+level().friend+'.webp':outfitFrame(1,0);portrait.alt='';
   const recap=document.createElement('p');recap.textContent='Percorso aperto in '+moves+(moves===1?' mossa.':' mosse.')+(earned?' Hai raccolto una gemma.':'');$('panelBody').append(portrait,recap);
@@ -213,9 +214,10 @@ $('hint').onclick=()=>{
 };
 function enter(i){
   if(i>complete||!Radura.levels[i])return;
-  index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars'][level().biome];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();Voyage.stage();reset();
+  index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars'][level().biome];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();Voyage.stage();reset();loadScene();
 }
 function home(){
+  loadSerial++;$('travelLoad').hidden=true;
   sequence++;phase='home';endDrag();$('stage').hidden=true;$('home').hidden=false;tab('home');
 }
 function tab(name){
@@ -249,7 +251,9 @@ function emporium(){
 function tailor(){
   Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save()});
 }
-function dialog(title){
+function dialog(title,kind='plain'){
+  $('panel').dataset.kind=kind;
+  $('panel').style.setProperty('--vista',$('stage').style.getPropertyValue('--vista')||'url("islands/horizon-0.webp")');
   delete $('panel').dataset.outcome;
   $('panel').classList.remove('friendFolio');
   $('panelTitle').textContent=title;$('panelBody').replaceChildren();$('panelActions').replaceChildren();if(!$('panel').open)$('panel').showModal();
@@ -292,6 +296,25 @@ function friendCards(container,inLevel,refresh){
     list.append(card);
   }
   if(inLevel)return;
+  let start=null,drag=false;
+  list.onpointerdown=e=>{if(e.isPrimary&&e.button===0){start=[e.clientX,e.clientY];drag=false}};
+  list.onpointermove=e=>{
+    if(!start)return;
+    const dx=e.clientX-start[0],dy=e.clientY-start[1];
+    if(!drag&&Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){start=null;return}
+    if(!drag&&Math.abs(dx)>10){drag=true;list.setPointerCapture(e.pointerId)}
+    if(drag)list.style.setProperty('--fold',Math.max(-8,Math.min(8,dx/10))+'deg');
+  };
+  list.onpointercancel=()=>{start=null;drag=false;list.style.removeProperty('--fold')};
+  list.onpointerup=e=>{
+    if(!start)return;
+    const dx=e.clientX-start[0];start=null;list.style.removeProperty('--fold');
+    if(drag&&Math.abs(dx)>Math.max(32,list.offsetWidth*.11)){
+      const next=Math.max(0,Math.min(count-1,albumPage-Math.sign(dx)));
+      if(next!==albumPage){albumPage=next;refresh()}
+    }
+  };
+  list.addEventListener('click',e=>{if(drag){e.stopImmediatePropagation();e.preventDefault();drag=false}},true);
   const nav=document.createElement('nav');nav.className='bookTabs';nav.setAttribute('aria-label','Capitoli degli amici');
   for(let i=0;i<count;i++){
     const btn=document.createElement('button');btn.textContent=['Il primo viaggio','Lumi e gli amici'][i]||'Capitolo '+(i+1);
@@ -329,8 +352,8 @@ function abilityActions(inLevel){
   });
 }
 $('album').onclick=()=>tab('mochi');$('homeTab').onclick=()=>tab('home');$('tailorTab').onclick=()=>tab('tailor');$('shopTab').onclick=()=>tab('shop');$('support').onclick=()=>{if(phase==='ready'){breaking=false;collection(true)}};
-$('leave').onclick=()=>{if(phase==='ended'||phase==='lost'){home();return}if(phase!=='ready')return;dialog('Abbandonare il livello?');$('panelBody').textContent='Tornerai al viaggio. Gli amici già salvati resteranno con te.';action('Continua a giocare',closePanel);action('Esci',()=>{closePanel();home()})};
-$('again').onclick=()=>phase==='ended'?home():reset();$('restart').onclick=()=>{if(phase!=='ready')return;dialog('Ricominciare il livello?');$('panelBody').textContent='Ripartirai dalla prima mossa.';action('Continua',closePanel);action('Riprova',()=>{closePanel();reset()})};
+$('leave').onclick=()=>{if(phase==='ended'||phase==='lost'){home();return}if(phase!=='ready')return;dialog('Abbandonare il livello?', 'leave');$('panelBody').textContent='Tornerai al viaggio. Gli amici già salvati resteranno con te.';action('Continua a giocare',closePanel);action('Esci',()=>{closePanel();home()})};
+$('again').onclick=()=>phase==='ended'?home():reset();$('restart').onclick=()=>{if(phase!=='ready')return;dialog('Ricominciare il livello?', 'restart');$('panelBody').textContent='Ripartirai dalla prima mossa.';action('Continua',closePanel);action('Riprova',()=>{closePanel();reset()})};
 new ResizeObserver(()=>{if(!$('scrollMap').hidden&&!$('home').hidden)Archipelago.map()}).observe($('trail'));
 new ResizeObserver(()=>{if(!$('stage').hidden)Voyage.stage()}).observe($('stage'));
 new ResizeObserver(()=>{if(!$('stage').hidden&&Number.isInteger(position)){stand(position);if(guestPosition!=null)placeGuest(guestPosition)}}).observe($('board'));
@@ -343,4 +366,14 @@ function handleBack(){
 }
 $('chapter').onclick=Archipelago.guide;
 $('preferences').onclick=Feedback.options;
+let loadSerial=0;
+function loadScene(){
+  const ticket=++loadSerial,stage=$('stage'),overlay=$('travelLoad');
+  overlay.hidden=true;
+  const show=setTimeout(()=>{if(ticket===loadSerial)overlay.hidden=false},180);
+  const urls=['--vista','--door'].map(key=>stage.style.getPropertyValue(key).slice(5,-2));
+  Promise.allSettled(urls.map(src=>{const img=new Image();img.src=src;return img.decode()})).finally(()=>{
+    clearTimeout(show);if(ticket===loadSerial)overlay.hidden=true;
+  });
+}
 document.body.dataset.look=look;home();
