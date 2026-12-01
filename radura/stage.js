@@ -326,6 +326,18 @@ async function play(i){
   const serial=sequence;phase='moving';$('leave').disabled=true;lastMove={board:board.slice(),chosen,spent:new Set(spent),moves};spent.add(chosen);moves++;
   if(spent.size===3)spent.clear();
   for(const k of Radura.fit(board,chosen,i)){delete cells[k].dataset.visual;cells[k].dataset.tile=1;paintTile(cells[k],[1,2,4][chosen])}
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+    for(let n=0;n<4;n++){
+      const mote=document.createElement('i');mote.className='placement-mote';mote.setAttribute('aria-hidden','true');
+      cells[i].append(mote);
+      const drift=(n-1.5)*9,fall=6+n*2;
+      const flight=mote.animate([{transform:'translate(0,0)',opacity:0.9},
+        {transform:'translate('+drift+'px,-12px) rotate('+drift+'deg)',offset:0.38},
+        {transform:'translate('+drift*1.6+'px,'+fall+'px) rotate('+drift*4+'deg)',opacity:0}],
+        {duration:420+n*55,easing:'ease-out'});
+      flight.onfinish=flight.oncancel=()=>mote.remove();
+    }
+  }
   Feedback.play(result.clear.size?'clear':'place');
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){for(const k of Radura.fit(board,chosen,i))if(!result.clear.has(k))cells[k].animate([{transform:'scale(.82)'},{transform:'scale(1.04)',offset:.65},{transform:'scale(1)'}],{duration:200})}
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
@@ -517,21 +529,25 @@ $('profileButton').onclick=()=>tab('account');
 function emporium(){
   $('roomTitle').textContent='Il bazar del viaggio';
   const scene=document.createElement('article');scene.className='emporium';
-  scene.innerHTML='<div class="emporium-note"><div class="market-shelf"><button type="button" class="wood" aria-label="Costume precedente">‹</button><img alt=""><button type="button" class="wood" aria-label="Costume successivo">›</button></div><h3 aria-live="polite"></h3><p></p><button class="wood market-fit" type="button"></button></div>';
-  const catalogue=Wardrobe.costumes;
-  let slot=Math.max(0,catalogue.findIndex(([id])=>id===look));
-  const [prev,next]=scene.querySelectorAll('.market-shelf button'),portrait=scene.querySelector('img'),fit=scene.querySelector('.market-fit');
-  function display(){
-    const [id,name]=catalogue[slot];
-    portrait.src=Wardrobe.frame({look:id,hat:'none',neck:'none'},1,0);portrait.alt=name;
-    scene.querySelector('h3').textContent=name;
-    scene.querySelector('p').textContent=(slot+1)+' di '+catalogue.length+' · '+(id===look?'Costume in uso':'Disponibile in prova gratuita');
-    fit.textContent=id===look?'Apri la sartoria':'Indossa in sartoria';
+  const offers=[
+    ['Cartografa delle stelle','Completo in evidenza','aurora','crown','star'],
+    ['Passeggiata sulla neve','Berretto e sciarpa',null,'wool','knit'],
+    ['Fiori del sottobosco','Fiore e spilla',null,'flower','clover'],
+    ['Custode del miele','Costume','honey',null,null],
+    ['Falena lunare','Costume','moon',null,null]
+  ];
+  scene.classList.add('market-offers');
+  for(const [name,category,costume,cap,collar] of offers){
+    const outfit={look:costume??look,hat:cap??hat,neck:collar??neck};
+    const card=document.createElement('button');card.type='button';
+    const portrait=new Image();portrait.alt='';portrait.src=Wardrobe.frame(outfit,1,0,384);
+    const label=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('small');
+    title.textContent=name;detail.textContent=category+' · Prova gratis';
+    label.append(title,detail);card.append(portrait,label);
+    card.onclick=()=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save();tab('tailor')};
+    scene.append(card);
   }
-  prev.onclick=()=>{slot=(slot+catalogue.length-1)%catalogue.length;display()};
-  next.onclick=()=>{slot=(slot+1)%catalogue.length;display()};
-  fit.onclick=()=>{look=catalogue[slot][0];document.body.dataset.look=look;save();tab('tailor')};
-  display();$('roomContent').append(scene);
+  $('roomContent').append(scene);
 }
 function tailor(){
   Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save()});

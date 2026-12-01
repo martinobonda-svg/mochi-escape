@@ -41,10 +41,12 @@ const Wardrobe=(()=>{
   // Backward sample each illustrated surface in its own coordinates before mixing.
   function surface(a,b,t,maps,x,y,w,h,key='bodyYaw'){
     if(t<.001||!maps)return image(a,x,y,w,h);
-    const mix=t*t*(3-2*t);
-    const input=(src,key)=>'<feImage x="0" y="0" width="100" height="100" preserveAspectRatio="none" xlink:href="'+src+'" result="'+key+'"/>';
-    const warp=(key,amount)=>'<feDisplacementMap in="'+key+'" in2="'+key+'Map" scale="'+(75*amount)+'" xChannelSelector="R" yChannelSelector="G" result="'+key+'Warp"/>';
-    return '<svg x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><filter id="'+key+'" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100" color-interpolation-filters="sRGB">'+input(texture(a),'a')+input('data:image/png;base64,'+maps[0],'aMap')+warp('a',t)+input(texture(b),'b')+input('data:image/png;base64,'+maps[1],'bMap')+warp('b',1-t)+'<feComposite in="aWarp" in2="bWarp" operator="arithmetic" k2="'+(1-mix)+'" k3="'+mix+'"/></filter></defs><rect width="100" height="100" filter="url(#'+key+')"/></svg>';
+    // Reproject a single illustrated pose for each angle. Two silhouettes
+    // mixed in alpha give Lea a second pair of eyes at the turnaround.
+    const forward=t<=.5, pose=forward?a:b;
+    const field=maps[forward?0:1], distance=forward?t:1-t;
+    if(distance<.001)return image(pose,x,y,w,h);
+    return '<svg x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><filter id="'+key+'" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100" color-interpolation-filters="sRGB"><feImage x="0" y="0" width="100" height="100" preserveAspectRatio="none" xlink:href="data:image/png;base64,'+field+'" result="motion"/><feDisplacementMap in="SourceGraphic" in2="motion" scale="'+(75*distance)+'" xChannelSelector="R" yChannelSelector="G"/></filter></defs><g filter="url(#'+key+')">'+image(pose,0,0,100,100)+'</g></svg>';
   }
   function companionFrame(id,heading){
     const row=TAILOR.companions[id],angle=(heading%8+8)%8,lo=Math.floor(angle),t=angle-lo;

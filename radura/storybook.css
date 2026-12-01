@@ -343,3 +343,13 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
  .journey-passage.crossing .passage-arrival .passage-window{opacity:.88;animation:none}
  @keyframes reverse-at-contact{0%,63.5%{opacity:1}68%{opacity:0}100%{opacity:0}}
 }
+#home[data-tab=shop] .market-offers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(4px,1vh,12px);padding:2% 4% 3%;max-width:680px;margin:auto;align-items:stretch}
+.market-offers button{display:flex;align-items:center;text-align:left;gap:4px;min-width:0;padding:4px;border:2px solid #e4c48b;border-radius:16px;background:linear-gradient(145deg,#fff1ce,#ddba87);color:#39271d;box-shadow:inset 0 1px #fff8df,0 3px 0 #69482d}
+.market-offers img{width:37%;height:clamp(48px,10dvh,100px);object-fit:contain}
+.market-offers button:first-child{grid-column:span 2;color:#fff4d3;background:linear-gradient(120deg,#243d46,#384f59,#534a57)}
+.market-offers button:first-child img{height:clamp(74px,18dvh,165px)}
+.market-offers strong,.market-offers small{display:block}.market-offers strong{font:bold clamp(14px,3.8vw,22px) Georgia,serif}.market-offers small{margin-top:4px;font-size:clamp(11px,2.7vw,15px)}
+@media(prefers-reduced-motion:no-preference){
+ .crossing .passage-departure .passage-window{box-shadow:inset 0 0 12px var(--portal-light);animation:portal-contact 4.9s linear both}
+ @keyframes portal-contact{0%,18%{opacity:.55}40%,59%{opacity:.91;filter:brightness(1)}64%{opacity:1;filter:brightness(1.45)}75%,100%{opacity:1;filter:brightness(1)}}
+}
