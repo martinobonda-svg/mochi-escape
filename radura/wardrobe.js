@@ -4,6 +4,13 @@ const Wardrobe=(()=>{
   const hats=[['none','Orecchie libere'],['beret','Basco di mora'],['wool','Berretto di neve'],['leaf','Foglia del bosco'],['crown','Corona di stelle'],['flower','Fiore di prato']];
   const necks=[['none','Collo libero'],['lagoon','Foulard laguna'],['rose','Sciarpa corallo'],['knit','Sciarpa di lana'],['star','Spilla stellare'],['clover','Spilla trifoglio']];
   const cache=new Map();
+  // Front lip traced on the four fabric drawings, at eighths of their width.
+  // Values are fractions of texture height, including the knot or hanging tip.
+  const lips={
+    lagoon:[[.23,.17,.24,.27,.28,.27,.24,.17,.21],[.23,.13,.19,.23,.25,.25,.23,.19,.24],[.24,.04,.08,.14,.18,.21,.23,.23,.27],[.28,.19,.26,.29,.30,.29,.26,.18,.26]],
+    rose:[[.27,.20,.27,.34,.37,.35,.28,.20,.27],[.24,.12,.19,.26,.31,.34,.34,.28,.31],[.20,.04,.12,.17,.21,.25,.29,.30,.33],[.30,.26,.34,.37,.38,.37,.34,.27,.30]],
+    knit:[[.34,.27,.36,.41,.42,.41,.37,.29,.35],[.27,.15,.23,.30,.35,.38,.38,.35,.39],[.25,.04,.14,.21,.28,.33,.37,.39,.42],[.25,.18,.22,.24,.25,.24,.22,.18,.25]]
+  };
   function valid(list,key){return list.some(([id])=>id===key)}
   function restore(data){return {look:valid(coats,data.look)?data.look:'classic',hat:valid(hats,data.hat)?data.hat:'none',neck:valid(necks,data.neck)?data.neck:'none'}}
   const uri=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
@@ -50,17 +57,27 @@ const Wardrobe=(()=>{
     a.neckY=a.y+a.h*seam;
     const pinX=a.neckX+a.w*pick([0,.025,.066,.028,0]);
     const fit=(key,cx,cy,width,height,tilt)=>'<g transform="rotate('+tilt+' '+cx+' '+cy+')">'+surface(TAILOR[key][view],TAILOR[key][other],blend,TAILOR.motion[key][view],cx-width/2,cy,width,height,key+'Yaw')+'</g>';
-    let adorn='';
+    let adorn='',behind='';
     if(outfit.neck!=='none'){
       const brooch=['star','clover'].includes(outfit.neck),piece=TAILOR[outfit.neck][view];
       if(!brooch||angle<2.5){
-        const width=a.w*(brooch?pick([.115,.11,.072,.02,0]):pick([.49,.46,.42,.47,.5]));
+        const collar=TAILOR.collars[outfit.look][reverse?1:0];
+        const at=i=>inter(collar[left*2][i],collar[right*2][i],frac);
+        const width=a.w*(brooch?pick([.115,.11,.072,.02,0]):at(2)*1.08);
         const ratio=inter(piece.h/piece.w,TAILOR[outfit.neck][other].h/TAILOR[outfit.neck][other].w,blend);
-        const height=brooch?width*ratio:width*ratio*pick([.76,.76,.68,.57,.53]);
-        const top=a.neckY+a.h*(brooch?.052:angle>=3?-.054:-.034);
-        adorn+=fit(outfit.neck,pinX+(brooch?a.w*pick([.05,.09,.148,0,0]):0),top,width,height,pick([0,-3,-5,4,0]));
+        const height=brooch?width*ratio:Math.min(width*ratio*.83,a.h*.26);
+        const cx=brooch?pinX+a.w*pick([.05,.09,.148,0,0]):a.x+a.w*at(0);
+        const top=brooch?a.neckY+a.h*.052:a.y+a.h*at(1)-height*.23;
+        const cloth=fit(outfit.neck,cx,top,width,height,brooch?pick([0,-3,-5,4,0]):0);
+        if(brooch)adorn+=cloth;
+        else{
+          const lip=lips[outfit.neck],points=lip[view].map((v,i)=>
+            [cx+width*(i/8-.5),top+height*inter(v,lip[other][i],blend)].join(' ')).join(' L');
+          behind=cloth;
+          adorn+='<defs><clipPath id="collarLip"><path d="M'+points+' V100 H'+(cx-width/2)+' Z"/></clipPath></defs><g clip-path="url(#collarLip)"><use xlink:href="#neckCloth"/></g>';
+          behind='<g id="neckCloth">'+behind+'</g>';
+        }
         if(!brooch){
-          if(angle<3)adorn+='<use xlink:href="#body" clip-path="url(#chin)"/>';
           if(['aurora','umber','honey'].includes(outfit.look)&&angle>=3)
             adorn+='<use xlink:href="#body" clip-path="url(#pack)"/>';
         }
@@ -85,8 +102,8 @@ const Wardrobe=(()=>{
     const leg=Math.sin(gait*Math.PI/4)*1.45,lift=-Math.abs(leg)*.45;
     const defs='<defs><g id="body">'+body+'</g><clipPath id="earTips"><rect x="0" y="0" width="100" height="'+(a.y+a.h*.075)+'"/></clipPath><clipPath id="pack"><ellipse cx="'+(x+a.w*pick([0,0,-.2,-.16,0]))+'" cy="'+(y+a.h*.193)+'" rx="'+(a.w*.192)+'" ry="'+(a.h*.14)+'"/></clipPath><clipPath id="chin"><path d="M0 0H100V'+(y-2.7)+'H'+(x+15)+'Q'+x+' '+(y+1.5)+' '+(x-15)+' '+(y-2.7)+'H0Z"/></clipPath><clipPath id="upper"><rect width="100" height="80.8"/></clipPath><clipPath id="left"><rect x="0" y="79" width="'+x+'" height="21"/></clipPath><clipPath id="right"><rect x="'+x+'" y="79" width="'+(100-x)+'" height="21"/></clipPath></defs>';
     const legs='<g transform="translate('+(-leg*.65)+' '+Math.min(0,-leg)+')"><use xlink:href="#body" clip-path="url(#left)"/></g><g transform="translate('+(leg*.65)+' '+Math.min(0,leg)+')"><use xlink:href="#body" clip-path="url(#right)"/></g>';
-    const upper='<g transform="translate(0 '+lift+') rotate('+tilt+' 51 80)"><use xlink:href="#body" clip-path="url(#upper)"/>'+adorn+'</g>';
-    const dressed=leg===0?'<use xlink:href="#body"/>'+adorn:legs+upper;
+    const upper='<g transform="translate(0 '+lift+') rotate('+tilt+' 51 80)">'+behind+'<use xlink:href="#body" clip-path="url(#upper)"/>'+adorn+'</g>';
+    const dressed=leg===0?behind+'<use xlink:href="#body"/>'+adorn:legs+upper;
     const src=uri('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+pixels+'" height="'+pixels+'" viewBox="0 0 100 100">'+defs+dressed+'</svg>');
     if(cache.size>=40)cache.delete(cache.keys().next().value);cache.set(token,src);return src;
   }

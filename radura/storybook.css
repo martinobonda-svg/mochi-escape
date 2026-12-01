@@ -282,3 +282,9 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 @keyframes threshold-shadow{0%,100%{opacity:0}58%,78%{opacity:.9}}
 @keyframes threshold-name{0%,78%{opacity:0;transform:translateY(7px)}100%{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.journey-passage.crossing :is(.passage-departure,.passage-arch,.passage-traveller,.passage-window,strong){animation:none}.crossing .passage-window{opacity:1}}
+@media (prefers-reduced-motion:no-preference){
+  .fjord-crossing .passage-window{overflow:hidden}
+  .fjord-crossing .passage-window::after{content:"";position:absolute;inset:0;background:center/cover url("islands/fjord-passage.webp")}
+  .fjord-crossing.crossing .passage-window::after{animation:fjord-to-pass 2.6s ease both}
+  @keyframes fjord-to-pass{0%,32%{opacity:1}68%,100%{opacity:0}}
+}
