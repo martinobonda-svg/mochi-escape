@@ -124,8 +124,13 @@ const Wardrobe=(()=>{
     const sheets=new Map();let closed=false;
     function load(name){
       if(!sheets.has(name)){
-        const im=new Image();im.src='islands/turntable/'+name+'.webp';
-        sheets.set(name,im.decode().then(()=>im));
+        const image=new Image();
+        const ready=new Promise((resolve,reject)=>{
+          image.onload=()=>resolve(image);
+          image.onerror=()=>{sheets.delete(name);reject(Error('Missing turntable sheet '+name))};
+          image.src='islands/turntable/'+name+'.webp';
+        });
+        sheets.set(name,ready);
       }
       const ready=sheets.get(name);sheets.delete(name);sheets.set(name,ready);
       const body=name.split('-')[0];
@@ -211,6 +216,7 @@ const Wardrobe=(()=>{
     const sheet=document.createElement('div');sheet.className='atelier';
     sheet.innerHTML='<div class="fitting"><span class="atelier-arc" aria-hidden="true"></span><img class="fitting-fox" draggable="false" alt="Lea con il completo scelto"><span class="ensemble" aria-live="polite"></span><button class="turntable" type="button" aria-label="Ruota Lea di un quarto di giro">↻ Gira</button></div><div class="rack-tabs" role="group" aria-label="Tipo di decorazione"></div><div class="swatches" role="group" aria-label="Capi disponibili"></div>';
     root.append(sheet);const [fox,description,tabs,items]=['.fitting-fox','.ensemble','.rack-tabs','.swatches'].map(s=>sheet.querySelector(s));
+    fox.src=frame(outfit,1,0,384);
     const canvas=document.createElement('canvas');canvas.className='fitting-fox';canvas.hidden=true;
     canvas.setAttribute('role','img');canvas.setAttribute('aria-label',fox.alt);fox.after(canvas);
     let renderer;try{renderer=fittingRenderer(canvas)}catch{}
