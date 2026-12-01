@@ -359,3 +359,6 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 .market-offers button{min-height:clamp(70px,13dvh,140px)}
 .market-offers button:first-child{min-height:clamp(90px,22dvh,210px)}
 @media(max-height:500px){#home[data-tab=shop] .market-offers{grid-template-columns:repeat(4,minmax(0,1fr))}.market-offers button:first-child{grid-column:span 4;min-height:54px}.market-offers button:first-child img{height:52px}}
+
+.journey-passage .passage-departure,.journey-passage .passage-arrival{background-size:cover;background-position:50% 53%}
+.painted-window{position:absolute;background-position:50% 5%;background-size:auto 155%;border-radius:49% 49% 8% 8% / 30% 30% 4% 4%;opacity:.84;mask-image:linear-gradient(to bottom,transparent,#000 8%,#000 85%,transparent),linear-gradient(to right,transparent,#000 9%,#000 91%,transparent);mask-composite:intersect}

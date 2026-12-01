@@ -117,89 +117,86 @@ const Wardrobe=(()=>{
     const src=uri('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+pixels+'" height="'+pixels+'" viewBox="0 0 100 100">'+defs+dressed+'</svg>');
     if(cache.size>=40)cache.delete(cache.keys().next().value);cache.set(token,src);return src;
   }
-  // Keep the illustrated key views in GPU memory during a fitting. Sampling the
-  // registered fabrics in the fragment shader also keeps pins on the costume.
   function fittingRenderer(canvas){
-    const gl=canvas.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true,depth:false});
-    if(!gl)return null;
-    const program=gl.createProgram();
-    function attach(type,source){
-      const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
-      if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
-      gl.attachShader(program,shader);gl.deleteShader(shader);
-    }
-    attach(gl.VERTEX_SHADER,'attribute vec2 point;varying vec2 uv;void main(){uv=vec2(point.x,-point.y)*.5+.5;gl_Position=vec4(point,0,1);}');
-    attach(gl.FRAGMENT_SHADER,`precision highp float;
-      varying vec2 uv;
-      uniform sampler2D first,second,forwardMap,backwardMap;
-      uniform vec4 boxA,boxB;
-      uniform float phase,flip;
-      vec2 offsetAt(sampler2D field,vec2 p){return (texture2D(field,clamp(p,0.,1.)).rg-vec2(.5))*.75;}
-      vec2 inverseFlow(sampler2D field,vec2 p,float t){
-        vec2 q=p;
-        for(int i=0;i<3;i++){q=p+t*offsetAt(field,q);}
-        return q;
+    const ctx=canvas.getContext('2d');if(!ctx)return null;
+    // Each costume has 16 contact sheets around its circumference. The body
+    // and both fitted items share one integer exposure and one foot pivot.
+    const sheets=new Map();let closed=false;
+    function load(name){
+      if(!sheets.has(name)){
+        const im=new Image();im.src='islands/turntable/'+name+'.webp';
+        sheets.set(name,im.decode().then(()=>im));
       }
-      void main(){
-        vec2 screen=vec2(mix(uv.x,1.-uv.x,flip),uv.y);
-        vec4 box=mix(boxA,boxB,phase);
-        vec2 p=(screen-box.xy)/box.zw;
-        vec2 a=inverseFlow(forwardMap,p,phase),b=inverseFlow(backwardMap,p,1.-phase);
-        vec4 ca=texture2D(first,boxA.xy+a*boxA.zw),cb=texture2D(second,boxB.xy+b*boxB.zw);
-        // Similar fibres can interpolate. Where features disagree, advance a
-        // narrow reveal across the surface to preserve a single facial outline.
-        float mismatch=max(length(ca.rgb-cb.rgb),abs(ca.a-cb.a));
-        float halfWidth=mix(.37,.017,smoothstep(.04,.32,mismatch));
-        float center=.5+clamp(.5-p.x,-.5,.5)*.24;
-        gl_FragColor=mix(ca,cb,smoothstep(center-halfWidth,center+halfWidth,phase));
-      }`);
-    gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-    gl.useProgram(program);
-    const quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
-    const loc=gl.getAttribLocation(program,'point');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-    const u=Object.fromEntries(['boxA','boxB','phase','flip'].map(k=>[k,gl.getUniformLocation(program,k)]));
-    ['first','second','forwardMap','backwardMap'].forEach((k,i)=>gl.uniform1i(gl.getUniformLocation(program,k),i));
-    const pool=new Map();let outfitKey='',generation=0,dead=false;
-    function clear(){generation++;for(const slot of pool.values())if(slot.texture)gl.deleteTexture(slot.texture);pool.clear()}
-    function textureFor(key,source,colour){
-      if(pool.has(key))return pool.get(key).ready;
-      const slot={},epoch=generation;
-      slot.ready=(async()=>{
-        const im=new Image();im.src=source();await im.decode();
-        if(dead||epoch!==generation)return null;
-        const tex=gl.createTexture();slot.texture=tex;gl.bindTexture(gl.TEXTURE_2D,tex);
-        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,colour);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
-        for(const [attr,value] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,attr,value);
-        return tex;
-      })();pool.set(key,slot);return slot.ready;
+      const ready=sheets.get(name);sheets.delete(name);sheets.set(name,ready);
+      const body=name.split('-')[0];
+      const isCostume=coats.some(([id])=>id===body);
+      const related=[...sheets.keys()].filter(k=>coats.some(([id])=>k.startsWith(id+'-'))===isCostume);
+      if(related.length>(isCostume?4:7))sheets.delete(related[0]);
+      return ready;
+    }
+    function stamp(image,index,cols,rows,box){
+      const w=image.naturalWidth/cols,h=image.naturalHeight/rows;
+      ctx.drawImage(image,(index%cols)*w,Math.floor(index/cols)*h,w,h,...box);
     }
     async function render(outfit,degrees,pixels,isCurrent){
-      const key=[outfit.look,outfit.hat,outfit.neck,pixels].join('/');
-      if(key!==outfitKey){clear();outfitKey=key}
-      const reverse=degrees>180,position=Math.min(degrees,360-degrees)/22.5;
-      const i=Math.min(7,Math.floor(position)),phase=position-i,side=reverse?'L':'R';
-      function segment(start){
-        const maps=TAILOR.motion[outfit.look+(reverse?'Left':'')][start];
-        return Promise.all([start,start+1].map(n=>textureFor(side+n,()=>frame(outfit,n/2,0,pixels,reverse),true)).concat(
-          maps.map((m,n)=>textureFor(side+start+'flow'+n,()=>'data:image/png;base64,'+m,false))));
-      }
-      const views=await segment(i);
-      if(dead||!isCurrent()||views.some(v=>!v))return false;
+      const tick=Math.round(degrees*192/360)%192,reverse=tick>96;
+      const half=reverse?192-tick:tick,angle=half/24;
+      // The exact rear is shared by both sides; frame zero of the return is
+      // the original back illustration, with no mirrored accessory jump.
+      const rear=half===96,sector=Math.min(7,Math.floor(half/12)),n=half%12;
+      const side=Number(reverse),key=outfit.look+'-'+side+'-';
+      const view=Math.min(3,Math.floor(angle)),other=Math.min(3,view+1),t=view===3?0:angle-view;
+      const items=[outfit.neck,outfit.hat];
+      const assets=await Promise.all([rear?load(outfit.look+'-back'):load(key+sector),...items.map(id=>id==='none'?null:load(view===3?id+'-back':id+'-0-'+view))]);
+      if(closed||!isCurrent())return false;
       if(canvas.width!==pixels)canvas.width=canvas.height=pixels;
-      gl.viewport(0,0,pixels,pixels);
-      views.forEach((v,n)=>{gl.activeTexture(gl.TEXTURE0+n);gl.bindTexture(gl.TEXTURE_2D,v)});
-      for(const [n,location] of [[i,u.boxA],[i+1,u.boxB]]){
-        const {x,y,w,h}=anchor(outfit,n/2,reverse);gl.uniform4f(location,x/100,y/100,w/100,h/100);
+      ctx.setTransform(pixels/100,0,0,pixels/100,0,0);ctx.clearRect(0,0,100,100);
+      ctx.save();if(reverse){ctx.translate(100,0);ctx.scale(-1,1)}
+      const a=anchor(outfit,angle,reverse),box=[a.x,a.y,a.w,a.h];
+      const body=()=>stamp(assets[0],rear?0:n,rear?1:4,rear?1:3,box);
+      const pick=v=>inter(v[Math.floor(angle)],v[Math.ceil(angle)],angle%1);
+      const accessory=(im,b)=>stamp(im,view===3?0:half%24,view===3?1:4,view===3?1:6,b);
+      const first=Math.min(8,Math.floor(half/12)),last=Math.min(8,first+1),f=half/12-first;
+      const collar=TAILOR.collars[outfit.look][side];
+      const fit=k=>inter(collar[first][k],collar[last][k],f);
+      const neck=outfit.neck,pin=neck==='star'||neck==='clover';
+      let scarf,edge;
+      if(assets[1]&&!pin){
+        const rim=openings[neck];const l=inter(rim[view][0],rim[other][0],t),r=inter(rim[view][1],rim[other][1],t);
+        const ratio=i=>TAILOR[neck][i].h/TAILOR[neck][i].w;
+        const w=a.w*fit(2)/(r-l),h=Math.min(w*inter(ratio(view),ratio(other),t)*.83,a.h*.26);
+        scarf=[a.x+a.w*fit(0)-w*(l+r)/2,a.y+a.h*fit(1)-h*.23,w,h];
+        edge=lips[neck][view].map((v,i)=>inter(v,lips[neck][other][i],t));
+        accessory(assets[1],scarf);
       }
-      gl.uniform1f(u.phase,phase);gl.uniform1f(u.flip,reverse?1:0);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-      // Decode the next illustration on either side while the current pair is
-      // already on screen, including when a finger changes direction.
-      if(i>0)segment(i-1).catch(()=>{});
-      if(i<7)segment(i+1).catch(()=>{});
+      body();
+      if(scarf){
+        const [x,y,w,h]=scarf;ctx.save();ctx.beginPath();
+        edge.forEach((v,i)=>i?ctx.lineTo(x+w*i/8,y+h*v):ctx.moveTo(x,y+h*v));
+        ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.closePath();ctx.clip();accessory(assets[1],scarf);ctx.restore();
+      }else if(pin&&assets[1]){
+        const yaw=degrees*Math.PI/180+.22,visible=Math.cos(yaw);
+        if(visible>0){
+          const w=a.w*.12*Math.max(.04,visible),h=a.h*.075;
+          const cx=a.x+a.w*fit(0)+(reverse?-1:1)*Math.sin(yaw)*a.w*fit(2)*.44;
+          accessory(assets[1],[cx-w/2,a.y+a.h*(fit(1)+.065),w,h]);
+        }
+      }
+      if(assets[2]){
+        const hat=outfit.hat,clip=hat==='flower'||hat==='leaf',ratio=i=>TAILOR[hat][i].h/TAILOR[hat][i].w;
+        const w=a.w*(clip?pick([.18,.17,.12,.11,.16]):pick([.73,.71,.66,.70,.72]));
+        const h=w*inter(ratio(view),ratio(other),t)*(clip?.88:.77);
+        const cx=a.neckX+a.w*(clip?pick([-.21,-.22,-.18,-.11,.19]):pick([0,-.025,-.065,-.03,0]));
+        const y=clip?a.y+a.h*.147:a.y+a.h*(hat==='wool'?.29:hat==='crown'?.19:.25)-h*(hat==='crown'?.94:.85);
+        ctx.save();ctx.translate(cx,y);ctx.rotate(pick(clip?[-13,-16,-21,9,14]:[0,-4,-7,4,0])*Math.PI/180);
+        accessory(assets[2],[-w/2,0,w,h]);ctx.restore();
+      }
+      ctx.restore();
+      if(n>7&&sector<7)load(key+(sector+1)).catch(()=>{});
+      if(n<4&&sector>0)load(key+(sector-1)).catch(()=>{});
       return true;
     }
-    return {render,dispose(){dead=true;clear();gl.deleteBuffer(quad);gl.deleteProgram(program);gl.getExtension('WEBGL_lose_context')?.loseContext()}};
+    return {render,dispose(){closed=true;sheets.clear()}};
   }
 
   const groups=[['look','Costumi',coats],['hat','Copricapi',hats],['neck','Sciarpe e spille',necks]];
@@ -220,7 +217,6 @@ const Wardrobe=(()=>{
     const observer=new MutationObserver(()=>{if(!sheet.isConnected){observer.disconnect();renderer?.dispose();cancelAnimationFrame(animation)}});
     observer.observe(root,{childList:true});
     let pending=false,loading=false,drag=null,revision=0;
-    canvas.addEventListener('webglcontextlost',()=>{if(sheet.isConnected){renderer=null;canvas.hidden=true;fox.hidden=false;turnFrame()}});
     async function turnFrame(){
       pending=true;if(loading)return;loading=true;
       try{while(pending&&sheet.isConnected){

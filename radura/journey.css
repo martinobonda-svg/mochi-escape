@@ -53,3 +53,4 @@
 .cell .placement-mote{position:absolute;pointer-events:none;left:50%;top:12%;width:7px;height:4px;background:#bf943e;border-radius:80% 10%;z-index:4}
 #stage[data-biome=snow] .placement-mote{border-radius:50%;background:#eefaff;box-shadow:0 0 3px white}
 #stage[data-biome=stars] .placement-mote{border-radius:50%;background:#ffe5a0;box-shadow:0 0 5px #ffe297}
+.field-climate{position:absolute;inset:-28px -4px -4px;width:calc(100% + 8px);height:calc(100% + 32px);pointer-events:none;z-index:4}

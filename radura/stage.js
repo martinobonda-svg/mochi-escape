@@ -38,16 +38,29 @@ if(current){data=JSON.parse(current)}else{
 }complete=Math.max(0,Math.min(Radura.levels.length,parseInt(data.complete)||0));owned=coats.filter(c=>!c.price||data.owned?.includes(c.id)).map(c=>c.id);({look,hat,neck}=Wardrobe.restore(data));if(friends[data.friend]?.at<=complete)equipped=data.friend}catch{}
 function save(){try{localStorage.setItem(saveKey,JSON.stringify({complete,friend:equipped,owned,look,hat,neck}))}catch{}}
 let journeyFrom=null,mapRegion=Archipelago.at(Math.min(complete,Radura.levels.length-1)),travelling=false;
-function portalWalk(canvas, poses, scene, opening, stairs, exitOpening){
-  const w=scene.clientWidth,h=scene.clientHeight;
-  const sill=(opening.bottom-opening.height*.07)/h;
-  // Foot contacts traced on the snowline illustration. Account for cover-cropping.
-  const scale=Math.max(w/scene.dataset.artWidth,h/scene.dataset.artHeight);
-  const artW=scale*scene.dataset.artWidth,artH=scale*scene.dataset.artHeight;
-  const painted=(x,y)=>[(w-artW)*.5+x*artW,(h-artH)*.53+y*artH];
-  const marks=stairs?[[.43,.88],[.46,.805],[.50,.744],[.53,.677],[.50,.607],[.48,.555]].map(([x,y])=>painted(x,y)).filter(([,y])=>y<h*.96&&y>sill*h+4):[];
-  if(!marks.length) marks.push([w*.36,Math.min(h*.95,sill*h+h*.20)],[w*.42,Math.min(h*.94,sill*h+h*.11)]);
-  marks.push([w*.5,sill*h],[w*.5,sill*h-opening.height*.14]);
+// Opening bounds and foot contacts, measured on the six painted staircases.
+const gatePaths=[
+  [[.30,.27,.41,.30],[[.47,.90],[.57,.82],[.52,.74],[.52,.684],[.52,.627]]],
+  [[.27,.243,.42,.29],[[.47,.916],[.49,.834],[.54,.764],[.57,.69],[.54,.63],[.50,.574]]],
+  [[.23,.245,.47,.334],[[.48,.91],[.53,.843],[.49,.75],[.50,.677],[.48,.626]]],
+  [[.27,.237,.43,.325],[[.48,.918],[.54,.839],[.52,.757],[.50,.70],[.50,.644],[.49,.599]]],
+  [[.27,.238,.48,.30],[[.52,.916],[.55,.823],[.53,.748],[.53,.685],[.51,.625],[.50,.579]]],
+  [[.24,.263,.51,.31],[[.54,.909],[.55,.829],[.55,.762],[.52,.702],[.54,.65],[.53,.606]]]
+];
+function gateLayout(scene,id,image,other){
+  const w=scene.clientWidth,h=scene.clientHeight,iw=image.naturalWidth||910,ih=image.naturalHeight||1728;
+  const scale=Math.max(w/iw,h/ih),aw=iw*scale,ah=ih*scale;
+  const point=([x,y])=>[(w-aw)/2+x*aw,(h-ah)*.53+y*ah];
+  const [bounds,steps]=gatePaths[id],[x,y]=point(bounds);
+  const window=scene.querySelector('.painted-window');
+  Object.assign(window.style,{left:x+'px',top:y+'px',width:bounds[2]*aw+'px',height:bounds[3]*ah+'px',backgroundImage:'url("islands/landing-'+other+'.webp")'});
+  const opening={left:x,top:y,width:bounds[2]*aw,height:bounds[3]*ah,bottom:y+bounds[3]*ah};
+  const sill=[x+opening.width/2,opening.bottom];
+  return {opening,marks:[...steps.map(point).filter(p=>p[1]<h*.96&&p[1]>sill[1]+2),sill]};
+}
+function portalWalk(canvas,poses,scene,approach,arrival){
+  const w=scene.clientWidth,h=scene.clientHeight,opening=approach.opening,sill=opening.bottom/h,marks=approach.marks;
+  const exits=arrival.marks.slice(-5).reverse();
   const ctx=canvas.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2);
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.scale(dpr,dpr);
   const smooth=t=>t*t*(3-2*t);
@@ -60,7 +73,7 @@ function portalWalk(canvas, poses, scene, opening, stairs, exitOpening){
     // Plant, transfer weight, lift over the riser, then settle on the next tread.
     const transfer=smooth(Math.max(0,Math.min(1,(t-.12)/.78)));
     let x=x0+(x1-x0)*transfer,y=y0+(y1-y0)*transfer;
-    let lift=Math.sin(Math.PI*transfer)*Math.min(stairs?8:3,Math.abs(y1-y0)*.20);
+    let lift=Math.sin(Math.PI*transfer)*Math.min(8,Math.abs(y1-y0)*.20);
     const depth=(y-marks[0][1])/(marks.at(-1)[1]-marks[0][1]);
     const near=Math.min(w*.32,h*.185);
     let size=near*(1-depth*.40);
@@ -69,14 +82,14 @@ function portalWalk(canvas, poses, scene, opening, stairs, exitOpening){
     let pose=ms<470?poses.turn[Math.min(4,Math.floor(ms/94))]:poses[step===0?'diagonal':'back'][settling?0:gait];
     if(crossing){
       // Reverse shot on the same footfall. Both cameras share the sill's screen coordinates.
-      const steps=Math.max(0,Math.min(3,(ms-3220)/450));
-      const planted=Math.floor(steps),weight=smooth(steps-planted);
-      const distance=(planted+weight)/3;
-      x=exitOpening.left+exitOpening.width*.5;y=exitOpening.bottom-exitOpening.height*.035;
-      const exitDepth=.105;
-      x+=w*.13*distance*distance;y+=Math.min(h*exitDepth,h-y-near*.12)*distance;
-      size=near*(.60+.32*distance);lift=4*Math.sin(Math.PI*weight);
-      pose=(steps>1.55?poses.outward:poses.front)[Math.round((planted+weight)*4)%8];
+      const steps=Math.min(exits.length-1,Math.max(0,(ms-3220)/435));
+      const planted=Math.min(exits.length-2,Math.floor(steps)),u=steps-planted;
+      const weight=smooth(Math.max(0,Math.min(1,(u-.08)/.80)));
+      const start=exits[planted],end=exits[planted+1];
+      x=start[0]+(end[0]-start[0])*weight;y=start[1]+(end[1]-start[1])*weight;
+      size=near*(.60+.36*steps/(exits.length-1));
+      lift=Math.sin(Math.PI*weight)*Math.min(7,(end[1]-start[1])*.16);
+      pose=poses.front[Math.round((planted+weight)*4)%8];
     }
     if(!pose.image.naturalWidth)return;
     ctx.save();
@@ -138,21 +151,13 @@ async function travelRegion(target,toLevel=false){
   const region=Archipelago.regions[target];if(travelling||!region||region.first>complete||target===mapRegion)return;
   const from=mapRegion;
   travelling=true;const veil=document.createElement('div');veil.className='journey-passage';veil.setAttribute('role','status');
-  const clearing=id=>'islands/landing-'+id+'.webp';
-  veil.style.backgroundImage='url("'+clearing(target)+'")';
-  const crossesFjord=Math.min(from,target)===0&&Math.max(from,target)===1;
-  const approach='islands/'+(crossesFjord?'snowline':'glade-'+from)+'.webp';
-  const landing=crossesFjord?53:[81,46,61,55,64,80][from];
-  veil.style.setProperty('--landing',landing+'%');
-  veil.innerHTML='<div class="passage-departure"><div class="passage-threshold"><img class="passage-arch" alt=""><span class="passage-window"></span></div><canvas class="passage-footsteps" aria-hidden="true"></canvas><span class="passage-sparks"></span></div><strong>'+region.name+'</strong>';
-  const departure=veil.firstElementChild;departure.style.backgroundImage='url("'+approach+'")';
-  const arrival=document.createElement('div');arrival.className='passage-arrival';arrival.style.backgroundImage=veil.style.backgroundImage;
-  veil.insertBefore(arrival,departure);
-  const returnArch=departure.querySelector('.passage-threshold').cloneNode(true);
-  returnArch.querySelector('img').src='islands/door-'+target+'.webp';
-  returnArch.querySelector('.passage-window').style.backgroundImage='url("'+clearing(from)+'")';
-  arrival.style.setProperty('--landing','61%');
-  arrival.append(returnArch);arrival.dataset.region=target;
+  const picture=id=>'islands/gate-scene-'+id+'.webp';
+  veil.innerHTML='<div class="passage-departure"><span class="painted-window"></span><canvas class="passage-footsteps" aria-hidden="true"></canvas><span class="passage-sparks"></span></div><strong>'+region.name+'</strong>';
+  const departure=veil.firstElementChild,arrival=document.createElement('div');
+  departure.style.backgroundImage='url("'+picture(from)+'")';
+  arrival.className='passage-arrival';arrival.dataset.region=target;
+  arrival.style.backgroundImage='url("'+picture(target)+'")';
+  arrival.innerHTML='<span class="painted-window"></span>';veil.insertBefore(arrival,departure);
   const walker=departure.querySelector('canvas');
   departure.after(walker);
   if(target===1){
@@ -161,11 +166,7 @@ async function travelRegion(target,toLevel=false){
       flake.style.setProperty('--flake-size',(2+i%4)+'px');arrival.append(flake);
     }
   }
-  departure.querySelector('.passage-window').style.backgroundImage=veil.style.backgroundImage;
-  if(crossesFjord) veil.classList.add('fjord-crossing');
   veil.style.setProperty('--portal-light',['#ffe69c','#b6f6ff','#dfc1ff','#ffd491','#ffb391','#afffe0'][target]);
-  departure.querySelector('.passage-arch').src='islands/door-'+from+'.webp';
-
   const sparks=departure.querySelector('.passage-sparks');
   for(let i=0;i<12;i++){const spark=document.createElement('i');spark.style.setProperty('--ray',i*30+'deg');sparks.append(spark)}
   const scenes=[$('home'),$('stage')];scenes.forEach(scene=>{scene.inert=true});
@@ -174,16 +175,13 @@ async function travelRegion(target,toLevel=false){
   let footsteps=0;
   try{
     const prepared=passagePoses({look,hat,neck},reduced);
-    const vistas=[approach,clearing(target),clearing(from)];
-    if(crossesFjord&&!reduced)vistas.push('islands/fjord-passage.webp');
+    const vistas=[picture(from),picture(target),'islands/landing-'+from+'.webp','islands/landing-'+target+'.webp'];
     const landscapes=vistas.map(src=>{const img=new Image();img.src=src;return img});
-    await Promise.all([...veil.querySelectorAll('img'),...landscapes].map(waitForSceneImage));
+    await Promise.all(landscapes.map(waitForSceneImage));
     const poses=await prepared;
-    const opening=departure.querySelector('.passage-window').getBoundingClientRect();
-    departure.dataset.exitRegion=target;
-    departure.dataset.artWidth=landscapes[0].naturalWidth||390;
-    departure.dataset.artHeight=landscapes[0].naturalHeight||844;
-    const draw=portalWalk(walker,poses,departure,opening,crossesFjord,returnArch.querySelector('.passage-window').getBoundingClientRect());
+    const inbound=gateLayout(departure,from,landscapes[0],target),outbound=gateLayout(arrival,target,landscapes[1],from);
+    const opening=inbound.opening;
+    const draw=portalWalk(walker,poses,departure,inbound,outbound);
     veil.style.setProperty('--gate-center',(opening.top+opening.height*.54)+'px');
     veil.classList.add('crossing');
     if(!reduced){
@@ -329,18 +327,7 @@ async function play(i){
   const serial=sequence;phase='moving';$('leave').disabled=true;lastMove={board:board.slice(),chosen,spent:new Set(spent),moves};spent.add(chosen);moves++;
   if(spent.size===3)spent.clear();
   for(const k of Radura.fit(board,chosen,i)){delete cells[k].dataset.visual;cells[k].dataset.tile=1;paintTile(cells[k],[1,2,4][chosen])}
-  if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
-    for(let n=0;n<4;n++){
-      const mote=document.createElement('i');mote.className='placement-mote';mote.setAttribute('aria-hidden','true');
-      cells[i].append(mote);
-      const drift=(n-1.5)*9,fall=6+n*2;
-      const flight=mote.animate([{transform:'translate(0,0)',opacity:0.9},
-        {transform:'translate('+drift+'px,-12px) rotate('+drift+'deg)',offset:0.38},
-        {transform:'translate('+drift*1.6+'px,'+fall+'px) rotate('+drift*4+'deg)',opacity:0}],
-        {duration:420+n*55,easing:'ease-out'});
-      flight.onfinish=flight.oncancel=()=>mote.remove();
-    }
-  }
+  Voyage.contact([...new Set([...Radura.fit(board,chosen,i),...result.clear])],result.clear.size>0);
   Feedback.play(result.clear.size?'clear':'place');
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){for(const k of Radura.fit(board,chosen,i))if(!result.clear.has(k))cells[k].animate([{transform:'scale(.82)'},{transform:'scale(1.04)',offset:.65},{transform:'scale(1)'}],{duration:200})}
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
@@ -457,7 +444,7 @@ function explainBlocks(types){
 function explainNewBlocks(){explainBlocks([...new Set(board.filter(n=>fieldNotes[n]&&!learned.has(n===8?7:n)))])}
 function enter(i,resume=null,deferNotes=false){
   if(i>complete||!Radura.levels[i])return;
-  mapRegion=Archipelago.at(i);index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars'][level().biome];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();Voyage.stage();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
+  mapRegion=Archipelago.at(i);index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars','maple','ember','lagoon'][mapRegion];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();Voyage.stage();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
 }
 function home(){
   mapBookmark=null;
