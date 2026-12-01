@@ -83,7 +83,7 @@ function portalWalk(canvas,poses,scene,approach,arrival){
     const depth=(y-marks[0][1])/Math.min(-1,marks.at(-1)[1]-marks[0][1]);
     const near=Math.min(w*.32,h*.185);
     let size=near*(1-depth*.40);
-    const gait=(Math.round(transfer*4)+step*4)%8;
+    const gait=(Math.floor(t*4)+step*4)%8;
     const settling=progress>=marks.length-1;
     let pose=ms<470?poses.turn[Math.min(4,Math.floor(ms/94))]:poses[step===0?'diagonal':'back'][settling?0:gait];
     if(crossing){
@@ -153,6 +153,7 @@ async function passagePoses(outfit,reduced){
 }
 async function travelRegion(target,toLevel=false){
   const region=Archipelago.regions[target];if(travelling||!region||region.first>complete||target===mapRegion)return;
+  Feedback.prepareSound();
   const from=mapRegion;
   travelling=true;const veil=document.createElement('div');veil.className='journey-passage';veil.setAttribute('role','status');
   const picture=id=>'islands/gate-scene-'+id+'.webp';
@@ -192,6 +193,7 @@ async function travelRegion(target,toLevel=false){
     const draw=portalWalk(walker,poses,departure,inbound,outbound);
     veil.style.setProperty('--gate-center',(opening.top+opening.height*.54)+'px');
     veil.classList.add('crossing');
+    if(!reduced)Feedback.passage(target);
     if(!reduced){
       const start=performance.now();
       const tick=now=>{draw(Math.max(0,now-start));if(now-start<4900)footsteps=requestAnimationFrame(tick)};

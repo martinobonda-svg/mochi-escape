@@ -148,11 +148,13 @@ const Wardrobe=(()=>{
       ctx.drawImage(image,(index%cols)*w,Math.floor(index/cols)*h,w,h,...box);
     }
     async function render(outfit,degrees,pixels,isCurrent){
-      const tick=Math.round(degrees*192/360)%192,reverse=tick>96;
-      const half=reverse?192-tick:tick,angle=half/24;
+      const frames=outfit.look==='classic'?384:192;
+      const segment=frames/16,quarterView=segment*2;
+      const tick=Math.round(degrees*frames/360)%frames,reverse=tick>frames/2;
+      const half=reverse?frames-tick:tick,angle=half/quarterView;
       // The exact rear is shared by both sides; frame zero of the return is
       // the original back illustration, with no mirrored accessory jump.
-      const rear=half===96,sector=Math.min(7,Math.floor(half/12)),n=half%12;
+      const rear=half===frames/2,sector=Math.min(7,Math.floor(half/segment)),n=half%segment;
       const side=Number(reverse),key=outfit.look+'-'+side+'-';
       const view=Math.min(3,Math.floor(angle)),other=Math.min(3,view+1),t=view===3?0:angle-view;
       const items=[outfit.neck,outfit.hat];
@@ -162,10 +164,10 @@ const Wardrobe=(()=>{
       ctx.setTransform(pixels/100,0,0,pixels/100,0,0);ctx.clearRect(0,0,100,100);
       ctx.save();if(reverse){ctx.translate(100,0);ctx.scale(-1,1)}
       const a=anchor(outfit,angle,reverse),box=[a.x,a.y,a.w,a.h];
-      const body=()=>stamp(assets[0],rear?0:n,rear?1:4,rear?1:3,box);
+      const body=()=>stamp(assets[0],rear?0:n,rear?1:4,rear?1:segment/4,box);
       const pick=v=>inter(v[Math.floor(angle)],v[Math.ceil(angle)],angle%1);
-      const accessory=(im,b)=>stamp(im,view===3?0:half%24,view===3?1:4,view===3?1:6,b);
-      const first=Math.min(8,Math.floor(half/12)),last=Math.min(8,first+1),f=half/12-first;
+      const accessory=(im,b)=>stamp(im,view===3?0:half%quarterView,view===3?1:4,view===3?1:quarterView/4,b);
+      const first=Math.min(8,Math.floor(half/segment)),last=Math.min(8,first+1),f=half/segment-first;
       const collar=TAILOR.collars[outfit.look][side];
       const fit=k=>inter(collar[first][k],collar[last][k],f);
       const neck=outfit.neck,pin=neck==='star'||neck==='clover';
@@ -184,7 +186,7 @@ const Wardrobe=(()=>{
         edge.forEach((v,i)=>i?ctx.lineTo(x+w*i/8,y+h*v):ctx.moveTo(x,y+h*v));
         ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.closePath();ctx.clip();accessory(assets[1],scarf);ctx.restore();
       }else if(pin&&assets[1]){
-        const yaw=degrees*Math.PI/180+.22,visible=Math.cos(yaw);
+        const yaw=tick*2*Math.PI/frames+.22,visible=Math.cos(yaw);
         if(visible>0){
           const w=a.w*.12*Math.max(.04,visible),h=a.h*.075;
           const cx=a.x+a.w*fit(0)+(reverse?-1:1)*Math.sin(yaw)*a.w*fit(2)*.44;
@@ -196,8 +198,9 @@ const Wardrobe=(()=>{
         if(clip.w>.1)accessory(assets[2],[clip.x-clip.w/2,clip.y,clip.w,clip.h]);
       }
       ctx.restore();
-      if(n>7&&sector<7)load(key+(sector+1)).catch(()=>{});
-      if(n<4&&sector>0)load(key+(sector-1)).catch(()=>{});
+      if(n>segment*.6&&sector<7)load(key+(sector+1)).catch(()=>{});
+      if(n<segment*.4&&sector>0)load(key+(sector-1)).catch(()=>{});
+      if(half<4||half>frames/2-4)load(outfit.look+'-'+(1-side)+'-'+(half<4?0:7)).catch(()=>{});
       return true;
     }
     return {render,dispose(){closed=true;sheets.clear()}};
@@ -229,9 +232,9 @@ const Wardrobe=(()=>{
         const pixels=Math.max(384,Math.min(1024,Math.ceil((canvas.hidden?fox:canvas).clientHeight*(devicePixelRatio||1)/32)*32));
         if(renderer){
           try{
-            const drawn=await renderer.render(outfit,angle,pixels,()=>version===revision&&sheet.isConnected);
+            const drawn=await renderer.render(outfit,angle,pixels,()=>version===revision&&!pending&&sheet.isConnected);
             if(drawn){canvas.hidden=false;fox.hidden=true;canvas.dataset.heading=String(angle);continue}
-            if(version!==revision||!sheet.isConnected)continue;
+            if(pending||version!==revision||!sheet.isConnected)continue;
           }catch{renderer.dispose();renderer=null;canvas.hidden=true;fox.hidden=false}
         }
         const src=frame(outfit,Math.min(angle,360-angle)/45,0,pixels,mirror),im=new Image();im.src=src;

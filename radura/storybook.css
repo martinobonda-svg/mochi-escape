@@ -105,6 +105,12 @@
 /* The fitting bench, window light and foreground velvet form one room. */
 #home[data-tab=tailor]{background:#143c39 url(islands/atelier-013.webp) center 55%/cover no-repeat}
 #home[data-tab=tailor] .workshop-props{display:none}
+@media (orientation:portrait){
+  #home[data-tab=tailor] .swatches{height:clamp(98px,22dvh,214px);grid-template-rows:repeat(2,minmax(0,1fr));align-content:start}
+  #home[data-tab=tailor] .swatch{min-height:0}
+  #home[data-tab=tailor] .swatch img{height:min(6dvh,58px)}
+  #home[data-tab=tailor] .ensemble{height:2.5em;display:grid;align-content:center;line-height:1.1;box-sizing:border-box}
+}
 #home[data-tab=tailor] h1{background:radial-gradient(ellipse,#183a33df 26%,transparent 73%);color:#fff1c6;border:0;border-radius:0;box-shadow:none;text-shadow:0 2px 4px #102d24}
 #home[data-tab=tailor] #room{width:min(100%,580px);padding:0 2vw 4px;align-self:end;margin:auto auto 0}
 #home[data-tab=tailor] .atelier,#home[data-tab=tailor] .fitting{background:transparent;border:0;box-shadow:none;border-radius:0}
