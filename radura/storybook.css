@@ -330,3 +330,16 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
  .journey-passage.crossing strong,.journey-passage.crossing::after,.journey-passage.crossing .passage-arrival{animation-duration:4.25s}
  @keyframes walk-through-arch{0%,62%{transform:scale(1);opacity:1}78%{transform:scale(1.09);opacity:1}94%{opacity:.12}100%{transform:scale(2.4);opacity:0}}
 }
+.journey-passage .passage-arrival{transform:none;animation:none}
+.passage-arrival[data-region="1"]{background-size:auto 126%;background-position:center bottom;background-color:#dbdcec}
+@media(min-aspect-ratio:3/4){.passage-arrival[data-region="1"]{background-size:cover}}
+.passage-arrival .passage-window::after{display:none}
+.journey-passage .passage-footsteps{z-index:1}
+.journey-passage strong{z-index:2}
+@media(prefers-reduced-motion:no-preference){
+ .journey-passage.crossing .passage-arrival{animation:none}
+ .journey-passage.crossing .passage-departure{animation:reverse-at-contact 4.9s linear both}
+ .journey-passage.crossing strong,.journey-passage.crossing::after{animation-duration:4.9s}
+ .journey-passage.crossing .passage-arrival .passage-window{opacity:.88;animation:none}
+ @keyframes reverse-at-contact{0%,63.5%{opacity:1}68%{opacity:0}100%{opacity:0}}
+}
