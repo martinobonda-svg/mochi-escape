@@ -4,6 +4,12 @@ const Wardrobe=(()=>{
   const hats=[['none','Orecchie libere'],['beret','Basco di mora'],['wool','Berretto di neve'],['leaf','Foglia del bosco'],['crown','Corona di stelle'],['flower','Fiore di prato']];
   const necks=[['none','Collo libero'],['lagoon','Foulard laguna'],['rose','Sciarpa corallo'],['knit','Sciarpa di lana'],['star','Spilla stellare'],['clover','Spilla trifoglio']];
   const cache=new Map();
+  // Horizontal seat of the neck inside each illustrated fabric rim.
+  const openings={
+    lagoon:[[.10,.88],[.12,.91],[.20,.95],[.10,.89]],
+    rose:[[.11,.88],[.16,.91],[.24,.94],[.12,.87]],
+    knit:[[.10,.90],[.13,.91],[.21,.95],[.10,.90]]
+  };
   // Front lip traced on the four fabric drawings, at eighths of their width.
   // Values are fractions of texture height, including the knot or hanging tip.
   const lips={
@@ -63,10 +69,12 @@ const Wardrobe=(()=>{
       if(!brooch||angle<2.5){
         const collar=TAILOR.collars[outfit.look][reverse?1:0];
         const at=i=>inter(collar[left*2][i],collar[right*2][i],frac);
-        const width=a.w*(brooch?pick([.115,.11,.072,.02,0]):at(2)*1.08);
+        const opening=openings[outfit.neck];
+        const rim=side=>inter(opening[view][side],opening[other][side],blend);
+        const width=brooch?a.w*pick([.115,.11,.072,.02,0]):a.w*at(2)/(rim(1)-rim(0));
         const ratio=inter(piece.h/piece.w,TAILOR[outfit.neck][other].h/TAILOR[outfit.neck][other].w,blend);
         const height=brooch?width*ratio:Math.min(width*ratio*.83,a.h*.26);
-        const cx=brooch?pinX+a.w*pick([.05,.09,.148,0,0]):a.x+a.w*at(0);
+        const cx=brooch?pinX+a.w*pick([.05,.09,.148,0,0]):a.x+a.w*at(0)+width*(.5-(rim(0)+rim(1))/2);
         const top=brooch?a.neckY+a.h*.052:a.y+a.h*at(1)-height*.23;
         const cloth=fit(outfit.neck,cx,top,width,height,brooch?pick([0,-3,-5,4,0]):0);
         if(brooch)adorn+=cloth;

@@ -45,6 +45,14 @@ async function travelRegion(target,toLevel=false){
   veil.style.backgroundImage='url("islands/horizon-'+target+'.webp")';
   veil.innerHTML='<div class="passage-departure"><div class="passage-threshold"><img class="passage-isle" alt=""><img class="passage-arch" alt=""><span class="passage-window"></span></div><img class="passage-traveller" alt=""><span class="passage-sparks"></span></div><strong>'+region.name+'</strong>';
   const departure=veil.firstElementChild;departure.style.backgroundImage='url("islands/horizon-'+from+'.webp")';
+  const arrival=document.createElement('div');arrival.className='passage-arrival';arrival.style.backgroundImage=veil.style.backgroundImage;
+  veil.insertBefore(arrival,departure);
+  if(target===1){
+    for(let i=0;i<16;i++){
+      const flake=document.createElement('i');flake.style.left=((i*43+7)%100)+'%';flake.style.top=((i*31+11)%88)+'%';
+      flake.style.setProperty('--flake-size',(2+i%4)+'px');arrival.append(flake);
+    }
+  }
   departure.querySelector('.passage-isle').src='islands/isle-'+from+'.webp';
   departure.querySelector('.passage-window').style.backgroundImage=veil.style.backgroundImage;
   const crossesFjord=Math.min(from,target)===0&&Math.max(from,target)===1;
@@ -65,9 +73,14 @@ async function travelRegion(target,toLevel=false){
     if(crossesFjord&&!reduced)vistas.push('islands/fjord-passage.webp');
     const landscapes=vistas.map(src=>{const img=new Image();img.src=src;return img});
     await Promise.allSettled([...veil.querySelectorAll('img'),...strides,...landscapes].map(img=>img.decode()));
+    const opening=departure.querySelector('.passage-window').getBoundingClientRect();
+    const footprint=walker.getBoundingClientRect();
+    const floor=opening.bottom-opening.height*.10;
+    veil.style.setProperty('--walk-depth',(floor-footprint.bottom+footprint.height*.05)+'px');
+    veil.style.setProperty('--gate-center',(opening.top+opening.height*.54)+'px');
     veil.classList.add('crossing');
     if(strides.length){let step=0;footsteps=setInterval(()=>{walker.src=strides[step++%8].src},85)}
-    await pause(reduced?120:2600);mapRegion=target;journeyFrom=null;arrivalFocus=target<from?region.last:region.first;
+    await pause(reduced?120:3300);mapRegion=target;journeyFrom=null;arrivalFocus=target<from?region.last:region.first;
     if(toLevel){arrivalFocus=null;enter(region.first,null,true)}else home();
     await veil.animate([{opacity:1},{opacity:0}],{duration:reduced?60:540}).finished;
   }finally{clearInterval(footsteps);veil.remove();scenes.forEach(scene=>{scene.inert=false});travelling=false;if(toLevel&&phase==='ready')explainNewBlocks()}

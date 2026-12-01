@@ -288,3 +288,22 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
   .fjord-crossing.crossing .passage-window::after{animation:fjord-to-pass 2.6s ease both}
   @keyframes fjord-to-pass{0%,32%{opacity:1}68%,100%{opacity:0}}
 }
+.passage-arrival{position:absolute;inset:0;background-size:cover;background-position:center;overflow:hidden}
+.passage-arrival i{position:absolute;border-radius:50%;width:var(--flake-size);height:var(--flake-size);background:#f8fdff;box-shadow:0 0 3px #f4fbff;opacity:.82}
+@media (prefers-reduced-motion:no-preference){
+ .journey-passage.crossing .passage-departure{transform-origin:50% var(--gate-center);animation:through-stone 3.3s both}
+ .journey-passage.crossing .passage-traveller{transform-origin:50% 95%;animation:walk-to-sill 2.15s ease-in-out both}
+ .journey-passage.crossing .passage-arch{animation:stone-wakes 2.5s ease both}
+ .journey-passage.crossing .passage-sparks{top:var(--gate-center)}
+ .journey-passage.crossing .passage-sparks i{animation:runes-gather 1.15s ease-out both}
+ .journey-passage.crossing::after{animation:threshold-shadow 3.3s ease both}
+ .journey-passage.crossing strong{animation:threshold-name 3.3s ease both}
+ .journey-passage.crossing .passage-arrival{animation:valley-settles 3.3s ease-out both}
+ .journey-passage.crossing .passage-arrival i{animation:arrival-snow 2s .95s linear both}
+ @keyframes through-stone{0%,43%{transform:scale(1);opacity:1}63%{transform:scale(1.13);opacity:1;animation-timing-function:ease-in}78%{opacity:1}92%,100%{transform:scale(4.6);opacity:0}}
+ @keyframes walk-to-sill{0%,21%{transform:translateX(-50%);opacity:1}80%{opacity:1}100%{transform:translate(-50%,var(--walk-depth)) scale(.38);opacity:0}}
+ @keyframes runes-gather{0%{opacity:0;transform:rotate(var(--ray)) translateY(-17vmin)}28%{opacity:.9}100%{transform:rotate(var(--ray)) translateY(-3vmin) scale(.5);opacity:0}}
+ @keyframes stone-wakes{0%,100%{filter:none}42%,65%{filter:drop-shadow(0 0 9px var(--portal-light))}}
+ @keyframes valley-settles{0%,65%{transform:scale(1.09)}100%{transform:scale(1)}}
+ @keyframes arrival-snow{from{transform:translate(1vw,-4vh);opacity:0}40%{opacity:.8}to{transform:translate(-2vw,7vh);opacity:.7}}
+}
