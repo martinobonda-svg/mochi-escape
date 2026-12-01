@@ -77,10 +77,10 @@ function portalWalk(canvas, poses, scene, opening, stairs){
       size=near*(.60+.32*distance);lift=4*Math.sin(Math.PI*weight);
       pose=(steps>1.55?poses.outward:poses.front)[Math.round((planted+weight)*4)%8];
     }
-    if(!pose.naturalWidth)return;
+    if(!pose.image.naturalWidth)return;
     ctx.save();
     ctx.fillStyle='rgba(46,37,29,.28)';ctx.beginPath();ctx.ellipse(x,y,size*.18,size*.034,0,0,Math.PI*2);ctx.fill();
-    ctx.drawImage(pose,x-size*.51,y-size*.95-lift,size,size);ctx.restore();
+    ctx.drawImage(pose.image,pose.x,pose.y,pose.side,pose.side,x-size*.51,y-size*.95-lift,size,size);ctx.restore();
     // Waves originate where Lea's shoulder meets the membrane. The stone rim
     // bounds their travel. The soft contact light conceals the reverse cut.
     const impact=(ms-2960)/770;
@@ -101,6 +101,37 @@ function portalWalk(canvas, poses, scene, opening, stairs){
   };
   draw(0);
   return draw;
+}
+function waitForSceneImage(img){
+  if(img.complete)return Promise.resolve();
+  return new Promise(resolve=>{
+    const done=()=>{clearTimeout(timer);img.removeEventListener('load',done);img.removeEventListener('error',done);resolve()};
+    const timer=setTimeout(done,2000);
+    img.addEventListener('load',done);img.addEventListener('error',done);
+    if(img.complete)done();
+  });
+}
+async function passagePoses(outfit,reduced){
+  const rows=[[2,2.25,2.5,2.75,3],...([3,4,0,1].map(angle=>Array(8).fill(angle)))];
+  let sheet;
+  if(!reduced&&outfit.hat==='none'&&outfit.neck==='none'){
+    const img=new Image();img.src='islands/passage-'+outfit.look+'.webp';
+    await waitForSceneImage(img);
+    if(img.naturalWidth===2560&&img.naturalHeight===1600)sheet=img;
+  }
+  const individual=new Map();
+  const frames=rows.map((angles,row)=>angles.map((angle,col)=>{
+    if(sheet)return {image:sheet,x:col*320,y:row*320,side:320};
+    const gait=row===0||reduced?0:col,key=angle+'-'+gait;
+    if(!individual.has(key)){
+      const img=new Image();img.src=Wardrobe.frame(outfit,angle,gait,384);
+      individual.set(key,img);
+    }
+    return {image:individual.get(key),x:0,y:0,side:384};
+  }));
+  await Promise.all(Array.from(individual.values(),waitForSceneImage));
+  const [turn,diagonal,back,front,outward]=frames;
+  return {turn,diagonal,back,front,outward};
 }
 async function travelRegion(target,toLevel=false){
   const region=Archipelago.regions[target];if(travelling||!region||region.first>complete||target===mapRegion)return;
@@ -139,18 +170,12 @@ async function travelRegion(target,toLevel=false){
 
   let footsteps=0;
   try{
-    const outfit={look,hat,neck},loaded=new Map();
-    const pose=(angle,gait)=>{
-      const key=angle+'-'+gait;
-      if(!loaded.has(key)){const img=new Image();img.src=Wardrobe.frame(outfit,angle,gait,384);loaded.set(key,img)}
-      return loaded.get(key);
-    };
-    const cycle=angle=>Array.from({length:8},(_,gait)=>pose(angle,reduced?0:gait));
-    const poses={turn:[2,2.25,2.5,2.75,3].map(a=>pose(reduced?4:a,0)),diagonal:cycle(reduced?4:3),back:cycle(4),front:cycle(0),outward:cycle(1)};
+    const prepared=passagePoses({look,hat,neck},reduced);
     const vistas=[approach,'islands/horizon-'+target+'.webp'];
     if(crossesFjord&&!reduced)vistas.push('islands/fjord-passage.webp');
     const landscapes=vistas.map(src=>{const img=new Image();img.src=src;return img});
-    await Promise.allSettled([...veil.querySelectorAll('img'),...loaded.values(),...landscapes].map(img=>img.decode()));
+    await Promise.all([...veil.querySelectorAll('img'),...landscapes].map(waitForSceneImage));
+    const poses=await prepared;
     const opening=departure.querySelector('.passage-window').getBoundingClientRect();
     departure.dataset.exitRegion=target;
     departure.dataset.artWidth=landscapes[0].naturalWidth||390;
@@ -160,13 +185,15 @@ async function travelRegion(target,toLevel=false){
     veil.classList.add('crossing');
     if(!reduced){
       const start=performance.now();
-      const tick=now=>{draw(now-start);if(now-start<4900)footsteps=requestAnimationFrame(tick)};
+      const tick=now=>{draw(Math.max(0,now-start));if(now-start<4900)footsteps=requestAnimationFrame(tick)};
       footsteps=requestAnimationFrame(tick);
     }
     await pause(reduced?120:4900);
     mapRegion=target;journeyFrom=null;arrivalFocus=target<from?region.last:region.first;
     if(toLevel){arrivalFocus=null;enter(region.first,null,true)}else home();
-    await veil.animate([{opacity:1},{opacity:0}],{duration:reduced?60:540}).finished;
+    const duration=reduced?60:540;
+    const fade=veil.animate([{opacity:1},{opacity:0}],{duration});
+    await Promise.race([fade.finished,pause(duration+150)]);
   }finally{cancelAnimationFrame(footsteps);veil.remove();scenes.forEach(scene=>{scene.inert=false});travelling=false;if(toLevel&&phase==='ready')explainNewBlocks()}
 }
 let arrivalFocus=null, mapBookmark=null;
@@ -720,7 +747,7 @@ function loadScene(){
   overlay.hidden=true;
   const show=setTimeout(()=>{if(ticket===loadSerial)overlay.hidden=false},180);
   const urls=['--vista','--door'].map(key=>stage.style.getPropertyValue(key).slice(5,-2));
-  Promise.allSettled(urls.map(src=>{const img=new Image();img.src=src;return img.decode()})).finally(()=>{
+  Promise.all(urls.map(src=>{const img=new Image();img.src=src;return waitForSceneImage(img)})).finally(()=>{
     clearTimeout(show);if(ticket===loadSerial)overlay.hidden=true;
   });
 }
