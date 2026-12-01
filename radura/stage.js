@@ -38,7 +38,7 @@ if(current){data=JSON.parse(current)}else{
 }complete=Math.max(0,Math.min(Radura.levels.length,parseInt(data.complete)||0));owned=coats.filter(c=>!c.price||data.owned?.includes(c.id)).map(c=>c.id);({look,hat,neck}=Wardrobe.restore(data));if(friends[data.friend]?.at<=complete)equipped=data.friend}catch{}
 function save(){try{localStorage.setItem(saveKey,JSON.stringify({complete,friend:equipped,owned,look,hat,neck}))}catch{}}
 let journeyFrom=null,mapRegion=Archipelago.at(Math.min(complete,Radura.levels.length-1)),travelling=false;
-function portalWalk(canvas, poses, scene, opening, stairs){
+function portalWalk(canvas, poses, scene, opening, stairs, exitOpening){
   const w=scene.clientWidth,h=scene.clientHeight;
   const sill=(opening.bottom-opening.height*.07)/h;
   // Foot contacts traced on the snowline illustration. Account for cover-cropping.
@@ -72,7 +72,8 @@ function portalWalk(canvas, poses, scene, opening, stairs){
       const steps=Math.max(0,Math.min(3,(ms-3220)/450));
       const planted=Math.floor(steps),weight=smooth(steps-planted);
       const distance=(planted+weight)/3;
-      const exitDepth=scene.dataset.exitRegion==='1'?.052:.12;
+      x=exitOpening.left+exitOpening.width*.5;y=exitOpening.bottom-exitOpening.height*.035;
+      const exitDepth=.105;
       x+=w*.13*distance*distance;y+=Math.min(h*exitDepth,h-y-near*.12)*distance;
       size=near*(.60+.32*distance);lift=4*Math.sin(Math.PI*weight);
       pose=(steps>1.55?poses.outward:poses.front)[Math.round((planted+weight)*4)%8];
@@ -137,7 +138,8 @@ async function travelRegion(target,toLevel=false){
   const region=Archipelago.regions[target];if(travelling||!region||region.first>complete||target===mapRegion)return;
   const from=mapRegion;
   travelling=true;const veil=document.createElement('div');veil.className='journey-passage';veil.setAttribute('role','status');
-  veil.style.backgroundImage='url("islands/horizon-'+target+'.webp")';
+  const clearing=id=>'islands/landing-'+id+'.webp';
+  veil.style.backgroundImage='url("'+clearing(target)+'")';
   const crossesFjord=Math.min(from,target)===0&&Math.max(from,target)===1;
   const approach='islands/'+(crossesFjord?'snowline':'glade-'+from)+'.webp';
   const landing=crossesFjord?53:[81,46,61,55,64,80][from];
@@ -148,7 +150,8 @@ async function travelRegion(target,toLevel=false){
   veil.insertBefore(arrival,departure);
   const returnArch=departure.querySelector('.passage-threshold').cloneNode(true);
   returnArch.querySelector('img').src='islands/door-'+target+'.webp';
-  returnArch.querySelector('.passage-window').style.backgroundImage='url("'+approach+'")';
+  returnArch.querySelector('.passage-window').style.backgroundImage='url("'+clearing(from)+'")';
+  arrival.style.setProperty('--landing','61%');
   arrival.append(returnArch);arrival.dataset.region=target;
   const walker=departure.querySelector('canvas');
   departure.after(walker);
@@ -171,7 +174,7 @@ async function travelRegion(target,toLevel=false){
   let footsteps=0;
   try{
     const prepared=passagePoses({look,hat,neck},reduced);
-    const vistas=[approach,'islands/horizon-'+target+'.webp'];
+    const vistas=[approach,clearing(target),clearing(from)];
     if(crossesFjord&&!reduced)vistas.push('islands/fjord-passage.webp');
     const landscapes=vistas.map(src=>{const img=new Image();img.src=src;return img});
     await Promise.all([...veil.querySelectorAll('img'),...landscapes].map(waitForSceneImage));
@@ -180,7 +183,7 @@ async function travelRegion(target,toLevel=false){
     departure.dataset.exitRegion=target;
     departure.dataset.artWidth=landscapes[0].naturalWidth||390;
     departure.dataset.artHeight=landscapes[0].naturalHeight||844;
-    const draw=portalWalk(walker,poses,departure,opening,crossesFjord);
+    const draw=portalWalk(walker,poses,departure,opening,crossesFjord,returnArch.querySelector('.passage-window').getBoundingClientRect());
     veil.style.setProperty('--gate-center',(opening.top+opening.height*.54)+'px');
     veil.classList.add('crossing');
     if(!reduced){

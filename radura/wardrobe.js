@@ -117,6 +117,91 @@ const Wardrobe=(()=>{
     const src=uri('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+pixels+'" height="'+pixels+'" viewBox="0 0 100 100">'+defs+dressed+'</svg>');
     if(cache.size>=40)cache.delete(cache.keys().next().value);cache.set(token,src);return src;
   }
+  // Keep the illustrated key views in GPU memory during a fitting. Sampling the
+  // registered fabrics in the fragment shader also keeps pins on the costume.
+  function fittingRenderer(canvas){
+    const gl=canvas.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true,depth:false});
+    if(!gl)return null;
+    const program=gl.createProgram();
+    function attach(type,source){
+      const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
+      if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+      gl.attachShader(program,shader);gl.deleteShader(shader);
+    }
+    attach(gl.VERTEX_SHADER,'attribute vec2 point;varying vec2 uv;void main(){uv=vec2(point.x,-point.y)*.5+.5;gl_Position=vec4(point,0,1);}');
+    attach(gl.FRAGMENT_SHADER,`precision highp float;
+      varying vec2 uv;
+      uniform sampler2D first,second,forwardMap,backwardMap;
+      uniform vec4 boxA,boxB;
+      uniform float phase,flip;
+      vec2 offsetAt(sampler2D field,vec2 p){return (texture2D(field,clamp(p,0.,1.)).rg-vec2(.5))*.75;}
+      vec2 inverseFlow(sampler2D field,vec2 p,float t){
+        vec2 q=p;
+        for(int i=0;i<3;i++){q=p+t*offsetAt(field,q);}
+        return q;
+      }
+      void main(){
+        vec2 screen=vec2(mix(uv.x,1.-uv.x,flip),uv.y);
+        vec4 box=mix(boxA,boxB,phase);
+        vec2 p=(screen-box.xy)/box.zw;
+        vec2 a=inverseFlow(forwardMap,p,phase),b=inverseFlow(backwardMap,p,1.-phase);
+        vec4 ca=texture2D(first,boxA.xy+a*boxA.zw),cb=texture2D(second,boxB.xy+b*boxB.zw);
+        // Similar fibres can interpolate. Where features disagree, advance a
+        // narrow reveal across the surface to preserve a single facial outline.
+        float mismatch=max(length(ca.rgb-cb.rgb),abs(ca.a-cb.a));
+        float halfWidth=mix(.37,.017,smoothstep(.04,.32,mismatch));
+        float center=.5+clamp(.5-p.x,-.5,.5)*.24;
+        gl_FragColor=mix(ca,cb,smoothstep(center-halfWidth,center+halfWidth,phase));
+      }`);
+    gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    const quad=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+    const loc=gl.getAttribLocation(program,'point');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+    const u=Object.fromEntries(['boxA','boxB','phase','flip'].map(k=>[k,gl.getUniformLocation(program,k)]));
+    ['first','second','forwardMap','backwardMap'].forEach((k,i)=>gl.uniform1i(gl.getUniformLocation(program,k),i));
+    const pool=new Map();let outfitKey='',generation=0,dead=false;
+    function clear(){generation++;for(const slot of pool.values())if(slot.texture)gl.deleteTexture(slot.texture);pool.clear()}
+    function textureFor(key,source,colour){
+      if(pool.has(key))return pool.get(key).ready;
+      const slot={},epoch=generation;
+      slot.ready=(async()=>{
+        const im=new Image();im.src=source();await im.decode();
+        if(dead||epoch!==generation)return null;
+        const tex=gl.createTexture();slot.texture=tex;gl.bindTexture(gl.TEXTURE_2D,tex);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,colour);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);
+        for(const [attr,value] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,attr,value);
+        return tex;
+      })();pool.set(key,slot);return slot.ready;
+    }
+    async function render(outfit,degrees,pixels,isCurrent){
+      const key=[outfit.look,outfit.hat,outfit.neck,pixels].join('/');
+      if(key!==outfitKey){clear();outfitKey=key}
+      const reverse=degrees>180,position=Math.min(degrees,360-degrees)/22.5;
+      const i=Math.min(7,Math.floor(position)),phase=position-i,side=reverse?'L':'R';
+      function segment(start){
+        const maps=TAILOR.motion[outfit.look+(reverse?'Left':'')][start];
+        return Promise.all([start,start+1].map(n=>textureFor(side+n,()=>frame(outfit,n/2,0,pixels,reverse),true)).concat(
+          maps.map((m,n)=>textureFor(side+start+'flow'+n,()=>'data:image/png;base64,'+m,false))));
+      }
+      const views=await segment(i);
+      if(dead||!isCurrent()||views.some(v=>!v))return false;
+      if(canvas.width!==pixels)canvas.width=canvas.height=pixels;
+      gl.viewport(0,0,pixels,pixels);
+      views.forEach((v,n)=>{gl.activeTexture(gl.TEXTURE0+n);gl.bindTexture(gl.TEXTURE_2D,v)});
+      for(const [n,location] of [[i,u.boxA],[i+1,u.boxB]]){
+        const {x,y,w,h}=anchor(outfit,n/2,reverse);gl.uniform4f(location,x/100,y/100,w/100,h/100);
+      }
+      gl.uniform1f(u.phase,phase);gl.uniform1f(u.flip,reverse?1:0);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+      // Decode the next illustration on either side while the current pair is
+      // already on screen, including when a finger changes direction.
+      if(i>0)segment(i-1).catch(()=>{});
+      if(i<7)segment(i+1).catch(()=>{});
+      return true;
+    }
+    return {render,dispose(){dead=true;clear();gl.deleteBuffer(quad);gl.deleteProgram(program);gl.getExtension('WEBGL_lose_context')?.loseContext()}};
+  }
+
   const groups=[['look','Costumi',coats],['hat','Copricapi',hats],['neck','Sciarpe e spille',necks]];
   function show(root,title,outfit,change){
     title.textContent='La sartoria di Lea';root.replaceChildren();
@@ -129,12 +214,25 @@ const Wardrobe=(()=>{
     const sheet=document.createElement('div');sheet.className='atelier';
     sheet.innerHTML='<div class="fitting"><span class="atelier-arc" aria-hidden="true"></span><img class="fitting-fox" draggable="false" alt="Lea con il completo scelto"><span class="ensemble" aria-live="polite"></span><button class="turntable" type="button" aria-label="Ruota Lea di un quarto di giro">↻ Gira</button></div><div class="rack-tabs" role="group" aria-label="Tipo di decorazione"></div><div class="swatches" role="group" aria-label="Capi disponibili"></div>';
     root.append(sheet);const [fox,description,tabs,items]=['.fitting-fox','.ensemble','.rack-tabs','.swatches'].map(s=>sheet.querySelector(s));
+    const canvas=document.createElement('canvas');canvas.className='fitting-fox';canvas.hidden=true;
+    canvas.setAttribute('role','img');canvas.setAttribute('aria-label',fox.alt);fox.after(canvas);
+    let renderer;try{renderer=fittingRenderer(canvas)}catch{}
+    const observer=new MutationObserver(()=>{if(!sheet.isConnected){observer.disconnect();renderer?.dispose();cancelAnimationFrame(animation)}});
+    observer.observe(root,{childList:true});
     let pending=false,loading=false,drag=null,revision=0;
+    canvas.addEventListener('webglcontextlost',()=>{if(sheet.isConnected){renderer=null;canvas.hidden=true;fox.hidden=false;turnFrame()}});
     async function turnFrame(){
       pending=true;if(loading)return;loading=true;
       try{while(pending&&sheet.isConnected){
         pending=false;const version=revision,angle=(heading%360+360)%360,mirror=angle>180;
-        const pixels=Math.max(384,Math.min(1024,Math.ceil(fox.clientHeight*(devicePixelRatio||1)/32)*32));
+        const pixels=Math.max(384,Math.min(1024,Math.ceil((canvas.hidden?fox:canvas).clientHeight*(devicePixelRatio||1)/32)*32));
+        if(renderer){
+          try{
+            const drawn=await renderer.render(outfit,angle,pixels,()=>version===revision&&sheet.isConnected);
+            if(drawn){canvas.hidden=false;fox.hidden=true;canvas.dataset.heading=String(angle);continue}
+            if(version!==revision||!sheet.isConnected)continue;
+          }catch{renderer.dispose();renderer=null;canvas.hidden=true;fox.hidden=false}
+        }
         const src=frame(outfit,Math.min(angle,360-angle)/45,0,pixels,mirror),im=new Image();im.src=src;
         try{await im.decode()}catch{continue}
         if(version!==revision||!sheet.isConnected)continue;
@@ -154,15 +252,17 @@ const Wardrobe=(()=>{
       animation=requestAnimationFrame(tick);
     }
     turnControl.onclick=()=>rotateBy(90);
-    fox.onpointerdown=e=>{
+    for(const target of [fox,canvas]){
+    target.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0)return;
-      cancelAnimationFrame(animation);drag={id:e.pointerId,x:e.clientX,angle:heading};fox.setPointerCapture(e.pointerId);
+      cancelAnimationFrame(animation);drag={id:e.pointerId,x:e.clientX,angle:heading};target.setPointerCapture(e.pointerId);
     };
-    fox.onpointermove=e=>{
+    target.onpointermove=e=>{
       if(drag?.id!==e.pointerId)return;
-      heading=drag.angle+(e.clientX-drag.x)*360/Math.max(160,fox.clientWidth*1.5);turnFrame();
+      heading=drag.angle+(e.clientX-drag.x)*360/Math.max(160,target.clientWidth*1.5);turnFrame();
     };
-    fox.onpointerup=fox.onpointercancel=fox.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
+    target.onpointerup=target.onpointercancel=target.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
+    }
     function refresh(){
       revision++;const [,label,options]=groups.find(g=>g[0]===active);
       turnFrame();description.textContent=groups.map(([key,,values])=>values.find(v=>v[0]===outfit[key])[1]).filter((_,i)=>i===0||outfit[groups[i][0]]!=='none').join(' · ');
