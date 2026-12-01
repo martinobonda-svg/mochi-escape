@@ -19,10 +19,15 @@ const CompanionMagic=(()=>{
       const sy=Math.max(field.top+size*.75,Math.min(field.bottom-size*.3,y+size*.65));
       const gate=document.createElement('b');gate.className='arrival-gate';layer.append(gate);
       gate.style.cssText='left:'+sx+'px;top:'+sy+'px;width:'+size+'px';
-      const visitor=new Image();visitor.src='assets/'+id+'.webp';visitor.alt='';layer.append(visitor);
+      const visitor=new Image();visitor.src=Wardrobe.companionFrame(id,left?3:5);visitor.alt='';layer.append(visitor);
       visitor.style.cssText='width:'+size+'px;left:'+sx+'px;top:'+sy+'px;transform-origin:50% 86%';
       const pose='translate(-50%,-85%) ';
       await visitor.animate([{opacity:0,transform:pose+'scale(.82,.66)'},{opacity:1,transform:pose+'scale(1.03,1.04)',offset:.75},{opacity:1,transform:pose+'scale(1)'}],{duration:reduced?1:210,fill:'forwards'}).finished;
+      for(const heading of reduced?[1]:[2.75,2.5,2.25,2,1.75,1.5,1.25,1]){
+        const im=new Image();im.src=Wardrobe.companionFrame(id,left?heading:8-heading);
+        await im.decode();visitor.src=im.src;
+        if(!reduced)await new Promise(resolve=>setTimeout(resolve,24));
+      }
       visitor.animate([{transform:pose+'rotate(0deg)'},{transform:pose+'rotate('+(left?-6:6)+'deg)',offset:.4},{transform:pose+'rotate(0deg)'}],{duration:reduced?1:260});
       await Promise.all(points.map(async ([px,py])=>{
         const mote=document.createElement('i');mote.textContent=mark;layer.append(mote);

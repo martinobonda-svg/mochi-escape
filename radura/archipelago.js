@@ -76,7 +76,7 @@ const Archipelago=(()=>{
     function stride(){
       if(!fox.isConnected||track.playState==='finished'||track.playState==='idle'){fox.src=portrait;fox.style.scale='';return}
       const gait=Math.floor((track.currentTime||0)/39)%8;
-      const src=frameFor(heading,gait);if(fox.src!==src)fox.src=src;
+      const src=frameFor(heading,gait,dx>0);if(fox.src!==src)fox.src=src;
       fox.style.scale=dx>0?'-1 1':'1';requestAnimationFrame(stride);
     }
     stride();

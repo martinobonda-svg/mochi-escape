@@ -43,20 +43,30 @@ async function travelRegion(target,toLevel=false){
   const from=mapRegion;
   travelling=true;const veil=document.createElement('div');veil.className='journey-passage';veil.setAttribute('role','status');
   veil.style.backgroundImage='url("islands/horizon-'+target+'.webp")';
-  veil.innerHTML='<div class="passage-departure"><img class="passage-arch" alt=""><img class="passage-traveller" alt=""><span class="passage-sparks"></span></div><strong>'+region.name+'</strong>';
+  veil.innerHTML='<div class="passage-departure"><div class="passage-threshold"><img class="passage-isle" alt=""><img class="passage-arch" alt=""><span class="passage-window"></span></div><img class="passage-traveller" alt=""><span class="passage-sparks"></span></div><strong>'+region.name+'</strong>';
   const departure=veil.firstElementChild;departure.style.backgroundImage='url("islands/horizon-'+from+'.webp")';
+  departure.querySelector('.passage-isle').src='islands/isle-'+from+'.webp';
+  departure.querySelector('.passage-window').style.backgroundImage=veil.style.backgroundImage;
+  veil.style.setProperty('--portal-light',['#ffe69c','#b6f6ff','#dfc1ff','#ffd491','#ffb391','#afffe0'][target]);
   departure.querySelector('.passage-arch').src='islands/door-'+from+'.webp';
   departure.querySelector('.passage-traveller').src=outfitFrame(4,0);
   const sparks=departure.querySelector('.passage-sparks');
   for(let i=0;i<12;i++){const spark=document.createElement('i');spark.style.setProperty('--ray',i*30+'deg');sparks.append(spark)}
   const scenes=[$('home'),$('stage')];scenes.forEach(scene=>{scene.inert=true});
   document.body.append(veil);const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  try{await Promise.allSettled([...veil.querySelectorAll('img')].map(img=>img.decode()));veil.classList.add('crossing');
+
+  let footsteps=0;
+  try{
+    const walker=departure.querySelector('.passage-traveller');
+    const strides=reduced?[]:Array.from({length:8},(_,i)=>{const img=new Image();img.src=Wardrobe.frame({look,hat,neck},4,i,256);return img});
+    await Promise.allSettled([...veil.querySelectorAll('img'),...strides].map(img=>img.decode()));
+    veil.classList.add('crossing');
+    if(strides.length){let step=0;footsteps=setInterval(()=>{walker.src=strides[step++%8].src},85)}
     const scenery=new Image();scenery.src='islands/horizon-'+target+'.webp';
-    await Promise.allSettled([scenery.decode(),pause(reduced?120:1950)]);mapRegion=target;journeyFrom=null;arrivalFocus=target<from?region.last:region.first;
+    await Promise.allSettled([scenery.decode(),pause(reduced?120:2600)]);mapRegion=target;journeyFrom=null;arrivalFocus=target<from?region.last:region.first;
     if(toLevel){arrivalFocus=null;enter(region.first,null,true)}else home();
     await veil.animate([{opacity:1},{opacity:0}],{duration:reduced?60:540}).finished;
-  }finally{veil.remove();scenes.forEach(scene=>{scene.inert=false});travelling=false;if(toLevel&&phase==='ready')explainNewBlocks()}
+  }finally{clearInterval(footsteps);veil.remove();scenes.forEach(scene=>{scene.inert=false});travelling=false;if(toLevel&&phase==='ready')explainNewBlocks()}
 }
 let arrivalFocus=null, mapBookmark=null;
 let index=0,bonus=0,powerUsed=false,guestPosition=null;
@@ -89,8 +99,8 @@ for(let i=0;i<36;i++){
   cell.onclick=()=>phase==='ready'&&!breaking&&fieldNotes[board[i]]?explainBlocks([board[i]]):play(i);cells.push(cell);$('board').append(cell);
 }
 $('board').append(guest,hero);
-function outfitFrame(angle,gait){return Wardrobe.frame({look,hat,neck},angle,gait)}
-function orient(angle,frame,mirror=false){hero.src=outfitFrame(angle,frame);hero.style.setProperty('--turn',mirror?-1:1)}
+function outfitFrame(angle,gait,mirror=false){return Wardrobe.frame({look,hat,neck},angle,gait,384,mirror)}
+function orient(angle,frame,mirror=false){hero.src=outfitFrame(angle,frame,mirror);hero.style.setProperty('--turn',mirror?-1:1)}
 function stand(i){
   const cell=cells[i];position=i;hero.style.width=cell.offsetWidth*1.09+'px';
   hero.style.setProperty('--x',cell.offsetLeft-cell.offsetWidth*.045+'px');hero.style.setProperty('--y',cell.offsetTop-cell.offsetWidth*.06+'px');
@@ -158,7 +168,7 @@ function render(){
 function reset(resume=null){
   sequence++;endDrag();cells.forEach(c=>c.classList.remove('arriving'));lastMove=null;breaking=false;bonus=0;powerUsed=false;guestPosition=level().friendCell??null;
   hero.classList.remove('enterPortal');guest.classList.remove('enterPortal');
-  guest.hidden=!level().friend;if(level().friend){guest.src='assets/'+level().friend+'.webp';guest.alt=friends[level().friend].name;placeGuest(guestPosition)}
+  guest.hidden=!level().friend;if(level().friend){guest.src=Wardrobe.companionFrame(level().friend,1);guest.alt=friends[level().friend].name;placeGuest(guestPosition)}
   $('stageTitle').textContent=level().title;
   board=level().initial.slice();chosen=0;moves=0;spent=new Set();phase='ready';
   if(resume){
@@ -218,8 +228,8 @@ async function resolveMove(serial){
     if(together)placeGuest(position);if(next===level().friendCell)together=true;
     const d=next-position,target=d===1?2:d===-1?6:d===-6?4:0;
     while(facing!==target){
-      const delta=(target-facing+12)%8-4;facing=(facing+Math.sign(delta)*.5+8)%8;
-      orient(Math.min(facing,8-facing),0,facing>4);await pause(42);if(sequence!==serial)return;
+      const delta=(target-facing+12)%8-4;facing=(facing+Math.sign(delta)*.25+8)%8;
+      orient(Math.min(facing,8-facing),0,facing>4);await pause(21);if(sequence!==serial)return;
     }
     cells[next].style.setProperty('--heading',({1:'90deg','-1':'-90deg',6:'180deg','-6':'0deg'})[d]);cells[next].classList.add('route');stand(next);
     for(let frame=0;frame<8;frame++){
@@ -248,6 +258,10 @@ async function resolveMove(serial){
 }
 
 function placeGuest(i){
+  if(level().friend&&guestPosition!=null&&i!==guestPosition){
+    const step=i-guestPosition,heading=step===1?2:step===-1?6:step<0?4:0;
+    guest.src=Wardrobe.companionFrame(level().friend,heading);
+  }
   guestPosition=i;const cell=cells[i];guest.style.width=cell.offsetWidth+'px';
   guest.style.left=cell.offsetLeft+'px';guest.style.top=cell.offsetTop+'px';
 }

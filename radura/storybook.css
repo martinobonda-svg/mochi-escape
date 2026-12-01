@@ -265,3 +265,20 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 #home[data-tab=shop] .emporium{background:none;border:0;border-radius:0;box-shadow:none;height:auto}
 #home[data-tab=shop] .emporium-note{padding:10px 4% clamp(12px,3dvh,26px);background:linear-gradient(transparent,#263e35eb 61%,#20352f)}
 #home[data-tab=shop] #room{align-self:stretch;height:100%}#home[data-tab=shop] .emporium-note{background:linear-gradient(transparent,#263e35eb 61%,#20352f)}
+.fitting-fox{touch-action:none;user-select:none;-webkit-user-drag:none;pointer-events:auto;cursor:grab}
+.passage-threshold{position:absolute;width:min(62vw,37dvh);aspect-ratio:1;left:50%;top:46%;transform:translate(-50%,-50%)}
+.passage-isle{position:absolute;left:50%;top:75%;width:180%;height:auto;transform:translateX(-50%)}
+.passage-threshold .passage-arch{inset:0;width:100%;height:100%;transform:none}
+.passage-window{position:absolute;inset:28% 27% 4%;border-radius:50% 50% 6% 6% / 34% 34% 4% 4%;background-position:center;background-size:cover;box-shadow:inset 0 0 12px 4px var(--portal-light),0 0 18px var(--portal-light);opacity:0}
+.journey-passage.crossing .passage-departure{transform-origin:50% 49%;animation:threshold-camera 2.6s cubic-bezier(.42,0,.63,1) both}
+.journey-passage.crossing .passage-window{animation:threshold-open 2.6s ease both}
+.journey-passage.crossing .passage-traveller{animation:threshold-steps 1.65s .14s ease-in-out both}
+.journey-passage.crossing::after{background:radial-gradient(ellipse at 50% 49%,transparent 10%,#101324 83%);animation:threshold-shadow 2.6s ease both}
+.journey-passage.crossing strong{animation:threshold-name 2.6s ease both}
+.journey-passage.crossing .passage-sparks i{background:var(--portal-light);animation:rune-ray 1.35s .36s ease-out both}
+@keyframes threshold-camera{0%,32%{transform:scale(1);opacity:1}59%{transform:scale(1.15);opacity:1}82%{opacity:1}100%{transform:scale(4.2);opacity:0}}
+@keyframes threshold-open{0%,8%{opacity:0}35%,100%{opacity:1}}
+@keyframes threshold-steps{0%{transform:translate(-50%,20%) scale(1.05);opacity:1}66%{transform:translate(-50%,-35%) scale(.63);opacity:1}100%{transform:translate(-50%,-62%) scale(.24);opacity:0}}
+@keyframes threshold-shadow{0%,100%{opacity:0}58%,78%{opacity:.9}}
+@keyframes threshold-name{0%,78%{opacity:0;transform:translateY(7px)}100%{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.journey-passage.crossing :is(.passage-departure,.passage-arch,.passage-traveller,.passage-window,strong){animation:none}.crossing .passage-window{opacity:1}}
