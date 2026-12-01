@@ -43,8 +43,12 @@ async function travelRegion(target,toLevel=false){
   const from=mapRegion;
   travelling=true;const veil=document.createElement('div');veil.className='journey-passage';veil.setAttribute('role','status');
   veil.style.backgroundImage='url("islands/horizon-'+target+'.webp")';
-  veil.innerHTML='<div class="passage-departure"><div class="passage-threshold"><img class="passage-isle" alt=""><img class="passage-arch" alt=""><span class="passage-window"></span></div><img class="passage-traveller" alt=""><span class="passage-sparks"></span></div><strong>'+region.name+'</strong>';
-  const departure=veil.firstElementChild;departure.style.backgroundImage='url("islands/horizon-'+from+'.webp")';
+  const crossesFjord=Math.min(from,target)===0&&Math.max(from,target)===1;
+  const approach='islands/'+(crossesFjord?'snowline':'glade-'+from)+'.webp';
+  const landing=crossesFjord?53:[81,46,61,55,64,80][from];
+  veil.style.setProperty('--landing',landing+'%');
+  veil.innerHTML='<div class="passage-departure"><div class="passage-threshold"><img class="passage-arch" alt=""><span class="passage-window"></span></div><img class="passage-traveller" alt=""><span class="passage-sparks"></span></div><strong>'+region.name+'</strong>';
+  const departure=veil.firstElementChild;departure.style.backgroundImage='url("'+approach+'")';
   const arrival=document.createElement('div');arrival.className='passage-arrival';arrival.style.backgroundImage=veil.style.backgroundImage;
   veil.insertBefore(arrival,departure);
   if(target===1){
@@ -53,12 +57,10 @@ async function travelRegion(target,toLevel=false){
       flake.style.setProperty('--flake-size',(2+i%4)+'px');arrival.append(flake);
     }
   }
-  departure.querySelector('.passage-isle').src='islands/isle-'+from+'.webp';
   departure.querySelector('.passage-window').style.backgroundImage=veil.style.backgroundImage;
-  const crossesFjord=Math.min(from,target)===0&&Math.max(from,target)===1;
   if(crossesFjord) veil.classList.add('fjord-crossing');
   veil.style.setProperty('--portal-light',['#ffe69c','#b6f6ff','#dfc1ff','#ffd491','#ffb391','#afffe0'][target]);
-  departure.querySelector('.passage-arch').src='islands/door-'+(crossesFjord?1:from)+'.webp';
+  departure.querySelector('.passage-arch').src='islands/door-'+from+'.webp';
   departure.querySelector('.passage-traveller').src=outfitFrame(4,0);
   const sparks=departure.querySelector('.passage-sparks');
   for(let i=0;i<12;i++){const spark=document.createElement('i');spark.style.setProperty('--ray',i*30+'deg');sparks.append(spark)}
@@ -69,7 +71,7 @@ async function travelRegion(target,toLevel=false){
   try{
     const walker=departure.querySelector('.passage-traveller');
     const strides=reduced?[]:Array.from({length:8},(_,i)=>{const img=new Image();img.src=Wardrobe.frame({look,hat,neck},4,i,256);return img});
-    const vistas=['islands/horizon-'+target+'.webp'];
+    const vistas=[approach,'islands/horizon-'+target+'.webp'];
     if(crossesFjord&&!reduced)vistas.push('islands/fjord-passage.webp');
     const landscapes=vistas.map(src=>{const img=new Image();img.src=src;return img});
     await Promise.allSettled([...veil.querySelectorAll('img'),...strides,...landscapes].map(img=>img.decode()));

@@ -307,3 +307,20 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
  @keyframes valley-settles{0%,65%{transform:scale(1.09)}100%{transform:scale(1)}}
  @keyframes arrival-snow{from{transform:translate(1vw,-4vh);opacity:0}40%{opacity:.8}to{transform:translate(-2vw,7vh);opacity:.7}}
 }
+/* Each path has a painted landing. Pin both the background and arch to that
+   feature so cover-cropping on tablets keeps the stones on the ground. */
+.journey-passage .passage-departure{background-position:50% var(--landing)}
+.journey-passage .passage-threshold{top:var(--landing);width:min(54vw,34dvh);transform:translate(-50%,-96%)}
+.passage-threshold::before{content:"";position:absolute;bottom:-3%;left:-9%;width:118%;height:13%;background:radial-gradient(ellipse,#29261cc4,transparent 71%);transform:rotate(-3deg)}
+.journey-passage .passage-traveller{height:min(19dvh,37vw);bottom:max(2%,calc(100% - var(--landing) - 23%))}
+.journey-passage .passage-window{box-shadow:inset 0 0 9px 2px var(--portal-light),0 0 4px #f4e3bf77}
+@media (prefers-reduced-motion:no-preference){
+ .journey-passage{animation:trail-appears .34s ease-out both}
+ .journey-passage.crossing::after{animation:passage-penumbra 3.3s both}
+ .journey-passage.crossing .passage-departure{animation:follow-the-path 3.3s ease-in-out both}
+ .journey-passage.crossing .passage-arch{animation:stone-in-daylight 2.5s ease both}
+ @keyframes trail-appears{from{opacity:0}to{opacity:1}}
+ @keyframes passage-penumbra{0%,100%{opacity:0}58%{opacity:.22}78%{opacity:.38}}
+ @keyframes follow-the-path{0%{transform:scale(1);opacity:1}46%{transform:scale(1.09);opacity:1}66%{transform:scale(1.35);opacity:1}87%{opacity:.25}100%{transform:scale(3.9);opacity:0}}
+ @keyframes stone-in-daylight{0%,100%{filter:brightness(.93) saturate(.88)}52%{filter:brightness(1.02) saturate(.94) drop-shadow(0 0 3px var(--portal-light))}}
+}
