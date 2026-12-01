@@ -25,10 +25,15 @@ const Wardrobe=(()=>{
   // The ornament is fastened to one ear. Project that same ear through
   // both profiles, hiding the ornament when it turns behind the head.
   function earClip(a,angle,reverse){
-    const yaw=angle*Math.PI/4*(reverse?-1:1),azimuth=yaw-.85;
+    const yaw=angle*Math.PI/4*(reverse?-1:1),azimuth=yaw+1.00;
     const facing=Math.cos(azimuth);
-    const x=a.neckX+(reverse?-1:1)*a.w*.32*Math.sin(azimuth);
-    return {x,y:a.y+a.h*.14,w:a.w*.18*Math.min(1,Math.max(0,facing)*2),h:a.h*.11};
+    const x=a.neckX+(reverse?-1:1)*a.w*(.25*Math.cos(yaw)+.075*Math.sin(yaw));
+    return {x,y:a.y+a.h*(.111+.020*(1-facing)),w:a.w*.16*Math.min(1,Math.max(0,facing)*2),h:a.h*.105};
+  }
+  function lapel(a,angle,reverse,cx,cy,collarWidth){
+    const yaw=angle*Math.PI/4*(reverse?-1:1),bearing=yaw+.65;
+    const facing=Math.max(0,Math.cos(bearing));
+    return {x:cx+(reverse?-1:1)*Math.sin(bearing)*collarWidth*.41,y:cy+a.h*.031,w:a.w*.103*facing,h:a.h*.063};
   }
   const uri=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   const texture=r=>'data:image/webp;base64,'+r.texture;
@@ -79,18 +84,21 @@ const Wardrobe=(()=>{
     let adorn='',behind='';
     if(outfit.neck!=='none'){
       const brooch=['star','clover'].includes(outfit.neck),piece=TAILOR[outfit.neck][view];
-      if(!brooch||angle<2.5){
+      {
         const collar=TAILOR.collars[outfit.look][reverse?1:0];
         const at=i=>inter(collar[left*2][i],collar[right*2][i],frac);
         const opening=openings[outfit.neck];
         const rim=side=>inter(opening[view][side],opening[other][side],blend);
         const width=brooch?a.w*pick([.115,.11,.072,.02,0]):a.w*at(2)/(rim(1)-rim(0));
         const ratio=inter(piece.h/piece.w,TAILOR[outfit.neck][other].h/TAILOR[outfit.neck][other].w,blend);
-        const height=brooch?width*ratio:Math.min(width*ratio*.83,a.h*.26);
+        const height=brooch?width*ratio:Math.min(width*ratio*.76,a.h*.215);
         const cx=brooch?pinX+a.w*pick([.05,.09,.148,0,0]):a.x+a.w*at(0)+width*(.5-(rim(0)+rim(1))/2);
         const top=brooch?a.neckY+a.h*.052:a.y+a.h*at(1)-height*.23;
         const cloth=fit(outfit.neck,cx,top,width,height,brooch?pick([0,-3,-5,4,0]):0);
-        if(brooch)adorn+=cloth;
+        if(brooch){
+          const p=lapel(a,angle,reverse,a.x+a.w*at(0),a.y+a.h*at(1),a.w*at(2));
+          if(p.w>.05)adorn+=fit(outfit.neck,p.x,p.y,p.w,p.h,0);
+        }
         else{
           const lip=lips[outfit.neck],points=lip[view].map((v,i)=>
             [cx+width*(i/8-.5),top+height*inter(v,lip[other][i],blend)].join(' ')).join(' L');
@@ -148,7 +156,7 @@ const Wardrobe=(()=>{
       ctx.drawImage(image,(index%cols)*w,Math.floor(index/cols)*h,w,h,...box);
     }
     async function render(outfit,degrees,pixels,isCurrent){
-      const frames=outfit.look==='classic'?384:192;
+      const dense=outfit.look==='classic',frames=dense?768:192;
       const segment=frames/16,quarterView=segment*2;
       const tick=Math.round(degrees*frames/360)%frames,reverse=tick>frames/2;
       const half=reverse?frames-tick:tick,angle=half/quarterView;
@@ -158,15 +166,17 @@ const Wardrobe=(()=>{
       const side=Number(reverse),key=outfit.look+'-'+side+'-';
       const view=Math.min(3,Math.floor(angle)),other=Math.min(3,view+1),t=view===3?0:angle-view;
       const items=[outfit.neck,outfit.hat];
-      const assets=await Promise.all([rear?load(outfit.look+'-back'):load(key+sector),...items.map(id=>id==='none'?null:load(view===3?id+'-back':id+'-0-'+view))]);
+      const bodyCount=dense?segment/2:segment,itemCount=quarterView/2;
+      const suffix=dense&&n>=bodyCount?'b':'';
+      const assets=await Promise.all([rear?load(outfit.look+'-back'):load(key+sector+suffix),...items.map(id=>id==='none'?null:load(view===3?id+'-back':id+'-0-'+view+(half%quarterView>=itemCount?'b':'')))]);
       if(closed||!isCurrent())return false;
       if(canvas.width!==pixels)canvas.width=canvas.height=pixels;
       ctx.setTransform(pixels/100,0,0,pixels/100,0,0);ctx.clearRect(0,0,100,100);
       ctx.save();if(reverse){ctx.translate(100,0);ctx.scale(-1,1)}
       const a=anchor(outfit,angle,reverse),box=[a.x,a.y,a.w,a.h];
-      const body=()=>stamp(assets[0],rear?0:n,rear?1:4,rear?1:segment/4,box);
+      const body=()=>stamp(assets[0],rear?0:n%bodyCount,rear?1:4,rear?1:bodyCount/4,box);
       const pick=v=>inter(v[Math.floor(angle)],v[Math.ceil(angle)],angle%1);
-      const accessory=(im,b)=>stamp(im,view===3?0:half%quarterView,view===3?1:4,view===3?1:quarterView/4,b);
+      const accessory=(im,b)=>stamp(im,view===3?0:half%itemCount,view===3?1:4,view===3?1:itemCount/4,b);
       const first=Math.min(8,Math.floor(half/segment)),last=Math.min(8,first+1),f=half/segment-first;
       const collar=TAILOR.collars[outfit.look][side];
       const fit=k=>inter(collar[first][k],collar[last][k],f);
@@ -175,7 +185,7 @@ const Wardrobe=(()=>{
       if(assets[1]&&!pin){
         const rim=openings[neck];const l=inter(rim[view][0],rim[other][0],t),r=inter(rim[view][1],rim[other][1],t);
         const ratio=i=>TAILOR[neck][i].h/TAILOR[neck][i].w;
-        const w=a.w*fit(2)/(r-l),h=Math.min(w*inter(ratio(view),ratio(other),t)*.83,a.h*.26);
+        const w=a.w*fit(2)/(r-l),h=Math.min(w*inter(ratio(view),ratio(other),t)*.76,a.h*.215);
         scarf=[a.x+a.w*fit(0)-w*(l+r)/2,a.y+a.h*fit(1)-h*.23,w,h];
         edge=lips[neck][view].map((v,i)=>inter(v,lips[neck][other][i],t));
         accessory(assets[1],scarf);
@@ -186,21 +196,26 @@ const Wardrobe=(()=>{
         edge.forEach((v,i)=>i?ctx.lineTo(x+w*i/8,y+h*v):ctx.moveTo(x,y+h*v));
         ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.closePath();ctx.clip();accessory(assets[1],scarf);ctx.restore();
       }else if(pin&&assets[1]){
-        const yaw=tick*2*Math.PI/frames+.22,visible=Math.cos(yaw);
-        if(visible>0){
-          const w=a.w*.12*Math.max(.04,visible),h=a.h*.075;
-          const cx=a.x+a.w*fit(0)+(reverse?-1:1)*Math.sin(yaw)*a.w*fit(2)*.44;
-          accessory(assets[1],[cx-w/2,a.y+a.h*(fit(1)+.065),w,h]);
-        }
+        const p=lapel(a,angle,reverse,a.x+a.w*fit(0),a.y+a.h*fit(1),a.w*fit(2));
+        if(p.w>.05)accessory(assets[1],[p.x-p.w/2,p.y,p.w,p.h]);
       }
       if(assets[2]){
         const clip=earClip(a,angle,reverse);
         if(clip.w>.1)accessory(assets[2],[clip.x-clip.w/2,clip.y,clip.w,clip.h]);
       }
       ctx.restore();
-      if(n>segment*.6&&sector<7)load(key+(sector+1)).catch(()=>{});
-      if(n<segment*.4&&sector>0)load(key+(sector-1)).catch(()=>{});
-      if(half<4||half>frames/2-4)load(outfit.look+'-'+(1-side)+'-'+(half<4?0:7)).catch(()=>{});
+      const local=n%bodyCount;
+      const ahead=local>bodyCount*.62?1:local<bodyCount*.38?-1:0;
+      if(ahead){
+        const next=(tick+(reverse?-1:1)*ahead*bodyCount+frames)%frames;
+        const mirrored=next>frames/2,offset=mirrored?frames-next:next;
+        const part=Math.min(7,Math.floor(offset/segment));
+        load(offset===frames/2?outfit.look+'-back':outfit.look+'-'+Number(mirrored)+'-'+part+(dense&&offset%segment>=bodyCount?'b':'')).catch(()=>{});
+        for(const id of items)if(id!=='none'){
+          const v=Math.floor(offset/quarterView);
+          load(v>=3?id+'-back':id+'-0-'+v+(offset%quarterView>=itemCount?'b':'')).catch(()=>{});
+        }
+      }
       return true;
     }
     return {render,dispose(){closed=true;sheets.clear()}};
@@ -232,7 +247,7 @@ const Wardrobe=(()=>{
         const pixels=Math.max(384,Math.min(1024,Math.ceil((canvas.hidden?fox:canvas).clientHeight*(devicePixelRatio||1)/32)*32));
         if(renderer){
           try{
-            const drawn=await renderer.render(outfit,angle,pixels,()=>version===revision&&!pending&&sheet.isConnected);
+            const drawn=await renderer.render(outfit,angle,pixels,()=>version===revision&&sheet.isConnected);
             if(drawn){canvas.hidden=false;fox.hidden=true;canvas.dataset.heading=String(angle);continue}
             if(pending||version!==revision||!sheet.isConnected)continue;
           }catch{renderer.dispose();renderer=null;canvas.hidden=true;fox.hidden=false}
@@ -263,9 +278,11 @@ const Wardrobe=(()=>{
       drag={id:e.pointerId,x:e.clientX,angle:heading,span:Math.max(160,e.target.clientWidth*1.5)};
       fitting.setPointerCapture(e.pointerId);
     };
+    let dragFrame=0;
     fitting.onpointermove=e=>{
       if(drag?.id!==e.pointerId)return;
-      heading=drag.angle+(e.clientX-drag.x)*360/drag.span;turnFrame();
+      heading=drag.angle+(e.clientX-drag.x)*360/drag.span;
+      if(!dragFrame)dragFrame=requestAnimationFrame(()=>{dragFrame=0;if(sheet.isConnected)turnFrame()});
     };
     fitting.onpointerup=fitting.onpointercancel=fitting.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
     function refresh(){

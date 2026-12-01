@@ -43,12 +43,12 @@ function save(){try{localStorage.setItem(saveKey,JSON.stringify({complete,friend
 let journeyFrom=null,mapRegion=Archipelago.at(Math.min(complete,Radura.levels.length-1)),travelling=false;
 // Opening bounds and foot contacts, measured on the six painted staircases.
 const gatePaths=[
-  [[.30,.27,.41,.30],[[.47,.90],[.57,.82],[.52,.74],[.52,.684],[.52,.627]]],
-  [[.27,.243,.42,.29],[[.47,.916],[.49,.834],[.54,.764],[.57,.69],[.54,.63],[.50,.574]]],
-  [[.23,.245,.47,.334],[[.48,.91],[.53,.843],[.49,.75],[.50,.677],[.48,.626]]],
-  [[.27,.237,.43,.325],[[.48,.918],[.54,.839],[.52,.757],[.50,.70],[.50,.644],[.49,.599]]],
-  [[.27,.238,.48,.30],[[.52,.916],[.55,.823],[.53,.748],[.53,.685],[.51,.625],[.50,.579]]],
-  [[.24,.263,.51,.31],[[.54,.909],[.55,.829],[.55,.762],[.52,.702],[.54,.65],[.53,.606]]]
+  [[.30,.27,.41,.30],[[.47,.961],[.51,.859],[.53,.763],[.52,.692],[.51,.634],[.50,.583]]],
+  [[.27,.243,.42,.29],[[.47,.931],[.49,.814],[.54,.724],[.55,.653],[.53,.598],[.50,.551]]],
+  [[.23,.245,.47,.334],[[.48,.961],[.52,.860],[.50,.763],[.50,.695],[.48,.636],[.47,.589]]],
+  [[.27,.237,.43,.325],[[.48,.922],[.53,.803],[.52,.722],[.50,.660],[.50,.609],[.49,.569]]],
+  [[.27,.238,.48,.30],[[.52,.941],[.55,.829],[.53,.731],[.53,.651],[.51,.594],[.50,.545]]],
+  [[.24,.263,.51,.31],[[.54,.944],[.54,.843],[.54,.744],[.52,.686],[.54,.631],[.53,.587]]]
 ];
 const overlookFeet=[[.45,.837],[.48,.819],[.47,.825],[.49,.846],[.47,.841],[.46,.820]];
 function gateLayout(scene,id,image,other){
@@ -77,9 +77,9 @@ function portalWalk(canvas,poses,scene,approach,arrival){
     const step=Math.min(marks.length-2,Math.floor(progress)),t=progress-step;
     const [x0,y0]=marks[step],[x1,y1]=marks[step+1];
     // Plant, transfer weight, lift over the riser, then settle on the next tread.
-    const transfer=smooth(Math.max(0,Math.min(1,(t-.12)/.78)));
+    const transfer=smooth(Math.max(0,Math.min(1,(t-.23)/.58)));
     let x=x0+(x1-x0)*transfer,y=y0+(y1-y0)*transfer;
-    let lift=Math.sin(Math.PI*transfer)*Math.min(4,Math.abs(y1-y0)*.10);
+    let lift=Math.sin(Math.PI*transfer)*Math.min(9,Math.abs(y1-y0)*.18);
     const depth=(y-marks[0][1])/Math.min(-1,marks.at(-1)[1]-marks[0][1]);
     const near=Math.min(w*.32,h*.185);
     let size=near*(1-depth*.40);
@@ -96,7 +96,10 @@ function portalWalk(canvas,poses,scene,approach,arrival){
     }
     if(!pose.image.naturalWidth)return;
     ctx.save();
-    ctx.fillStyle='rgba(46,37,29,.28)';ctx.beginPath();ctx.ellipse(x,y,size*.18,size*.034,0,0,Math.PI*2);ctx.fill();
+    // Foot shadows belong to horizontal surfaces even while the body is in flight.
+    const shadow=(sx,sy,weight)=>{if(weight<=0)return;ctx.fillStyle='rgba(46,37,29,'+(.28*weight)+')';ctx.beginPath();ctx.ellipse(sx,sy,size*.18,size*.027,0,0,Math.PI*2);ctx.fill()};
+    if(crossing)shadow(x,y,1);
+    else{shadow(x0,y0,(1-transfer)**2);shadow(x1,y1,transfer**2)}
     ctx.drawImage(pose.image,pose.x,pose.y,pose.side,pose.side,x-size*.51,y-size*.95-lift,size,size);ctx.restore();
     // Waves originate where Lea's shoulder meets the membrane. The stone rim
     // bounds their travel. The soft contact light conceals the reverse cut.
