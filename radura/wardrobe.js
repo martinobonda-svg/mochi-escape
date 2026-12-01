@@ -248,17 +248,18 @@ const Wardrobe=(()=>{
       animation=requestAnimationFrame(tick);
     }
     turnControl.onclick=()=>rotateBy(90);
-    for(const target of [fox,canvas]){
-    target.onpointerdown=e=>{
-      if(!e.isPrimary||e.button!==0)return;
-      cancelAnimationFrame(animation);drag={id:e.pointerId,x:e.clientX,angle:heading};target.setPointerCapture(e.pointerId);
+    const fitting=sheet.querySelector('.fitting');
+    fitting.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0||!(e.target===fox||e.target===canvas))return;
+      cancelAnimationFrame(animation);
+      drag={id:e.pointerId,x:e.clientX,angle:heading,span:Math.max(160,e.target.clientWidth*1.5)};
+      fitting.setPointerCapture(e.pointerId);
     };
-    target.onpointermove=e=>{
+    fitting.onpointermove=e=>{
       if(drag?.id!==e.pointerId)return;
-      heading=drag.angle+(e.clientX-drag.x)*360/Math.max(160,target.clientWidth*1.5);turnFrame();
+      heading=drag.angle+(e.clientX-drag.x)*360/drag.span;turnFrame();
     };
-    target.onpointerup=target.onpointercancel=target.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
-    }
+    fitting.onpointerup=fitting.onpointercancel=fitting.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
     function refresh(){
       revision++;const [,label,options]=groups.find(g=>g[0]===active);
       turnFrame();description.textContent=groups.map(([key,,values])=>values.find(v=>v[0]===outfit[key])[1]).filter((_,i)=>i===0||outfit[groups[i][0]]!=='none').join(' · ');
