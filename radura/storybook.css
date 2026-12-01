@@ -324,3 +324,9 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
  @keyframes follow-the-path{0%{transform:scale(1);opacity:1}46%{transform:scale(1.09);opacity:1}66%{transform:scale(1.35);opacity:1}87%{opacity:.25}100%{transform:scale(3.9);opacity:0}}
  @keyframes stone-in-daylight{0%,100%{filter:brightness(.93) saturate(.88)}52%{filter:brightness(1.02) saturate(.94) drop-shadow(0 0 3px var(--portal-light))}}
 }
+.passage-footsteps{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){
+ .journey-passage.crossing .passage-departure{animation:walk-through-arch 4.25s ease both}
+ .journey-passage.crossing strong,.journey-passage.crossing::after,.journey-passage.crossing .passage-arrival{animation-duration:4.25s}
+ @keyframes walk-through-arch{0%,62%{transform:scale(1);opacity:1}78%{transform:scale(1.09);opacity:1}94%{opacity:.12}100%{transform:scale(2.4);opacity:0}}
+}
