@@ -22,6 +22,7 @@ const friends={
 };
 let albumPage=0;
 const saveKey='radura-viaggio-1';
+let baseAccessories={hat:'none',neck:'none'};
 let complete=0,equipped=null,owned=['classic'],look='classic',hat='none',neck='none',lastMove=null,breaking=false;
 const coats=[{id:'classic',name:'Lea',price:0},{id:'honey',name:'Miele',price:2},{id:'moon',name:'Lunare',price:4}];
 function balance(){return complete-coats.reduce((sum,c)=>sum+(owned.includes(c.id)?c.price:0),0)}
@@ -35,8 +36,10 @@ if(current){data=JSON.parse(current)}else{
     const end=localStorage.getItem('mochi-complete-v03')==='1'?30:old===19&&localStorage.getItem('mochi-complete-v02')==='1'?20:old;
     data={complete:[0,1,2,3,4,10,11,12,13,19,20,21,23,26,29].filter(i=>i<end).length};
   }
-}complete=Math.max(0,Math.min(Radura.levels.length,parseInt(data.complete)||0));owned=coats.filter(c=>!c.price||data.owned?.includes(c.id)).map(c=>c.id);({look,hat,neck}=Wardrobe.restore(data));if(friends[data.friend]?.at<=complete)equipped=data.friend}catch{}
-function save(){try{localStorage.setItem(saveKey,JSON.stringify({complete,friend:equipped,owned,look,hat,neck}))}catch{}}
+}complete=Math.max(0,Math.min(Radura.levels.length,parseInt(data.complete)||0));owned=coats.filter(c=>!c.price||data.owned?.includes(c.id)).map(c=>c.id);const base=Wardrobe.restore({...data,...data.baseAccessories,look:'classic'});
+baseAccessories={hat:base.hat,neck:base.neck};
+({look,hat,neck}=Wardrobe.restore({...baseAccessories,look:data.look}));if(friends[data.friend]?.at<=complete)equipped=data.friend}catch{}
+function save(){try{localStorage.setItem(saveKey,JSON.stringify({complete,friend:equipped,owned,look,hat,neck,baseAccessories}))}catch{}}
 let journeyFrom=null,mapRegion=Archipelago.at(Math.min(complete,Radura.levels.length-1)),travelling=false;
 // Opening bounds and foot contacts, measured on the six painted staircases.
 const gatePaths=[
@@ -47,20 +50,23 @@ const gatePaths=[
   [[.27,.238,.48,.30],[[.52,.916],[.55,.823],[.53,.748],[.53,.685],[.51,.625],[.50,.579]]],
   [[.24,.263,.51,.31],[[.54,.909],[.55,.829],[.55,.762],[.52,.702],[.54,.65],[.53,.606]]]
 ];
+const overlookFeet=[[.45,.837],[.48,.819],[.47,.825],[.49,.846],[.47,.841],[.46,.820]];
 function gateLayout(scene,id,image,other){
   const w=scene.clientWidth,h=scene.clientHeight,iw=image.naturalWidth||910,ih=image.naturalHeight||1728;
   const scale=Math.max(w/iw,h/ih),aw=iw*scale,ah=ih*scale;
   const point=([x,y])=>[(w-aw)/2+x*aw,(h-ah)*.53+y*ah];
   const [bounds,steps]=gatePaths[id],[x,y]=point(bounds);
   const window=scene.querySelector('.painted-window');
-  Object.assign(window.style,{left:x+'px',top:y+'px',width:bounds[2]*aw+'px',height:bounds[3]*ah+'px',backgroundImage:'url("islands/landing-'+other+'.webp")'});
+  Object.assign(window.style,{left:x+'px',top:y+'px',width:bounds[2]*aw+'px',height:bounds[3]*ah+'px',backgroundImage:'url("islands/overlook-'+other+'.webp")'});
   const opening={left:x,top:y,width:bounds[2]*aw,height:bounds[3]*ah,bottom:y+bounds[3]*ah};
   const sill=[x+opening.width/2,opening.bottom];
-  return {opening,marks:[...steps.map(point).filter(p=>p[1]<h*.96&&p[1]>sill[1]+2),sill]};
+  const contacts=steps.map(point).filter(p=>p[1]<h*.97&&p[1]>sill[1]+2);
+  if(!contacts.length)contacts.push([sill[0],sill[1]+Math.min(36,h*.08)]);
+  return {opening,marks:[...contacts,sill]};
 }
 function portalWalk(canvas,poses,scene,approach,arrival){
   const w=scene.clientWidth,h=scene.clientHeight,opening=approach.opening,sill=opening.bottom/h,marks=approach.marks;
-  const exits=arrival.marks.slice(-5).reverse();
+
   const ctx=canvas.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2);
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.scale(dpr,dpr);
   const smooth=t=>t*t*(3-2*t);
@@ -73,23 +79,20 @@ function portalWalk(canvas,poses,scene,approach,arrival){
     // Plant, transfer weight, lift over the riser, then settle on the next tread.
     const transfer=smooth(Math.max(0,Math.min(1,(t-.12)/.78)));
     let x=x0+(x1-x0)*transfer,y=y0+(y1-y0)*transfer;
-    let lift=Math.sin(Math.PI*transfer)*Math.min(8,Math.abs(y1-y0)*.20);
-    const depth=(y-marks[0][1])/(marks.at(-1)[1]-marks[0][1]);
+    let lift=Math.sin(Math.PI*transfer)*Math.min(4,Math.abs(y1-y0)*.10);
+    const depth=(y-marks[0][1])/Math.min(-1,marks.at(-1)[1]-marks[0][1]);
     const near=Math.min(w*.32,h*.185);
     let size=near*(1-depth*.40);
     const gait=(Math.round(transfer*4)+step*4)%8;
     const settling=progress>=marks.length-1;
     let pose=ms<470?poses.turn[Math.min(4,Math.floor(ms/94))]:poses[step===0?'diagonal':'back'][settling?0:gait];
     if(crossing){
-      // Reverse shot on the same footfall. Both cameras share the sill's screen coordinates.
-      const steps=Math.min(exits.length-1,Math.max(0,(ms-3220)/435));
-      const planted=Math.min(exits.length-2,Math.floor(steps)),u=steps-planted;
-      const weight=smooth(Math.max(0,Math.min(1,(u-.08)/.80)));
-      const start=exits[planted],end=exits[planted+1];
-      x=start[0]+(end[0]-start[0])*weight;y=start[1]+(end[1]-start[1])*weight;
-      size=near*(.60+.36*steps/(exits.length-1));
-      lift=Math.sin(Math.PI*weight)*Math.min(7,(end[1]-start[1])*.16);
-      pose=poses.front[Math.round((planted+weight)*4)%8];
+      // We are still looking forward. Lea plants her feet on the near
+      // lip of the ridge and looks out over the vista from the opening.
+      const settle=smooth(Math.min(1,(ms-3220)/360));
+      x=arrival.x;y=arrival.y;size=near*.93;
+      lift=(1-settle)*2.5;
+      pose=poses.back[0];
     }
     if(!pose.image.naturalWidth)return;
     ctx.save();
@@ -126,7 +129,8 @@ function waitForSceneImage(img){
   });
 }
 async function passagePoses(outfit,reduced){
-  const rows=[[2,2.25,2.5,2.75,3],...([3,4,0,1].map(angle=>Array(8).fill(angle)))];
+  // The crossing keeps the camera behind Lea on arrival.
+  const rows=reduced?[[2],[3],[4]]:[[2,2.25,2.5,2.75,3],Array(8).fill(3),Array(8).fill(4)];
   let sheet;
   if(!reduced&&outfit.hat==='none'&&outfit.neck==='none'){
     const img=new Image();img.src='islands/passage-'+outfit.look+'.webp';
@@ -144,8 +148,8 @@ async function passagePoses(outfit,reduced){
     return {image:individual.get(key),x:0,y:0,side:384};
   }));
   await Promise.all(Array.from(individual.values(),waitForSceneImage));
-  const [turn,diagonal,back,front,outward]=frames;
-  return {turn,diagonal,back,front,outward};
+  const [turn,diagonal,back]=frames;
+  return {turn,diagonal,back};
 }
 async function travelRegion(target,toLevel=false){
   const region=Archipelago.regions[target];if(travelling||!region||region.first>complete||target===mapRegion)return;
@@ -156,8 +160,8 @@ async function travelRegion(target,toLevel=false){
   const departure=veil.firstElementChild,arrival=document.createElement('div');
   departure.style.backgroundImage='url("'+picture(from)+'")';
   arrival.className='passage-arrival';arrival.dataset.region=target;
-  arrival.style.backgroundImage='url("'+picture(target)+'")';
-  arrival.innerHTML='<span class="painted-window"></span>';veil.insertBefore(arrival,departure);
+  arrival.style.backgroundImage='url("islands/overlook-'+target+'.webp")';
+  veil.insertBefore(arrival,departure);
   const walker=departure.querySelector('canvas');
   departure.after(walker);
   if(target===1){
@@ -175,11 +179,15 @@ async function travelRegion(target,toLevel=false){
   let footsteps=0;
   try{
     const prepared=passagePoses({look,hat,neck},reduced);
-    const vistas=[picture(from),picture(target),'islands/landing-'+from+'.webp','islands/landing-'+target+'.webp'];
+    const vistas=[picture(from),'islands/overlook-'+target+'.webp'];
     const landscapes=vistas.map(src=>{const img=new Image();img.src=src;return img});
     await Promise.all(landscapes.map(waitForSceneImage));
     const poses=await prepared;
-    const inbound=gateLayout(departure,from,landscapes[0],target),outbound=gateLayout(arrival,target,landscapes[1],from);
+    const inbound=gateLayout(departure,from,landscapes[0],target);
+    const vista=landscapes[1],iw=vista.naturalWidth||910,ih=vista.naturalHeight||1728;
+    const w=arrival.clientWidth,h=arrival.clientHeight,scale=Math.max(w/iw,h/ih);
+    const [groundX,groundY]=overlookFeet[target];
+    const outbound={x:w*.5+(groundX-.5)*iw*scale,y:h*.84+(groundY-.84)*ih*scale};
     const opening=inbound.opening;
     const draw=portalWalk(walker,poses,departure,inbound,outbound);
     veil.style.setProperty('--gate-center',(opening.top+opening.height*.54)+'px');
@@ -520,27 +528,27 @@ function emporium(){
   $('roomTitle').textContent='Il bazar del viaggio';
   const scene=document.createElement('article');scene.className='emporium';
   const offers=[
-    ['Cartografa delle stelle','Completo in evidenza','aurora','crown','star'],
-    ['Passeggiata sulla neve','Berretto e sciarpa',null,'wool','knit'],
-    ['Fiori del sottobosco','Fiore e spilla',null,'flower','clover'],
+    ['Cartografa delle stelle','Completo in evidenza','aurora',null,null],
+    ['Passeggiata sulla neve','Sciarpa di Lea','classic','none','knit'],
+    ['Fiori del sottobosco','Fiore e spilla','classic','flower','clover'],
     ['Custode del miele','Costume','honey',null,null],
     ['Falena lunare','Costume','moon',null,null]
   ];
   scene.classList.add('market-offers');
   for(const [name,category,costume,cap,collar] of offers){
-    const outfit={look:costume??look,hat:cap??hat,neck:collar??neck};
+    const outfit=Wardrobe.restore({look:costume,hat:cap,neck:collar});
     const card=document.createElement('button');card.type='button';
     const portrait=new Image();portrait.alt='';portrait.src=Wardrobe.frame(outfit,1,0,384);
     const label=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('small');
     title.textContent=name;detail.textContent=category+' · Prova gratis';
     label.append(title,detail);card.append(portrait,label);
-    card.onclick=()=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save();tab('tailor')};
+    card.onclick=()=>{({look,hat,neck}=outfit);if(look==='classic')baseAccessories={hat,neck};document.body.dataset.look=look;save();tab('tailor')};
     scene.append(card);
   }
   $('roomContent').append(scene);
 }
 function tailor(){
-  Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save()});
+  Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save()},baseAccessories);
 }
 const outcomeTurn={win:0,lost:0};
 for(const kind of Object.keys(outcomeTurn)){

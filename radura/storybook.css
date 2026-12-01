@@ -362,3 +362,8 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 
 .journey-passage .passage-departure,.journey-passage .passage-arrival{background-size:cover;background-position:50% 53%}
 .painted-window{position:absolute;background-position:50% 5%;background-size:auto 155%;border-radius:49% 49% 8% 8% / 30% 30% 4% 4%;opacity:.84;mask-image:linear-gradient(to bottom,transparent,#000 8%,#000 85%,transparent),linear-gradient(to right,transparent,#000 9%,#000 91%,transparent);mask-composite:intersect}
+
+.journey-passage .passage-arrival{background-position:50% 84%}
+.journey-passage .painted-window{background-size:cover;background-position:center 43%;opacity:.96}
+.journey-passage.crossing strong{top:max(5%,env(safe-area-inset-top));bottom:auto}
+.rack-tabs button[hidden]{display:none}

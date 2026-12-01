@@ -1,7 +1,7 @@
 'use strict';
 const Wardrobe=(()=>{
   const coats=[['classic','Lea'],['honey','Custode del miele'],['moon','Falena lunare'],['copper','Aviatrice di Rame'],['silver','Cavaliere di brina'],['umber','Cercaghiande'],['dawn','Rosa selvatica'],['aurora','Cartografa Aurora']];
-  const hats=[['none','Orecchie libere'],['beret','Basco di mora'],['wool','Berretto di neve'],['leaf','Foglia del bosco'],['crown','Corona di stelle'],['flower','Fiore di prato']];
+  const hats=[['none','Orecchie libere'],['leaf','Foglia del bosco'],['flower','Fiore di prato']];
   const necks=[['none','Collo libero'],['lagoon','Foulard laguna'],['rose','Sciarpa corallo'],['knit','Sciarpa di lana'],['star','Spilla stellare'],['clover','Spilla trifoglio']];
   const cache=new Map();
   // Horizontal seat of the neck inside each illustrated fabric rim.
@@ -18,7 +18,18 @@ const Wardrobe=(()=>{
     knit:[[.34,.27,.36,.41,.42,.41,.37,.29,.35],[.27,.15,.23,.30,.35,.38,.38,.35,.39],[.25,.04,.14,.21,.28,.33,.37,.39,.42],[.25,.18,.22,.24,.25,.24,.22,.18,.25]]
   };
   function valid(list,key){return list.some(([id])=>id===key)}
-  function restore(data){return {look:valid(coats,data.look)?data.look:'classic',hat:valid(hats,data.hat)?data.hat:'none',neck:valid(necks,data.neck)?data.neck:'none'}}
+  function restore(data){
+    const look=valid(coats,data.look)?data.look:'classic';
+    return {look,hat:look==='classic'&&valid(hats,data.hat)?data.hat:'none',neck:look==='classic'&&valid(necks,data.neck)?data.neck:'none'};
+  }
+  // The ornament is fastened to one ear. Project that same ear through
+  // both profiles, hiding the ornament when it turns behind the head.
+  function earClip(a,angle,reverse){
+    const yaw=angle*Math.PI/4*(reverse?-1:1),azimuth=yaw-.85;
+    const facing=Math.cos(azimuth);
+    const x=a.neckX+(reverse?-1:1)*a.w*.32*Math.sin(azimuth);
+    return {x,y:a.y+a.h*.14,w:a.w*.18*Math.min(1,Math.max(0,facing)*2),h:a.h*.11};
+  }
   const uri=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   const texture=r=>'data:image/webp;base64,'+r.texture;
   function image(r,x,y,w,h){return '<image x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" preserveAspectRatio="none" xlink:href="'+texture(r)+'"/>'}
@@ -94,15 +105,8 @@ const Wardrobe=(()=>{
       }
     }
     if(outfit.hat!=='none'){
-      const clip=['flower','leaf'].includes(outfit.hat),piece=TAILOR[outfit.hat][view];
-      const width=a.w*(clip?pick([.18,.17,.12,.11,.16]):pick([.73,.71,.66,.70,.72]));
-      const height=width*inter(piece.h/piece.w,TAILOR[outfit.hat][other].h/TAILOR[outfit.hat][other].w,blend)*(clip?.88:.77);
-      const cx=a.neckX+a.w*(clip?pick([-.21,-.22,-.18,-.11,.19]):pick([0,-.025,-.065,-.03,0]));
-      const crown=outfit.hat==='crown';
-      const brimDepth=outfit.hat==='wool'?.29:crown?.19:.25;
-      const top=clip?a.y+a.h*.147:a.y+a.h*brimDepth-height*(crown?.94:.85);
-      adorn+=fit(outfit.hat,cx,top,width,height,clip?pick([-13,-16,-21,9,14]):pick([0,-4,-7,4,0]));
-      // The brim covers the ear roots. Only uncovered pixels of the original ears remain visible.
+      const clip=earClip(a,angle,reverse);
+      if(clip.w>.1)adorn+=fit(outfit.hat,clip.x,clip.y,clip.w,clip.h,0);
     }
     const y=a.neckY,x=a.neckX;
     const turn=0;
@@ -188,13 +192,8 @@ const Wardrobe=(()=>{
         }
       }
       if(assets[2]){
-        const hat=outfit.hat,clip=hat==='flower'||hat==='leaf',ratio=i=>TAILOR[hat][i].h/TAILOR[hat][i].w;
-        const w=a.w*(clip?pick([.18,.17,.12,.11,.16]):pick([.73,.71,.66,.70,.72]));
-        const h=w*inter(ratio(view),ratio(other),t)*(clip?.88:.77);
-        const cx=a.neckX+a.w*(clip?pick([-.21,-.22,-.18,-.11,.19]):pick([0,-.025,-.065,-.03,0]));
-        const y=clip?a.y+a.h*.147:a.y+a.h*(hat==='wool'?.29:hat==='crown'?.19:.25)-h*(hat==='crown'?.94:.85);
-        ctx.save();ctx.translate(cx,y);ctx.rotate(pick(clip?[-13,-16,-21,9,14]:[0,-4,-7,4,0])*Math.PI/180);
-        accessory(assets[2],[-w/2,0,w,h]);ctx.restore();
+        const clip=earClip(a,angle,reverse);
+        if(clip.w>.1)accessory(assets[2],[clip.x-clip.w/2,clip.y,clip.w,clip.h]);
       }
       ctx.restore();
       if(n>7&&sector<7)load(key+(sector+1)).catch(()=>{});
@@ -205,7 +204,7 @@ const Wardrobe=(()=>{
   }
 
   const groups=[['look','Costumi',coats],['hat','Copricapi',hats],['neck','Sciarpe e spille',necks]];
-  function show(root,title,outfit,change){
+  function show(root,title,outfit,change,base){
     title.textContent='La sartoria di Lea';root.replaceChildren();
     const home=root.closest('#home');home.querySelector('h1').textContent='La sartoria di Lea';
     if(!home.querySelector('.workshop-props')){
@@ -269,13 +268,19 @@ const Wardrobe=(()=>{
     function refresh(){
       revision++;const [,label,options]=groups.find(g=>g[0]===active);
       turnFrame();description.textContent=groups.map(([key,,values])=>values.find(v=>v[0]===outfit[key])[1]).filter((_,i)=>i===0||outfit[groups[i][0]]!=='none').join(' · ');
-      tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.group===active)));
+      tabs.querySelectorAll('button').forEach(b=>{
+        b.hidden=b.dataset.group!=='look'&&outfit.look!=='classic';
+        b.setAttribute('aria-pressed',String(b.dataset.group===active));
+      });
+      tabs.style.gridTemplateColumns=outfit.look==='classic'?'':'1fr';
       items.setAttribute('aria-label',label);items.replaceChildren();
       for(const [id,name] of options){
         const b=document.createElement('button');b.type='button';b.className='swatch';b.setAttribute('aria-pressed',String(outfit[active]===id));
         const art=new Image();art.alt='';art.src=active==='look'?frame({look:id,hat:'none',neck:'none'},1,0):id==='none'?frame({look:outfit.look,hat:'none',neck:'none'},1,0):texture(TAILOR[id][1]);
         const caption=document.createElement('span');caption.textContent=name;b.append(art,caption);
-        b.onclick=()=>{outfit={...outfit,[active]:id};change(outfit);refresh();items.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})};items.append(b);
+        b.onclick=()=>{outfit=active==='look'?restore({look:id,...base}):restore({...outfit,[active]:id});
+          if(outfit.look==='classic'){base.hat=outfit.hat;base.neck=outfit.neck}
+          change(outfit);refresh();items.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})};items.append(b);
       }
     }
     for(const [key,label] of groups){const b=document.createElement('button');b.type='button';b.dataset.group=key;b.textContent=label;b.onclick=()=>{active=key;refresh()};tabs.append(b)}
