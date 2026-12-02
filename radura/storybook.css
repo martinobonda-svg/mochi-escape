@@ -426,3 +426,14 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 }
 
 .fitting-fox[hidden]{display:none!important}.turn-stack{clip-path:inset(5% 7% 12% round 3%)}
+
+
+.paper-band{position:absolute;left:0;top:0;height:100%;overflow:hidden;transform-origin:0 0;pointer-events:none;clip-path:inset(5% 0 12%)}
+#home[data-tab=mochi] .paper-band>.leaf-spread{position:absolute;top:0;margin:0;filter:none}
+.paper-band .leaf-spread[hidden]{display:none!important}
+.band-light{position:absolute;inset:0;background:#795333;pointer-events:none}
+.canopy-drift{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+#stage:has(.canopy-drift) .field,#stage:has(.canopy-drift) header,#stage:has(.canopy-drift) footer{z-index:1}
+.canopy-drift img{position:absolute;top:-3%;width:clamp(9px,2.4vw,16px);opacity:0}
+@media(prefers-reduced-motion:no-preference){.canopy-drift img{animation:canopy-fall linear infinite}}
+@keyframes canopy-fall{0%{opacity:0;transform:translate(0,0) rotate(-30deg)}12%{opacity:.64}48%{transform:translate(-12px,47dvh) rotate(65deg)}83%{opacity:.45}100%{opacity:0;transform:translate(9px,105dvh) rotate(174deg)}}

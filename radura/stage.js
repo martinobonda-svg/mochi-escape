@@ -675,26 +675,53 @@ function friendCards(container,inLevel,refresh){
     stack.className='turn-stack';stack.inert=true;stack.setAttribute('aria-hidden','true');
     const nextPage=document.createElement('div');nextPage.className='bookSpread paper-destination';
     nextPage.append(...cast.slice(next*perPage,(next+1)*perPage).map(entry=>makeCard(entry,true)));
-    const leaf=document.createElement('div');leaf.className='turn-leaf';
-    leaf.style.left=direction>0?'50%':'0';
-    leaf.style.transformOrigin=direction>0?'left center':'right center';
-    function face(source,back,right){
-      const side=document.createElement('div');side.className='turn-face'+(back?' reverse':'');
-      const spread=source.cloneNode(true);spread.className='bookSpread leaf-spread';
-      spread.style.padding=getComputedStyle(list).padding;spread.style.left=right?'-100%':'0';side.append(spread);return side;
+    // Both faces use the same measured spread as the stationary portraits.
+    const style=getComputedStyle(list),w=list.clientWidth,h=list.clientHeight;
+    function sizeSpread(spread){Object.assign(spread.style,{width:w+'px',height:h+'px',padding:style.padding,boxSizing:'border-box',aspectRatio:'auto'})}
+    sizeSpread(nextPage);
+    const countBands=12,bandWidth=w*.431/countBands,bands=[];
+    const grip=Math.max(-1,Math.min(1,((start?.y??(list.getBoundingClientRect().top+h/2))-list.getBoundingClientRect().top-h/2)/(h/2)));
+    stack.append(nextPage);
+    for(let i=0;i<countBands;i++){
+      const band=document.createElement('div');band.className='paper-band';
+      band.style.width=(bandWidth+.65)+'px';band.style.zIndex=String(i+1);
+      const faces=[list,nextPage].map((source,n)=>{
+        const page=source.cloneNode(true);page.className='bookSpread leaf-spread';sizeSpread(page);
+        const right=n===0?direction>0:direction<0;
+        const u=(right?i:-(i+1))*bandWidth;page.style.left=-(w/2+u)+'px';
+        band.append(page);return page;
+      });
+      const light=document.createElement('i');light.className='band-light';band.append(light);
+      stack.append(band);bands.push({band,faces,light});
     }
-    leaf.append(face(list,false,direction>0),face(nextPage,true,direction<0));
-    stack.append(nextPage,leaf);list.append(stack);
-    turn={stack,nextPage,leaf,next,direction,amount:0};
+    list.append(stack);
+    turn={stack,nextPage,bands,bandWidth,w,h,grip,next,direction,amount:0};
     paint(0);
   }
   function paint(amount){
     if(!turn)return;
-    const {direction,nextPage,leaf}=turn;
-    turn.amount=amount;
+    const {direction,nextPage,bands,bandWidth,w,h,grip}=turn;turn.amount=amount;
     nextPage.style.clipPath=direction>0?'inset(0 0 0 50%)':'inset(0 50% 0 0)';
-    leaf.style.transform='rotateY('+(-direction*180*amount)+'deg)';
-    leaf.style.setProperty('--fold-shade',String(.14*Math.sin(Math.PI*amount)));
+    const curl=Math.sin(Math.PI*amount),bias=(grip>=0?1:-1)*(.25+.2*Math.abs(grip));
+    let top=w/2,bottom=w/2,depth=0;
+    for(let i=0;i<bands.length;i++){
+      const u=(i+.5)/bands.length;
+      const theta=Math.PI*amount+curl*(u-.48)*1.95;
+      // The picked corner arrives before the opposite corner; both share the binding.
+      const dt=direction*bandWidth*Math.cos(theta-bias*curl*u);
+      const db=direction*bandWidth*Math.cos(theta+bias*curl*u);
+      const z=depth+bandWidth*Math.sin(theta);
+      const leftToRight=(dt+db)>=0;
+      const tx=leftToRight?top:top+dt,bx=leftToRight?bottom:bottom+db;
+      const a=Math.max(.006,Math.abs((dt+db)/2)/bandWidth);
+      const dy=(leftToRight?1:-1)*(z-depth)*(.14+grip*.065);
+      const lift=(leftToRight?depth:z)*(.14+grip*.065);
+      const {band,faces,light}=bands[i],back=Math.cos(theta)<0;
+      faces[0].hidden=back;faces[1].hidden=!back;
+      band.style.transform='matrix('+a+','+(-dy/bandWidth)+','+((bx-tx)/h)+',1,'+tx+','+(-lift)+')';
+      light.style.opacity=String(curl*(.06+.32*(1-Math.abs(Math.cos(theta)))));
+      top+=dt;bottom+=db;depth=z;
+    }
   }
   function settle(commit){
     if(!turn||busy)return;

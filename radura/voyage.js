@@ -26,15 +26,24 @@ const Voyage=(()=>{
     });
     const rim=cells.filter(c=>Radura.level.initial[c.index]!==-1&&(c.index<6||Radura.level.initial[c.index-6]===-1));
     const shelves=cells.filter(c=>Radura.level.initial[c.index]!==-1&&(c.index%6===0||c.index%6===5));
-    const snowDepth=new Map();const particles=[];let raf=0,last=0,elapsed=0,spawn=0;
+    const leaves=region===0||region===3;const snowDepth=new Map();const particles=[];let raf=0,last=0,elapsed=0,spawn=0;
     const reduced=matchMedia('(prefers-reduced-motion:reduce)');
+    const distant=document.createElement('div');
+    if(leaves){
+      distant.className='canopy-drift';distant.setAttribute('aria-hidden','true');
+      for(const [x,delay,duration] of [[3,-2,9],[94,-7,11],[21,-4,12],[73,-9,14]]){
+        const leaf=new Image();leaf.src='islands/sign-'+region+'.webp';leaf.alt='';
+        leaf.style.left=x+'%';leaf.style.animationDelay=delay+'s';leaf.style.animationDuration=duration+'s';distant.append(leaf);
+      }
+      el.prepend(distant);
+    }
     function particle(x,y,r){
       return {x,y,r,spin:Math.random()*6,vx:0,vy:0,age:0,rest:0,cell:null,free:false};
     }
     function fall(){
       if(!rim.length||particles.length>=64)return;
-      const pool=shelves.length&&Math.random()<.54?shelves:rim;
-      const c=pool[Math.floor(Math.random()*pool.length)];
+      const pool=leaves?rim.filter(c=>c.index<6):shelves.length&&Math.random()<.54?shelves:rim;
+      if(!pool.length)return;const c=pool[Math.floor(Math.random()*pool.length)];
       const p=particle(c.x+c.w*(.14+.72*Math.random()),Math.max(0,c.y-height*(.18+.28*Math.random())),2.8+Math.random()*3.8);
       p.cell=c;p.vy=height*(region===1?.18:.24);particles.push(p);
     }
@@ -42,6 +51,7 @@ const Voyage=(()=>{
       if(reduced.matches||el.hidden||!indices.length)return;
       const touched=new Set(indices);for(const index of touched)snowDepth.delete(index);
       for(const p of particles){if(!p.free&&p.cell&&touched.has(p.cell.index)){p.free=true;p.age=0;p.rest=0;p.vx=(Math.random()-.5)*36;p.vy=-28}}
+      if(leaves)return;
       const count=strong?10:5;
       for(let j=0;j<count&&particles.length<76;j++){
         const c=cells[indices[Math.floor(indices.length*j/count)]];if(!c)continue;
@@ -74,19 +84,25 @@ const Voyage=(()=>{
         if(p.free){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=(region===4?-8:52)*dt;if(p.age>.95){particles.splice(j,1);continue}}
         else if(p.rest){p.rest-=dt;if(p.rest<=0){particles.splice(j,1);continue}}
         else{p.x+=Math.sin(elapsed*2+p.spin)*dt*6;p.y+=p.vy*dt;p.spin+=dt*(region===1?.15:1.6);
-          if(p.y>=p.cell.y){if(region===1)snowDepth.set(p.cell.index,Math.min(p.cell.h*.11,(snowDepth.get(p.cell.index)||0)+.7));p.y=p.cell.y+.7;
-            if(region===1){p.rest=.4}
+          const contactY=leaves?height*(.12/1.14):p.cell.y;if(p.y>=contactY){if(region===1)snowDepth.set(p.cell.index,Math.min(p.cell.h*.11,(snowDepth.get(p.cell.index)||0)+.7));p.y=p.cell.y+.7;
+            if(leaves){p.y=contactY-p.r*.55;p.rest=.85+Math.random()*1.8}
+            else if(region===1){p.rest=.4}
             else{p.free=true;p.age=0;p.vx=p.x<width/2?-24:24;p.vy=-10}}}
         const occupied=[position,guestPosition,Radura.level.exit].some(index=>{
           const c=cells[index];return c&&p.x>c.x-5&&p.x<c.x+c.w+5&&p.y>c.y-5&&p.y<c.y+c.h+5;
         });
-        if(!occupied)paint(p)
+        if(!occupied){
+          if(leaves){
+            // Mask the falling layer behind the board. Only a narrow lip is exposed.
+            ctx.save();ctx.beginPath();ctx.rect(0,0,width,height*(.12/1.14)+2);ctx.clip();paint(p);ctx.restore();
+          }else paint(p)
+        }
       }
       raf=requestAnimationFrame(tick);
     }
     function restart(){cancelAnimationFrame(raf);ctx.clearRect(0,0,width,height);last=0;if(!el.hidden&&!reduced.matches&&!document.hidden)raf=requestAnimationFrame(tick)}
     document.addEventListener('visibilitychange',restart);reduced.addEventListener('change',restart);for(let i=0;i<12;i++){fall();const p=particles.at(-1);if(p)p.y+=(p.cell.y-p.y)*Math.random()}restart();
-    release=()=>{cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',restart);reduced.removeEventListener('change',restart);canvas.remove()};
+    release=()=>{cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',restart);reduced.removeEventListener('change',restart);distant.remove();canvas.remove()};
   }
   return {stage,contact(indices,strong){disturb(indices,strong)}};
 })();
