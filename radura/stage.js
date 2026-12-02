@@ -20,6 +20,12 @@ const friends={
   riccio:{name:'Ago',ability:'Spine di rovo',description:'Libera tutte le radici della riga che tocchi.',at:50},
   lontra:{name:'Riva',ability:'Onda gentile',description:'Ripristina tutti i pezzi e aggiunge una mossa.',at:65}
 };
+const legacyFriends=new Set();
+for(const [id,f] of Object.entries(friends)){
+  f.legacyAt=f.at;
+  f.at=Radura.levels.findIndex(room=>room.friend===id)+1;
+}
+const isSaved=f=>f && (f.at<=complete||legacyFriends.has(f.name));
 let albumPage=0;
 const saveKey='radura-viaggio-1';
 let baseAccessories={hat:'none',neck:'none'};
@@ -38,8 +44,11 @@ if(current){data=JSON.parse(current)}else{
   }
 }complete=Math.max(0,Math.min(Radura.levels.length,parseInt(data.complete)||0));owned=coats.filter(c=>!c.price||data.owned?.includes(c.id)).map(c=>c.id);const base=Wardrobe.restore({...data,...data.baseAccessories,look:'classic'});
 baseAccessories={hat:base.hat,neck:base.neck};
-({look,hat,neck}=Wardrobe.restore({...baseAccessories,look:data.look}));if(friends[data.friend]?.at<=complete)equipped=data.friend}catch{}
-function save(){try{localStorage.setItem(saveKey,JSON.stringify({complete,friend:equipped,owned,look,hat,neck,baseAccessories}))}catch{}}
+({look,hat,neck}=Wardrobe.restore({...baseAccessories,look:data.look}));for(const f of Object.values(friends)){
+  if(data.legacyFriends?.includes(f.name)||(!Array.isArray(data.legacyFriends)&&f.legacyAt<=complete))legacyFriends.add(f.name);
+}
+if(isSaved(friends[data.friend]))equipped=data.friend}catch{}
+function save(){try{localStorage.setItem(saveKey,JSON.stringify({legacyFriends:[...legacyFriends],complete,friend:equipped,owned,look,hat,neck,baseAccessories}))}catch{}}
 let journeyFrom=null,mapRegion=Archipelago.at(Math.min(complete,Radura.levels.length-1)),travelling=false;
 // Opening bounds and foot contacts, measured on the six painted staircases.
 const gatePaths=[
@@ -218,12 +227,12 @@ function discardAttempt(){try{localStorage.removeItem(attemptKey)}catch{}}
 function rememberAttempt(){
   if(phase!=='ready')return;
   const previous=lastMove?{...lastMove,spent:[...lastMove.spent]}:null;
-  try{localStorage.setItem(attemptKey,JSON.stringify({index,complete,board,chosen,moves,spent:[...spent],bonus,powerUsed,lastMove:previous}))}catch{}
+  try{localStorage.setItem(attemptKey,JSON.stringify({roomId:level().originalIndex,index,complete,board,chosen,moves,spent:[...spent],bonus,powerUsed,lastMove:previous}))}catch{}
 }
 function readAttempt(){
   try{
     const state=JSON.parse(localStorage.getItem(attemptKey));
-    if(!state||state.complete!==complete||!Number.isInteger(state.index)||state.index<0||state.index>complete)return null;
+    if(!state||(state.roomId??state.index)!==Radura.levels[state.index]?.originalIndex||state.complete!==complete||!Number.isInteger(state.index)||state.index<0||state.index>complete)return null;
     const level=Radura.levels[state.index];if(!level)return null;
     function valid(step){
       return step&&Array.isArray(step.board)&&step.board.length===36&&step.board.every((v,i)=>Number.isInteger(v)&&v>=-1&&v<=10&&(v===-1)===(level.initial[i]===-1))
@@ -492,7 +501,7 @@ function tab(name){
   if(name==='tailor'){tailor();return}
   if(name==='shop'){emporium();return}
   if(name==='mochi'){
-    $('roomTitle').textContent=Object.values(friends).filter(f=>f.at<=complete).length+' di '+Object.keys(friends).length+' amici salvati';
+    $('roomTitle').textContent=Object.values(friends).filter(isSaved).length+' di '+Object.keys(friends).length+' amici salvati';
     friendCards($('roomContent'),false,()=>tab('mochi'));return;
   }
   $('trail').replaceChildren();const current=Math.min(Radura.levels.length-1,complete);
@@ -524,7 +533,7 @@ function showProfile(){
   const card=document.createElement('article');card.className='passport';
   const portrait=new Image();portrait.src=outfitFrame(1,0);portrait.alt='Lea';
   const name=document.createElement('h3');name.textContent=Archipelago.regions[Archipelago.at(current-1)].name;
-  const stats=document.createElement('p');stats.textContent='Livello '+current+' · '+Object.values(friends).filter(f=>f.at<=complete).length+' di '+Object.keys(friends).length+' amici salvati';
+  const stats=document.createElement('p');stats.textContent='Livello '+current+' · '+Object.values(friends).filter(isSaved).length+' di '+Object.keys(friends).length+' amici salvati';
   const note=document.createElement('small');note.textContent='Profilo salvato su questo dispositivo';
   const reset=document.createElement('button');reset.className='wood';reset.textContent='Ricomincia dal livello 1';
   reset.onclick=()=>{
@@ -619,7 +628,7 @@ function friendCards(container,inLevel,refresh){
   const list=document.createElement('div');list.className=inLevel?'supportList':'bookSpread';container.append(list);
   const visible=inLevel?cast:cast.slice(albumPage*perPage,(albumPage+1)*perPage);
   function makeCard([id,f],preview=false){
-    const locked=f.at>complete,card=document.createElement('button');
+    const locked=!isSaved(f),card=document.createElement('button');
     card.className=inLevel?'friendCard':'friendCard portraitCard';
     card.disabled=inLevel&&(locked||powerUsed);
     card.setAttribute('aria-pressed',String(id===equipped));card.dataset.locked=String(locked);
@@ -666,21 +675,26 @@ function friendCards(container,inLevel,refresh){
     stack.className='turn-stack';stack.inert=true;stack.setAttribute('aria-hidden','true');
     const nextPage=document.createElement('div');nextPage.className='bookSpread paper-destination';
     nextPage.append(...cast.slice(next*perPage,(next+1)*perPage).map(entry=>makeCard(entry,true)));
-    const curl=document.createElement('i');curl.className='paper-curl';
-    stack.append(nextPage,curl);list.append(stack);
-    turn={stack,nextPage,curl,next,direction,amount:0};
+    const leaf=document.createElement('div');leaf.className='turn-leaf';
+    leaf.style.left=direction>0?'50%':'0';
+    leaf.style.transformOrigin=direction>0?'left center':'right center';
+    function face(source,back,right){
+      const side=document.createElement('div');side.className='turn-face'+(back?' reverse':'');
+      const spread=source.cloneNode(true);spread.className='bookSpread leaf-spread';
+      spread.style.padding=getComputedStyle(list).padding;spread.style.left=right?'-100%':'0';side.append(spread);return side;
+    }
+    leaf.append(face(list,false,direction>0),face(nextPage,true,direction<0));
+    stack.append(nextPage,leaf);list.append(stack);
+    turn={stack,nextPage,leaf,next,direction,amount:0};
     paint(0);
   }
   function paint(amount){
     if(!turn)return;
-    const {direction,nextPage,curl}=turn;
+    const {direction,nextPage,leaf}=turn;
     turn.amount=amount;
-    const edge=(direction>0?1-amount:amount)*100;
-    const bend=Math.sin(Math.PI*amount)*2.8*direction;
-    const outer=direction>0?100:0;
-    nextPage.style.clipPath='polygon('+outer+'% 0,'+(edge+bend)+'% 0,'+(edge-bend)+'% 100%,'+outer+'% 100%)';
-    curl.style.left=edge+'%';curl.style.opacity=Math.sin(Math.PI*amount);
-    curl.style.transform='translateX(-50%) skewX('+bend+'deg) scaleX('+direction+')';
+    nextPage.style.clipPath=direction>0?'inset(0 0 0 50%)':'inset(0 50% 0 0)';
+    leaf.style.transform='rotateY('+(-direction*180*amount)+'deg)';
+    leaf.style.setProperty('--fold-shade',String(.14*Math.sin(Math.PI*amount)));
   }
   function settle(commit){
     if(!turn||busy)return;
@@ -702,19 +716,19 @@ function friendCards(container,inLevel,refresh){
   function abandonGesture(){detachGestureEvents();if(!busy){start=null;drag=false;clearTurn()}}
   list.onpointerdown=e=>{
     if(!busy&&e.isPrimary&&e.button===0){abandonGesture();gestureEvents=new AbortController();
-      window.addEventListener('blur',abandonGesture,{once:true,signal:gestureEvents.signal});
+      window.addEventListener('pointermove',movePage,{signal:gestureEvents.signal});window.addEventListener('pointerup',releasePage,{signal:gestureEvents.signal});window.addEventListener('pointercancel',abandonGesture,{signal:gestureEvents.signal});window.addEventListener('blur',abandonGesture,{once:true,signal:gestureEvents.signal});
       document.addEventListener('visibilitychange',()=>{if(document.hidden)abandonGesture()},{signal:gestureEvents.signal});start={id:e.pointerId,x:e.clientX,y:e.clientY,card:e.target.closest('.portraitCard')};drag=false}
   };
-  list.onpointermove=e=>{
+  function movePage(e){
     if(!start||e.pointerId!==start.id)return;
     const dx=e.clientX-start.x,dy=e.clientY-start.y;
     if(!drag&&Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){abandonGesture();return}
-    if(!drag&&Math.abs(dx)>9){drag=true;list.setPointerCapture(e.pointerId)}
+    if(!drag&&Math.abs(dx)>9){drag=true}
     if(!drag)return;
     prepare(albumPage-Math.sign(dx));
     if(turn)paint(reduced()?0:Math.min(.99,Math.abs(dx)/(list.clientWidth*.68)));
   };
-  list.onpointerup=e=>{
+  function releasePage(e){
     if(start?.id!==e.pointerId)return;
     detachGestureEvents();const dx=e.clientX-start.x,card=start.card;start=null;
     if(!drag&&e.pointerType==='touch'&&card&&card.contains(document.elementFromPoint(e.clientX,e.clientY))){

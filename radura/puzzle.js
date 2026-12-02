@@ -61,7 +61,7 @@ const Radura=(()=>{
     {"title":"Le sette ninfee","start":7,"exit":33,"initial":[-1,-1,0,0,0,5,-1,0,0,10,10,10,0,10,3,10,0,0,5,3,0,5,2,0,2,4,0,4,0,-1,5,0,6,0,-1,-1],"shapes":[[[0,0]],[[0,0],[0,1]],[[0,0],[1,0],[0,1],[1,1]]],"biome":2,"solution":[[1,20],[0,23],[2,16],[0,28]]},
     {"title":"Isola delle maree","start":29,"exit":9,"initial":[-1,0,0,0,0,-1,-1,5,5,0,10,-1,5,5,0,4,6,0,10,0,0,3,4,10,0,0,0,5,0,0,-1,10,10,0,3,-1],"shapes":[[[0,0]],[[0,0],[1,0],[2,0]],[[0,0],[1,0],[1,1]]],"biome":2,"solution":[[0,33],[1,18],[2,24],[0,1]]},
     {"title":"Baia viola","start":32,"exit":23,"initial":[-1,-1,4,0,-1,-1,0,6,5,0,10,0,0,4,0,10,0,0,10,0,10,5,5,0,0,1,5,3,0,10,-1,-1,0,0,-1,-1],"shapes":[[[0,0]],[[0,0],[1,0]],[[0,0],[1,0],[1,1]]],"biome":2,"solution":[[1,16],[0,28],[2,9],[0,24],[1,28]]},
-    {"title":"Soglia dell’alba","start":24,"exit":2,"initial":[-1,4,0,5,0,-1,0,10,6,0,1,2,4,0,0,3,10,0,10,5,3,0,0,5,0,0,1,0,3,10,-1,10,1,2,0,-1],"shapes":[[[0,0]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[1,1]]],"biome":2,"solution":[[0,34],[1,31],[2,7],[0,25]]},
+    {"title":"Soglia dellâ€™alba","start":24,"exit":2,"initial":[-1,4,0,5,0,-1,0,10,6,0,1,2,4,0,0,3,10,0,10,5,3,0,0,5,0,0,1,0,3,10,-1,10,1,2,0,-1],"shapes":[[[0,0]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[1,1]]],"biome":2,"solution":[[0,34],[1,31],[2,7],[0,25]]},
     {"title":"Tutti a casa","start":29,"exit":24,"initial":[-1,1,0,5,5,-1,0,0,10,4,5,5,10,0,-1,0,4,1,10,2,1,6,0,0,0,0,2,10,3,0,-1,2,0,0,10,-1],"shapes":[[[0,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[0,1]]],"biome":2,"solution":[[0,22],[1,6],[2,7],[0,25]]}
   ];
   const regions=['Valle degli Aceri','Selva delle Braci','Laguna dei Loti'];
@@ -73,6 +73,26 @@ const Radura=(()=>{
   for(const item of excursions){
     item.region=regions[item.biome];
     levels.push(item);
+  }
+  // Move whole rescue puzzles together with their tested solutions and guest cells.
+  levels.forEach((room,i)=>room.originalIndex=i);
+  const rescueStops=[5,15,25,35,45,55,65,75];
+  const rescues=levels.filter(room=>room.friend),solo=levels.filter(room=>!room.friend);
+  const chapters=[...originalRegions,...regions];
+  const ends=[13,25,38,50,63,75];
+  const names=[
+    ['La radura','Tra le felci','Il ruscello','Sotto la quercia','La tana di Timo','Lucciole','Ponticello','Lanterna smarrita','Il salice','Sentiero di muschio','La prima brina','Foglie argentate','La soglia del gelo'],
+    ['Prima neve','Il riparo di Oria','Lago di vetro','La cresta','Il valico','Fiocchi leggeri','Il rio gelato','Il larice','Neve fresca','Il ghiacciaio','Polvere di stelle','La tana di Nives'],
+    ['La cometa','Luna viola','Il telescopio','La costellazione','Luce lontana','Il sestante','Polvere di luna','Il meridiano','La Via Lattea','Il rifugio di Brugo','Luce di rame','La stella ambrata','La soglia degli aceri'],
+    ['Foglie di rame','Il ponticello','Ghiande','La volpe nel vento','Il riccio di castagna','La foglia dorata','Il rifugio di Lumi','Sotto il faggio','Tramonto','La prima scintilla','Il ramo annerito','La soglia delle braci'],
+    ['Cenere lieve','Il tizzone','La radice','La fucina','La galleria di Dodo','Roccia calda','Un filo di fumo','Il salice bruciato','Luce nella cenere','Il ruscello tiepido','Riflessi verdi','Acqua sorgiva','La soglia dei loti'],
+    ['Il canneto','Il riparo di Ago','Lo stagno','Fiori di loto','Il guado','La cascata','Sotto il salice','Il loto bianco','La ninfea','Riflessi di perla','Il sentiero di casa','Riva e il portale di casa']
+  ];
+  for(let i=0;i<levels.length;i++){
+    const chapter=ends.findIndex(end=>i<end),offset=i-(ends[chapter-1]||0);
+    const room=rescueStops.includes(i+1)?rescues.shift():solo.shift();
+    Object.assign(room,{biome:chapter%3,region:chapters[chapter],title:names[chapter][offset]});
+    levels[i]=room;
   }
   const lines=[];
   for(let n=0;n<6;n++){

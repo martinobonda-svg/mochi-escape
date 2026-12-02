@@ -139,82 +139,76 @@ const Wardrobe=(()=>{
     }
     let active='look',heading=45,animation=0;
     const sheet=document.createElement('div');sheet.className='atelier';
-    sheet.innerHTML='<div class="fitting"><span class="atelier-arc" aria-hidden="true"></span><img class="fitting-fox" draggable="false" alt="Lea con il completo scelto"><span class="ensemble" aria-live="polite"></span><button class="turntable" type="button" aria-label="Ruota Lea di un quarto di giro">↻ Gira</button></div><div class="rack-tabs" role="group" aria-label="Tipo di decorazione"></div><div class="swatches" role="group" aria-label="Capi disponibili"></div>';
+    sheet.innerHTML='<div class="fitting"><span class="atelier-arc" aria-hidden="true"></span><img class="fitting-fox" draggable="false" alt="Lea con il completo scelto"><span class="ensemble" aria-live="polite"></span><button class="turntable" type="button" aria-label="Ruota Lea di un quarto di giro">â†» Gira</button></div><div class="rack-tabs" role="group" aria-label="Tipo di decorazione"></div><div class="swatches" role="group" aria-label="Capi disponibili"></div>';
     root.append(sheet);const [fox,description,tabs,items]=['.fitting-fox','.ensemble','.rack-tabs','.swatches'].map(s=>sheet.querySelector(s));
     fox.src=frame(outfit,1,0,384);
-    const canvas=document.createElement('canvas');canvas.className='fitting-fox';canvas.hidden=true;
-    canvas.setAttribute('role','img');canvas.setAttribute('aria-label',fox.alt);fox.after(canvas);
-    const ctx=canvas.getContext('2d');
-    let pages=null,paintRequest=0,currentKey='',drag=null;
-    canvas.width=canvas.height=256;
-    const direction=()=>((heading%360)+360)%360;
-    function warm(page){
-      if(!page.ready)page.ready=page.image.decode().then(()=>{page.decoded=true}).catch(()=>{page.ready=null});
-      return page.ready;
+    const clip=document.createElement('video');
+    clip.className='fitting-fox';clip.muted=true;clip.playsInline=true;clip.preload='auto';
+    clip.hidden=true;clip.setAttribute('aria-label','Lea con il completo scelto');fox.after(clip);
+    let key='',direction=1,drag=null,stopAfter=null,playing=false,origin=0;
+    const lap=4;
+    function angle(){
+      const seconds=clip.currentTime;
+      return ((seconds<lap?seconds:2*lap-seconds)*90+360)%360;
     }
-    function turnFrame(){
-      if(!pages||paintRequest)return;
-      paintRequest=requestAnimationFrame(()=>{
-        paintRequest=0;if(!pages||!sheet.isConnected)return;
-        const angle=direction(),tick=Math.round(angle*1152/360)%1152;
-        const local=tick%144,part=Math.floor(tick/144),page=pages[part];
-        if(!page.decoded){
-          warm(page).then(()=>{if(page.decoded&&pages?.[part]===page)turnFrame()});
-          return;
+    function seek(degrees,sign){
+      const seconds=(((degrees%360)+360)%360)/90;
+      clip.currentTime=sign>0?seconds:lap+(lap-seconds)%lap;
+    }
+    function halt(){
+      playing=false;clip.pause();cancelAnimationFrame(animation);stopAfter=null;
+    }
+    function playTurn(sign,distance){
+      if(clip.readyState<2)return;
+      const current=angle();halt();direction=sign;origin=current;stopAfter=distance;
+      seek(current,sign);
+      if(matchMedia('(prefers-reduced-motion:reduce)').matches){seek(current+sign*(distance||45),sign);return}
+      playing=true;clip.play().catch(e=>{if(e.name!=='AbortError')halt()});
+      function tick(){
+        if(!playing)return;
+        const travelled=((angle()-origin)*direction+360)%360;
+        if(stopAfter!==null&&travelled>=stopAfter&&travelled<stopAfter+90){
+          const end=origin+direction*stopAfter;halt();seek(end,direction);return;
         }
-        ctx.clearRect(0,0,256,256);
-        ctx.drawImage(page.image,(local%12)*256,Math.floor(local/12)*256,256,256,0,0,256,256);
-        canvas.dataset.heading=String(angle);canvas.hidden=false;fox.hidden=true;
-        warm(pages[(part+1)%8]);warm(pages[(part+7)%8]);
-      });
-    }
-    function prepareTurn(){
-      const key=[outfit.look,outfit.hat,outfit.neck].join('-');
-      if(key===currentKey)return;
-      currentKey=key;
-      const angle=direction(),mirror=angle>180;
-      fox.src=frame(outfit,Math.min(angle,360-angle)/45,0,512,mirror);
-      fox.style.transform=mirror?'scaleX(-1)':'';fox.hidden=false;canvas.hidden=true;
-      pages=Array.from({length:8},(_,part)=>{
-        const image=new Image();image.decoding='async';image.src='islands/spins/'+key+'-'+part+'.webp';
-        return {image,ready:null,decoded:false};
-      });
-      turnFrame();
-    }
-    const observer=new MutationObserver(()=>{if(!sheet.isConnected){
-      observer.disconnect();pages=null;cancelAnimationFrame(paintRequest);cancelAnimationFrame(animation);
-    }});
-    observer.observe(root,{childList:true});
-    const turnControl=sheet.querySelector('.turntable');
-    function rotateBy(delta){
-      cancelAnimationFrame(animation);const start=heading,time=performance.now();
-      const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
-      function tick(now){
-        if(!sheet.isConnected)return;
-        const t=reduced?1:Math.min(1,(now-time)/450);
-        if(t===1)animation=0;heading=start+delta*t*t*(3-2*t);turnFrame();
-        if(t<1)animation=requestAnimationFrame(tick);
+        if((direction>0&&clip.currentTime>=lap)||(direction<0&&clip.currentTime>=2*lap-.016)){
+          clip.currentTime=direction>0?0:lap;clip.play().catch(e=>{if(e.name!=='AbortError')halt()});
+        }
+        animation=requestAnimationFrame(tick);
       }
       animation=requestAnimationFrame(tick);
     }
-    turnControl.onclick=()=>rotateBy(90);
+    function prepareTurn(){
+      const next=[outfit.look,outfit.hat,outfit.neck].join('-');if(key===next)return;
+      const pose=key&&clip.readyState>=2?angle():45;
+      halt();drag=null;key=next;fox.src=frame(outfit,1,0,512);fox.hidden=false;clip.hidden=true;
+      clip.onloadedmetadata=()=>seek(pose,1);
+      clip.onseeked=()=>{fox.hidden=true;clip.hidden=false};
+      clip.onerror=()=>{halt();clip.hidden=true;fox.hidden=false};
+      clip.src='islands/motion/'+key+'.webm';
+    }
+    const observer=new MutationObserver(()=>{if(!sheet.isConnected){
+      observer.disconnect();halt();clip.onloadedmetadata=clip.onseeked=clip.onerror=null;clip.removeAttribute('src');clip.load();
+    }});
+    observer.observe(root,{childList:true});
+    const control=sheet.querySelector('.turntable');
+    control.onclick=()=>playTurn(1,90);
     const fitting=sheet.querySelector('.fitting');
     fitting.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0||e.target.closest('button'))return;
-      cancelAnimationFrame(animation);animation=0;
-      drag={id:e.pointerId,x:e.clientX,angle:heading,span:Math.max(160,(canvas.hidden?fox:canvas).clientWidth*1.5)};
-      fitting.setPointerCapture(e.pointerId);
+      halt();drag={id:e.pointerId,x:e.clientX,sign:0,started:performance.now()};fitting.setPointerCapture(e.pointerId);
     };
-    
     fitting.onpointermove=e=>{
       if(drag?.id!==e.pointerId)return;
-      heading=drag.angle+(e.clientX-drag.x)*360/drag.span;
-      turnFrame();
+      const dx=e.clientX-drag.x;if(Math.abs(dx)<5)return;
+      drag.x=e.clientX;const sign=Math.sign(dx);
+      if(sign!==drag.sign){drag.sign=sign;playTurn(sign,null)}
     };
-    fitting.onpointerup=fitting.onpointercancel=fitting.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;turnFrame()}};
+    fitting.onpointerup=fitting.onpointercancel=fitting.onlostpointercapture=e=>{
+      if(drag?.id!==e.pointerId)return;const flick=e.type==='pointerup'&&drag.sign&&performance.now()-drag.started<220;const sign=drag.sign;drag=null;if(flick)playTurn(sign,45);else halt();
+    };
     function refresh(){
       prepareTurn();const [,label,options]=groups.find(g=>g[0]===active);
-      turnFrame();description.textContent=groups.map(([key,,values])=>values.find(v=>v[0]===outfit[key])[1]).filter((_,i)=>i===0||outfit[groups[i][0]]!=='none').join(' · ');
+      description.textContent=groups.map(([key,,values])=>values.find(v=>v[0]===outfit[key])[1]).filter((_,i)=>i===0||outfit[groups[i][0]]!=='none').join(' Â· ');
       tabs.querySelectorAll('button').forEach(b=>{
         b.hidden=b.dataset.group!=='look'&&outfit.look!=='classic';
         b.setAttribute('aria-pressed',String(b.dataset.group===active));

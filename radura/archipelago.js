@@ -41,13 +41,21 @@ const Archipelago=(()=>{
         }}
         const iw=Math.min(w*(.54+.035*(i%3)),253),ih=iw*.66;
         el(g,'image',{href:'islands/'+(i===last?'threshold-isle-':'isle-')+region+'.webp',x:-iw/2,y:-ih*.59,width:iw,height:ih,transform:i%2?'scale(-1 1)':null});
+        const remaining=last-i;
+        if(remaining>=1&&remaining<=3&&regions[region+1]){
+          for(let n=0;n<4-remaining;n++){
+            const size=iw*(.045+.006*n);
+            el(g,'image',{href:'islands/breeze-'+(region+1)+'.webp',x:iw*(.17+.047*n),y:-ih*(.16+.03*(n%2)),width:size,height:size,opacity:.37+.12*(3-remaining)});
+          }
+        }
+
 
       }
     }
     const home=document.getElementById('home'),sky=[...document.querySelectorAll('.atlas-sky')];
     sky.forEach((layer,i)=>layer.style.opacity=i===regionIndex?'1':'0');
     home.dataset.region=regionIndex;
-    document.getElementById('chapter').textContent=regions[regionIndex].name+' · '+(first+1)+'–'+(last+1);
+    document.getElementById('chapter').textContent=regions[regionIndex].name+' Â· '+(first+1)+'â€“'+(last+1);
     for(const [id,delta] of [['previousGate',-1],['nextGate',1]]){
       const gate=document.getElementById(id),target=regionIndex+delta,dest=regions[target];
       gate.hidden=!dest||dest.first>complete;
@@ -64,7 +72,7 @@ const Archipelago=(()=>{
 
   function guide(){
     dialog('Atlante del viaggio');
-    regions.forEach((r,i)=>{const b=document.createElement('button');b.className='atlas-row';b.innerHTML='<img src="islands/isle-'+i+'.webp" alt=""><span><strong>'+r.name+'</strong><small>Livelli '+(r.first+1)+'–'+(r.last+1)+'</small></span>';b.disabled=r.first>complete;b.onclick=()=>{closePanel();if(i!==mapRegion)travelRegion(i)};document.getElementById('panelBody').append(b)});
+    regions.forEach((r,i)=>{const b=document.createElement('button');b.className='atlas-row';b.innerHTML='<img src="islands/isle-'+i+'.webp" alt=""><span><strong>'+r.name+'</strong><small>Livelli '+(r.first+1)+'â€“'+(r.last+1)+'</small></span>';b.disabled=r.first>complete;b.onclick=()=>{closePanel();if(i!==mapRegion)travelRegion(i)};document.getElementById('panelBody').append(b)});
     action('Chiudi',closePanel);
   }
 

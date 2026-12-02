@@ -50,15 +50,14 @@ const Voyage=(()=>{
       }
     }
     disturb=reaction;
+    const picture=new Image();picture.src='islands/breeze-'+region+'.webp';
     function paint(p){
-      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.spin);ctx.scale(p.r,p.r);
-      ctx.globalAlpha=p.free?Math.max(0,1-p.age/.95):p.rest?Math.min(.86,p.rest):.84;
-      ctx.fillStyle=theme.ink;ctx.strokeStyle=theme.shade;ctx.lineWidth=.25;ctx.beginPath();
-      if(region===2){ctx.shadowColor="#ffe4aa";ctx.shadowBlur=5;ctx.globalAlpha*=.78+.22*Math.sin(p.age*5+p.spin)}
-      if(region===1){ctx.ellipse(0,0,p.rest?2.25:.72,p.rest?.72:.73,0,0,7);ctx.fill()}
-      else if(region===2||region===4){ctx.moveTo(0,-1.45);ctx.quadraticCurveTo(.12,-.2,.82,0);ctx.quadraticCurveTo(.16,.18,0,1.1);ctx.quadraticCurveTo(-.15,.18,-.82,0);ctx.quadraticCurveTo(-.15,-.2,0,-1.45);ctx.fill()}
-      else{ctx.moveTo(-1.35,0);ctx.bezierCurveTo(-.52,-1,1,-1,1.35,0);ctx.bezierCurveTo(.6,.9,-.6,.9,-1.35,0);ctx.fill();ctx.beginPath();ctx.moveTo(-1.1,.04);ctx.lineTo(1,0);ctx.stroke()}
-      ctx.restore();
+      if(!picture.naturalWidth)return;
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.spin);
+      const size=p.r*(region===1?2.3:3.1);
+      ctx.scale(.68+.32*Math.cos(p.age*3+p.spin)**2,1);
+      ctx.globalAlpha=p.free?Math.max(0,1-p.age/.95):.87;
+      ctx.drawImage(picture,-size/2,-size/2,size,size);ctx.restore();
     }
     function tick(now){
       raf=0;if(el.hidden||document.hidden||reduced.matches)return;
@@ -75,8 +74,13 @@ const Voyage=(()=>{
         if(p.free){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=(region===4?-8:52)*dt;if(p.age>.95){particles.splice(j,1);continue}}
         else if(p.rest){p.rest-=dt;if(p.rest<=0){particles.splice(j,1);continue}}
         else{p.x+=Math.sin(elapsed*2+p.spin)*dt*6;p.y+=p.vy*dt;p.spin+=dt*(region===1?.15:1.6);
-          if(p.y>=p.cell.y){if(region===1)snowDepth.set(p.cell.index,Math.min(p.cell.h*.11,(snowDepth.get(p.cell.index)||0)+.7));p.y=p.cell.y+.7;p.spin=0;p.rest=region===1?8:region===2?2.4:5}}
-        paint(p)
+          if(p.y>=p.cell.y){if(region===1)snowDepth.set(p.cell.index,Math.min(p.cell.h*.11,(snowDepth.get(p.cell.index)||0)+.7));p.y=p.cell.y+.7;
+            if(region===1){p.rest=.4}
+            else{p.free=true;p.age=0;p.vx=p.x<width/2?-24:24;p.vy=-10}}}
+        const occupied=[position,guestPosition,Radura.level.exit].some(index=>{
+          const c=cells[index];return c&&p.x>c.x-5&&p.x<c.x+c.w+5&&p.y>c.y-5&&p.y<c.y+c.h+5;
+        });
+        if(!occupied)paint(p)
       }
       raf=requestAnimationFrame(tick);
     }
