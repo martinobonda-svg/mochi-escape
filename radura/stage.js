@@ -203,7 +203,7 @@ async function travelRegion(target,toLevel=false){
       footsteps=requestAnimationFrame(tick);
     }
     await pause(reduced?120:4900);
-    mapRegion=target;journeyFrom=null;arrivalFocus=target<from?region.last:region.first;
+    mapRegion=target;Feedback.landscape(target);journeyFrom=null;arrivalFocus=target<from?region.last:region.first;
     if(toLevel){arrivalFocus=null;enter(region.first,null,true)}else home();
     const duration=reduced?60:540;
     const fade=veil.animate([{opacity:1},{opacity:0}],{duration});
@@ -428,7 +428,20 @@ function findHint(){
 $('hint').onclick=()=>{
   if(phase!=='ready')return;const move=findHint();
   if(!move){$('message').textContent='Prova a liberare una linea vicino al portale.';return}
-  choose(move[0]);cells.forEach(c=>c.classList.remove('suggest'));cells[move[1]].classList.add('suggest');$('message').textContent='Tocca la casella illuminata.';
+  choose(move[0]);
+  document.querySelectorAll('.hint-spark').forEach(el=>el.remove());
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+    const from=buttons[move[0]].getBoundingClientRect(),to=cells[move[1]].getBoundingClientRect();
+    const sx=from.left+from.width/2,sy=from.top+from.height/2;
+    const spark=document.createElement('span');spark.className='hint-spark';spark.ariaHidden='true';spark.textContent='✦';
+    Object.assign(spark.style,{left:sx+'px',top:sy+'px'});$('stage').append(spark);
+    const dx=to.left+to.width/2-sx,dy=to.top+to.height/2-sy;
+    const flight=spark.animate([{transform:'translate(-50%,-50%) scale(.6)',opacity:0},{offset:.17,opacity:1},
+      {offset:.55,transform:'translate('+dx*.48+'px,'+(dy*.65-16)+'px) scale(1.15)'},
+      {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px)) scale(.5)',opacity:0}],{duration:900,easing:'ease-in-out'});
+    flight.onfinish=flight.oncancel=()=>spark.remove();
+  }
+  cells.forEach(c=>c.classList.remove('suggest'));cells[move[1]].classList.add('suggest');$('message').textContent='Tocca la casella illuminata.';
 };
 const fieldNotes={
   6:['Masso','Le righe complete lasciano il masso al suo posto. Apri un sentiero intorno alla pietra.'],
@@ -460,13 +473,14 @@ function enter(i,resume=null,deferNotes=false){
   mapRegion=Archipelago.at(i);Feedback.landscape(mapRegion);index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars','maple','ember','lagoon'][mapRegion];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();Voyage.stage();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
 }
 function home(){
-  Feedback.landscape(-1);
+  Feedback.landscape(mapRegion);
   mapBookmark=null;
   if(phase&&phase!=='home')discardAttempt();
   loadSerial++;$('travelLoad').hidden=true;
   sequence++;phase='home';endDrag();$('stage').hidden=true;$('home').hidden=false;tab('home');
 }
 function tab(name){
+  Feedback.landscape(mapRegion);
   if($('home').dataset.tab==='home'&&name!=='home')mapBookmark={region:mapRegion,top:$('scrollMap').scrollTop};
   $('home').dataset.tab=name;$('scrollMap').hidden=name!=='home';$('room').hidden=name==='home';
   if(name==='home')$('profileButton').firstChild.src=outfitFrame(1,0);
@@ -751,7 +765,7 @@ function abilityActions(inLevel){
   });
 }
 $('album').onclick=()=>tab('mochi');$('homeTab').onclick=()=>tab('home');$('tailorTab').onclick=()=>tab('tailor');$('shopTab').onclick=()=>tab('shop');$('support').onclick=()=>{if(phase==='ready'){breaking=false;collection(true)}};
-$('leave').onclick=()=>{if(phase==='ended'||phase==='lost'){home();return}if(phase!=='ready')return;dialog('Lasci il sentiero?', 'leave');$('panelBody').textContent='Lasci questo tentativo. I livelli completati e gli amici salvati restano nel tuo viaggio.';action('Continua a giocare',closePanel);action('Torna alle isole',async()=>{
+$('leave').onclick=()=>{if(phase==='ended'||phase==='lost'){home();return}if(phase!=='ready')return;dialog('Lasci il sentiero?', 'leave');$('panelBody').textContent='I progressi del viaggio sono al sicuro.';action('Continua a giocare',closePanel);action('Torna alle isole',async()=>{
     closePanel();phase='leaving';const scene=$('stage');scene.inert=true;
     try{if(!matchMedia('(prefers-reduced-motion:reduce)').matches)await scene.animate([{opacity:1},{opacity:.12}],{duration:280,easing:'ease-in'}).finished}
     finally{scene.inert=false;home()}

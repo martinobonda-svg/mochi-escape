@@ -6,7 +6,7 @@ const Archipelago=(()=>{
   const at=i=>regions.findIndex(r=>i>=r.first&&i<=r.last);
   function el(parent,tag,attrs){const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))if(v!=null)n.setAttribute(k,v);parent.append(n);return n}
   function path(g,d,fill,attrs={}){return el(g,'path',{d,fill,...attrs})}
-  const margin=150;
+  const bottomMargin=150;
   let lastLayout=null;
   function map(){
     const host=document.getElementById('trail'),scroll=host.parentElement,w=host.clientWidth,h=scroll.clientHeight;
@@ -15,7 +15,9 @@ const Archipelago=(()=>{
     lastLayout={first:stops[0],w,h};
     const regionIndex=Number(host.dataset.region),{first,last}=regions[regionIndex];
     const spacing=178;
-    const length=spacing*(last-first)+margin*2;
+    const header=document.querySelector('.chapter-travel').getBoundingClientRect();
+    const margin=Math.max(150,Math.ceil(header.bottom-scroll.getBoundingClientRect().top+102));
+    const length=spacing*(last-first)+margin+bottomMargin;
     host.style.height=length+'px';
     const point=i=>({x:w*.5+Math.sin(i*1.18-.65)*Math.min(w*.225,126),y:margin+(last-i)*spacing});
     stops.forEach((btn,i)=>{const p=point(first+i);btn.style.left=p.x+'px';btn.style.top=p.y+'px'});
@@ -38,7 +40,7 @@ const Archipelago=(()=>{
           path(tread,'M-16-3Q-10-7 8-7L15-4Q12 0-9 1L-15 0Z','url(#'+stone+')');
         }}
         const iw=Math.min(w*(.54+.035*(i%3)),253),ih=iw*.66;
-        el(g,'image',{href:'islands/isle-'+region+'.webp',x:-iw/2,y:-ih*.59,width:iw,height:ih,transform:i%2?'scale(-1 1)':null});
+        el(g,'image',{href:'islands/'+(i===last&&regions[region+1]?'threshold-isle-':'isle-')+region+'.webp',x:-iw/2,y:-ih*.59,width:iw,height:ih,transform:i%2?'scale(-1 1)':null});
         if(i===last)el(g,'image',{href:'islands/door-'+region+'.webp',x:-40,y:-76,width:80,height:80});
       }
     }

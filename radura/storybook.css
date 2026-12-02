@@ -402,3 +402,10 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 .rescue-pair img+img{position:absolute;right:2%;bottom:8%;width:38%;height:54%;margin:0}
 #panel[data-kind=lost] .rescue-pair img+img{filter:brightness(.88) drop-shadow(0 3px 2px #372c3390)}
 .field .field-climate{inset:-12% 0 -2%;width:100%;height:114%}
+#panel[open][data-kind=leave]{background:none;border:0;box-shadow:none;padding:4px 8px 10px;width:min(90vw,360px);filter:drop-shadow(0 4px 3px #201c24aa)}
+#panel[open][data-kind=leave] #panelArt{width:min(78vw,40dvh,310px);height:min(52vw,27dvh,206px);margin:0 auto -12px}
+#panel[open][data-kind=leave] #panelTitle{position:relative;width:fit-content;margin:0 auto;padding:.28em .92em;background:linear-gradient(165deg,#fff1ce,#ecbd83);border:3px double #936239;border-radius:48% 48% 25% 25% / 25% 25% 18% 18%;box-shadow:0 3px 1px #70462d}
+#panel[open][data-kind=leave] #panelBody{color:#fff7e2;text-shadow:0 1px 3px #252018,0 1px 6px #19140e;background:radial-gradient(ellipse,#292720b0,transparent 73%);margin:.35em auto;padding:.25em .6em}
+#panel[open][data-kind=leave] #panelActions{margin:0}
+.hint-spark{pointer-events:none;position:fixed;z-index:12;color:#fff4af;font-size:30px;text-shadow:0 0 4px #fff,0 0 9px #df9624,0 0 15px #e6ba5e}
+@media(prefers-reduced-motion:no-preference){#board .cell.suggest{animation:hint-beacon 1.4s ease-in-out infinite}@keyframes hint-beacon{50%{box-shadow:inset 0 0 0 3px #fff7c0,inset 0 0 14px #fbd55a,0 0 8px #fff1a7}}}
