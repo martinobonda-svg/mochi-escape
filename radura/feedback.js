@@ -14,7 +14,7 @@ const Feedback=(()=>{
       try{if(window.PipTouch)PipTouch.pulse(kind==='clear'||kind==='win');else navigator.vibrate?.(kind==='invalid'?12:20)}catch{}
     }
     if(!prefs.sound)return;
-    if(['win','lost','hint'].includes(kind)){accent(kind,region);return}
+    if(['win','lost','hint','assist'].includes(kind)){accent(kind,region);return}
     try{
       audio??=new AudioContext();if(audio.state==='suspended')audio.resume().catch(()=>{});
       const seconds=kind==='clear'?.21:.11;
@@ -31,6 +31,7 @@ const Feedback=(()=>{
       tap.onended=()=>{tap.disconnect();wood.disconnect();gain.disconnect()};
     }catch{}
   }
+  let scene='home';
   let region=-1,active=0,duck=1,eventId=0;
   const beds=[new Audio(),new Audio()], cue=new Audio(), fading=new WeakMap();
   const variant=Array.from({length:6},(_,i)=>(i+2)%3);let passageVariant=-1;
@@ -48,26 +49,26 @@ const Feedback=(()=>{
     if(region<0||document.hidden||!prefs.sound)return;
     const bed=beds[active];if(bed.paused)bed.play().catch(()=>{});
   }
-  function landscape(next){if(next===region){sync();return}startBed(next)}
+  function landscape(next,place='home'){const same=scene===place;scene=place;if(same&&next===region){sync();return}startBed(next)}
   function startBed(next){
     const old=beds[active];region=next;active=1-active;
     fade(old,0,1250,()=>old.pause());
     if(next<0)return;
     const bed=beds[active];cancelAnimationFrame(fading.get(bed));bed.volume=0;
-    variant[next]=(variant[next]+1)%3;bed.src='islands/score-'+next+(variant[next]?'-'+variant[next]:'')+'.ogg';sync();fade(bed,.49*duck,1450);
+    variant[next]=(variant[next]+1)%3;bed.src='islands/'+(scene==='home'?'home':'score-'+next)+(variant[next]?'-'+variant[next]:'')+'.ogg';sync();fade(bed,.32*duck,1450);
   }
   function accent(kind,target){
     if(!prefs.sound||document.hidden||target<0)return;
     const token=++eventId;
     duck=kind==='hint'?.63:.26;
-    fade(beds[active],.49*duck,320);
+    fade(beds[active],.32*duck,320);
     function release(){
       if(token!==eventId)return;
-      duck=1;fade(beds[active],.49,1250);
+      duck=1;fade(beds[active],.32,1250);
     }
     function begin(){
       if(token!==eventId)return;
-      const v=kind==='threshold'?(passageVariant=(passageVariant+1)%3):0;cue.src='islands/'+kind+'-'+target+(v?'-'+v:'')+'.ogg';cue.volume=.73;
+      const v=kind==='threshold'?(passageVariant=(passageVariant+1)%3):0;cue.src='islands/'+kind+'-'+target+(v?'-'+v:'')+'.ogg';cue.volume=.48;
       cue.onended=cue.onerror=release;cue.play().catch(release);
     }
     if(!cue.paused)fade(cue,0,160,begin);else begin();
@@ -77,7 +78,7 @@ const Feedback=(()=>{
     eventId++;duck=1;
     for(const el of [...beds,cue]){cancelAnimationFrame(fading.get(el));el.pause();el.volume=0}
   }
-  function resume(){sync();if(prefs.sound&&!document.hidden)fade(beds[active],.49*duck,700)}
+  function resume(){sync();if(prefs.sound&&!document.hidden)fade(beds[active],.32*duck,700)}
   document.addEventListener('pointerdown',sync,{passive:true});
   document.addEventListener('visibilitychange',()=>document.hidden?silence():resume());
   function options(){
@@ -88,6 +89,14 @@ const Feedback=(()=>{
     }
     action('Fatto',closePanel);
   }
-  return {play,options,passage,prepareSound,landscape};
+  function step(region){if(!prefs.sound||document.hidden)return;prepareSound();if(!audio)return;
+    const t=audio.currentTime,src=audio.createBufferSource(),d=.13,buf=audio.createBuffer(1,Math.ceil(audio.sampleRate*d),audio.sampleRate);
+    const samples=buf.getChannelData(0);let last=0;
+    for(let i=0;i<samples.length;i++){last=.70*last+.30*(Math.random()*2-1);const x=i/samples.length;
+      samples[i]=last*Math.sin(Math.PI*x)**2*Math.exp(-3*x)*(region===1?.24:.15)}
+    src.buffer=buf;src.playbackRate.value=.87+.24*Math.random();src.connect(audio.destination);src.start(t);src.onended=()=>src.disconnect();
+  }
+  document.addEventListener('click',e=>{if(e.target.closest?.('button:not(.cell):not(.piece)'))play('select')},true);
+  return {play,step,options,passage,prepareSound,landscape};
 })();
 

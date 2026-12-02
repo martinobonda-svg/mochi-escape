@@ -137,7 +137,7 @@ const Wardrobe=(()=>{
       const decor=document.createElement('div');decor.className='workshop-props';decor.setAttribute('aria-hidden','true');
       for(const id of ['shelf','lamp','fabric','pins']){const im=new Image();im.alt='';im.className='prop-'+id;im.src=texture(TAILOR.scenery[id]);decor.append(im)}home.prepend(decor);
     }
-    let active='look',heading=45,animation=0;
+    let active='look',heading=45,targetHeading=45,animation=0;
     const sheet=document.createElement('div');sheet.className='atelier';
     sheet.innerHTML='<div class="fitting"><span class="atelier-arc" aria-hidden="true"></span><img class="fitting-fox" draggable="false" alt="Lea con il completo scelto"><span class="ensemble" aria-live="polite"></span><button class="turntable" type="button" aria-label="Ruota Lea di un quarto di giro">↻ Gira</button></div><div class="rack-tabs" role="group" aria-label="Tipo di decorazione"></div><div class="swatches" role="group" aria-label="Capi disponibili"></div>';
     root.append(sheet);const [fox,description,tabs,items]=['.fitting-fox','.ensemble','.rack-tabs','.swatches'].map(s=>sheet.querySelector(s));
@@ -151,8 +151,8 @@ const Wardrobe=(()=>{
       if(images[page])return;
       const image=new Image(),owner=images;owner[page]={image,ready:false};
       image.src='islands/turns46/'+key+'-'+page+'.webp';
-      image.decode().then(()=>createImageBitmap(image)).then(bitmap=>{
-        if(images!==owner||!sheet.isConnected){bitmap.close();return}
+      image.decode().then(()=>image).then(bitmap=>{
+        if(images!==owner||!sheet.isConnected){return}
         owner[page]={image:bitmap,ready:true};draw();
         clearTimeout(warmTimer);warmTimer=setTimeout(()=>{
           if(owner!==images||!sheet.isConnected)return;
@@ -188,19 +188,25 @@ const Wardrobe=(()=>{
       cancelAnimationFrame(animation);const start=performance.now(),from=heading;
       function step(now){
         const t=matchMedia('(prefers-reduced-motion:reduce)').matches?1:Math.min(1,(now-start)/820);
-        heading=from+90*t*t*(3-2*t);draw();if(t<1)animation=requestAnimationFrame(step);
+        heading=targetHeading=from+90*t*t*(3-2*t);draw();if(t<1)animation=requestAnimationFrame(step);
       }
       animation=requestAnimationFrame(step);
     };
     const fitting=sheet.querySelector('.fitting');
     fitting.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0||e.target.closest('button'))return;
-      cancelAnimationFrame(animation);drag={id:e.pointerId,x:e.clientX,span:Math.max(160,clip.clientWidth*1.6)};
+      cancelAnimationFrame(animation);targetHeading=heading;drag={id:e.pointerId,x:e.clientX,span:Math.max(160,clip.clientWidth*1.6)};
       fitting.setPointerCapture(e.pointerId);
     };
     fitting.onpointermove=e=>{
       if(drag?.id!==e.pointerId)return;const dx=e.clientX-drag.x;if(!dx)return;
-      heading+=dx*360/drag.span;drag.x=e.clientX;draw();
+      targetHeading+=dx*360/drag.span;drag.x=e.clientX;
+      if(!drag.following){drag.following=true;let previous=performance.now();
+        function follow(now){if(!sheet.isConnected)return;const delta=targetHeading-heading,dt=Math.min(64,Math.max(1,now-previous));previous=now;
+          heading+=delta*(1-Math.exp(-dt/33));if(Math.abs(delta)<.16)heading=targetHeading;draw();
+          if(heading!==targetHeading)animation=requestAnimationFrame(follow);else if(drag)drag.following=false}
+        animation=requestAnimationFrame(follow)}
+
     };
     fitting.onpointerup=fitting.onpointercancel=fitting.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;draw()}};
     function refresh(){

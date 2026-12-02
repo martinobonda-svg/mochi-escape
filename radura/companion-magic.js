@@ -39,7 +39,7 @@ const CompanionMagic=(()=>{
         await mote.animate([{opacity:0,transform:'scale(.4)'},{opacity:1,transform:'translate('+dx*.48+'px,'+(dy*.45+bend)+'px) scale(1.1)',offset:.52},{opacity:1,transform:'translate('+dx+'px,'+dy+'px) scale(.85)'}],{duration:reduced?1:260,easing:'ease-in-out'}).finished;
         mote.remove();
       }));
-      onImpact?.();
+      Feedback.play('assist');onImpact?.();
       visitor.animate([{opacity:1,transform:pose+'scale(1)'},{opacity:0,transform:pose+'scale(.9,.83)'}],{duration:reduced?1:190,delay:50,fill:'forwards'});
       if(!reduced){
         // Ember spray, icy rewind, moon orbit, burrowing dirt, rising thorns and a water ripple.

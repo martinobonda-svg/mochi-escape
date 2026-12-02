@@ -27,7 +27,14 @@ for(const [id,f] of Object.entries(friends)){
 }
 const isSaved=f=>f && (f.at<=complete||legacyFriends.has(f.name));
 let albumPage=0;
-const saveKey='radura-viaggio-1';
+const realSave='radura-viaggio-1';
+let previewMode=localStorage.getItem('mochi-playtest-mode')||'end';
+const saveKey=previewMode==='real'?realSave:'mochi-preview-'+previewMode;
+if(previewMode!=='real'&&!localStorage.getItem(saveKey)){
+  let previous={};try{previous=JSON.parse(localStorage.getItem(realSave)||'{}')}catch{}
+  localStorage.setItem(saveKey,JSON.stringify({...previous,journey45:true,legacyFriends:[],complete:previewMode==='end'?Radura.levels.length:0}));
+}
+function chooseJourney(mode){localStorage.setItem('mochi-playtest-mode',mode);location.reload()}
 let baseAccessories={hat:'none',neck:'none'};
 let complete=0,equipped=null,owned=['classic'],look='classic',hat='none',neck='none',lastMove=null,breaking=false;
 const coats=[{id:'classic',name:'Lea',price:0},{id:'honey',name:'Miele',price:2},{id:'moon',name:'Lunare',price:4}];
@@ -222,7 +229,7 @@ async function travelRegion(target,toLevel=false){
 let arrivalFocus=null, mapBookmark=null;
 let index=0,bonus=0,powerUsed=false,guestPosition=null;
 const guest=document.createElement('img');guest.className='friend';guest.hidden=true;
-const attemptKey='mochi-attempt-24';
+const attemptKey='mochi-attempt-24'+(previewMode==='real'?'':'-'+previewMode);
 function discardAttempt(){try{localStorage.removeItem(attemptKey)}catch{}}
 function rememberAttempt(){
   if(phase!=='ready')return;
@@ -383,7 +390,7 @@ async function resolveMove(serial){
       const delta=(target-facing+12)%8-4;facing=(facing+Math.sign(delta)*.25+8)%8;
       orient(Math.min(facing,8-facing),0,facing>4);await pause(21);if(sequence!==serial)return;
     }
-    cells[next].style.setProperty('--heading',({1:'90deg','-1':'-90deg',6:'180deg','-6':'0deg'})[d]);cells[next].classList.add('route');stand(next);
+    cells[next].style.setProperty('--heading',({1:'90deg','-1':'-90deg',6:'180deg','-6':'0deg'})[d]);cells[next].classList.add('route');stand(next);Feedback.step(mapRegion);Voyage.foot(next);
     for(let frame=0;frame<8;frame++){
       orient(Math.min(facing,8-facing),frame,facing>4);await pause(32);if(sequence!==serial)return;
     }
@@ -459,8 +466,8 @@ const fieldNotes={
   9:['Radici','Completa una linea che passa sulle radici oppure elimina una tessera a contatto con loro, sopra, sotto o di lato.'],
   10:['Loti gemelli','Completa una linea con un loto. Tutti i loti del tavoliere si aprono insieme e liberano le loro caselle.']
 };
-function readList(key){try{const a=JSON.parse(localStorage.getItem(key));return new Set(Array.isArray(a)?a:[])}catch{return new Set()}}
-function storeList(key,set){try{localStorage.setItem(key,JSON.stringify([...set]))}catch{}}
+function readList(key){try{const a=JSON.parse(localStorage.getItem(key+(previewMode==="real"?"":"-"+previewMode)));return new Set(Array.isArray(a)?a:[])}catch{return new Set()}}
+function storeList(key,set){try{localStorage.setItem(key+(previewMode==="real"?"":"-"+previewMode),JSON.stringify([...set]))}catch{}}
 const learned=readList('mochi-known-blocks'),rescued=readList('mochi-book-reveals');
 function explainBlocks(types){
   if(!types.length)return;
@@ -479,7 +486,7 @@ function explainBlocks(types){
 function explainNewBlocks(){explainBlocks([...new Set(board.filter(n=>fieldNotes[n]&&!learned.has(n===8?7:n)))])}
 function enter(i,resume=null,deferNotes=false){
   if(i>complete||!Radura.levels[i])return;
-  mapRegion=Archipelago.at(i);Feedback.landscape(mapRegion);index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars','maple','ember','lagoon'][mapRegion];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();Voyage.stage();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
+  mapRegion=Archipelago.at(i);Feedback.landscape(mapRegion,'level');index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars','maple','ember','lagoon'][mapRegion];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();Voyage.stage();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
 }
 function home(){
   Feedback.landscape(mapRegion);
@@ -550,7 +557,13 @@ function showProfile(){
   const mate=friends[equipped];companion.textContent=mate?'In squadra · '+mate.name:'Apri il libro degli amici';
   if(mate){const img=new Image();img.src='assets/'+equipped+'.webp';img.alt='';companion.prepend(img)}
   companion.onclick=()=>{const cast=Object.keys(friends).sort((a,b)=>friends[a].at-friends[b].at);albumPage=Math.max(0,Math.floor(cast.indexOf(equipped)/4));tab('mochi')};
-  card.append(portrait,name,stats,companion,note,reset);$('roomContent').append(card);
+  card.append(portrait,name,stats,companion,note);
+  note.textContent=previewMode==='real'?'Il tuo viaggio salvato':'Profilo di prova · Salvataggio personale separato';
+  for(const [mode,label] of [['start','Prova il livello 1'],['end','Prova il livello 75'],['real','Apri il mio viaggio']]){
+    const b=document.createElement('button');b.className='wood';b.textContent=label;
+    b.onclick=()=>{if(mode===previewMode&&mode!=='real')enter(mode==='end'?Radura.levels.length-1:0);else{if(mode!=='real')localStorage.setItem('mochi-test-target',mode);chooseJourney(mode)}};card.append(b);
+  }
+  if(previewMode==='real')card.append(reset);$('roomContent').append(card);
 }
 $('profileButton').onclick=()=>tab('account');
 function emporium(){
@@ -685,40 +698,36 @@ function friendCards(container,inLevel,refresh){
       layer.className='folio-surface';page.className='bookSpread folio-print';
       sizeSpread(page);light.className='folio-light';layer.append(page,light);return layer;
     }
-    const flat=surface(front),flap=surface(back);
-    back.style.transform='scaleX(-1)';
     nextPage.style.clipPath=direction>0?'inset(0 0 0 50%)':'inset(0 50% 0 0)';
-    stack.append(nextPage,flat,flap);list.append(stack);
-    const grip=(start?.y??(list.getBoundingClientRect().top+h*.76))-list.getBoundingClientRect().top;
-    turn={stack,next,direction,w,h,flat,flap,grip,amount:0};paint(0);
-  }
-  // Clip one continuous printed sheet at the crease. Both faces meet on the same line.
-  function paperPolygon(corners,nx,ny,d,side){
-    const pts=[];
-    for(let i=0;i<corners.length;i++){
-      const a=corners[i],b=corners[(i+1)%corners.length];
-      const da=(a[0]*nx+a[1]*ny-d)*side,db=(b[0]*nx+b[1]*ny-d)*side;
-      if(da>=0)pts.push(a);
-      if((da<0)!==(db<0)){const t=da/(da-db);pts.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])])}
+    stack.append(nextPage);
+    const spine=w*.5,edge=w*.432,bands=[],bandCount=10;
+    for(let i=0;i<bandCount;i++){
+      const rect=document.createElement('div'),page=surface(front.cloneNode(true)),reverse=surface(back.cloneNode(true));
+      rect.className='turn-ribbon';rect.append(page,reverse);stack.append(rect);
+      const u=i/bandCount,v=(i+1)/bandCount,source=spine+direction*edge*(direction>0?u:v);
+      for(const [layer,x] of [[page,source],[reverse,w-source-edge/bandCount]]){
+        Object.assign(layer.style,{left:-x+'px',width:w+'px',height:h+'px',backgroundColor:'#f6e2b9'});
+      }
+      Object.assign(rect.style,{top:h*.055+'px',height:h*.85+'px',width:(edge/bandCount+.5)+'px'});
+      page.style.top=reverse.style.top=-h*.055+'px';bands.push({rect,page,reverse,u,v});
     }
-    return pts.length<3?'inset(50%)':'polygon('+pts.map(p=>p[0]+'px '+p[1]+'px').join(',')+')';
+    list.append(stack);turn={stack,next,direction,w,h,spine,edge,bands,amount:0};paint(0);
   }
   function paint(amount){
-    if(!turn)return;
-    const {w,h,direction,flat,flap,grip}=turn;turn.amount=amount;
-    const spine=w/2,outer=spine+direction*w*.43,low=h*.075,high=h*.895;
-    const corner=grip<h*.5?low:high,tilt=(corner===low?-1:1)*.43*(1-amount);
-    const nx=direction/Math.hypot(1,tilt),ny=tilt/Math.hypot(1,tilt);
-    const d=nx*(outer-direction*w*.43*amount)+ny*corner;
-    const corners=[[spine,low],[outer,low],[outer,high],[spine,high]];
-    flat.style.clipPath=paperPolygon(corners,nx,ny,d,-1);
-    flap.style.clipPath=paperPolygon(corners,nx,ny,d,1);
-    flap.style.transform='matrix('+[1-2*nx*nx,-2*nx*ny,-2*nx*ny,1-2*ny*ny,2*d*nx,2*d*ny].join(',')+')';
-    const angle=Math.atan2(nx,-ny)*180/Math.PI;
-    const stop=d-(nx*w+ny*h)/2+(Math.abs(nx)*w+Math.abs(ny)*h)/2;
-    const width=3+Math.sin(Math.PI*amount)*w*.085;
-    flat.lastChild.style.background='linear-gradient('+angle+'deg,transparent '+(stop-width)+'px,#6d441f40 '+stop+'px)';
-    flap.lastChild.style.background='linear-gradient('+angle+'deg,#714a2b66 '+stop+'px,#fff1c75c '+(stop+width*.4)+'px,transparent '+(stop+width*1.6)+'px)';
+    if(!turn)return;const {direction,spine,edge,h,bands}=turn;turn.amount=amount;
+    const theta=Math.PI*amount,bend=.88*Math.sin(theta);
+    function coordinate(u){
+      const x=bend?(Math.sin(theta+bend*(u-.5))-Math.sin(theta-bend*.5))/bend:u*Math.cos(theta);
+      return spine+direction*edge*x;
+    }
+    for(const {rect,page,reverse,u,v} of bands){
+      const x=coordinate(u),y=coordinate(v),angle=theta+bend*((u+v)/2-.5),front=Math.cos(angle)>=0;
+      page.hidden=!front;reverse.hidden=front;
+      rect.style.zIndex=String(2+Math.round(30*u));
+      const lift=Math.sin(theta)*u*.019;
+      rect.style.transform='translate('+Math.min(x,y)+'px,'+(-lift*h*.45)+'px) scale('+Math.max(.001,Math.abs(y-x)/(edge*(v-u)))+','+(1+lift)+')';
+      rect.style.filter='brightness('+(1-.2*Math.sin(angle)**2)+')';
+    }
   }
   function settle(commit){
     if(!turn||busy)return;
@@ -844,3 +853,5 @@ if(interrupted){
   action('Al viaggio',()=>{discardAttempt();closePanel()});action('Riprendi',()=>{closePanel();enter(interrupted.index,interrupted)});
   $('panel').addEventListener('close',function onClose(){if(phase==='home')discardAttempt()},{once:true});
 }
+
+if(previewMode!=='real'&&localStorage.getItem('mochi-test-target')===previewMode){localStorage.removeItem('mochi-test-target');closePanel();enter(previewMode==='end'?Radura.levels.length-1:0)}

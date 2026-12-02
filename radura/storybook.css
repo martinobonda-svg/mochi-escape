@@ -436,3 +436,18 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 .canopy-drift img{position:absolute;top:-3%;width:clamp(9px,2.4vw,16px);opacity:0}
 @media(prefers-reduced-motion:no-preference){.canopy-drift img{animation:canopy-fall linear infinite}}
 @keyframes canopy-fall{0%{opacity:0;transform:translate(0,0) rotate(-30deg)}12%{opacity:.64}48%{transform:translate(-12px,47dvh) rotate(65deg)}83%{opacity:.45}100%{opacity:0;transform:translate(9px,105dvh) rotate(174deg)}}
+
+#stage.irregular .field{background:var(--border,#685841);box-shadow:0 3px 7px #302a244f}
+#stage.irregular #board{background:var(--board-bed,#5a6655)}
+#stage[data-biome=snow]{--board-bed:#536679}#stage[data-biome=stars]{--board-bed:#514760}
+#stage.irregular .cell.void{visibility:hidden}
+#stage #board .cell[data-tile="9"],.note-tile[data-type="9"]{background:#997854 url("islands/twig.svg") center/contain no-repeat;font-size:0}
+#stage #board .cell[data-tile="9"]::after{content:none}
+
+.turn-ribbon{position:absolute;left:0;transform-origin:0 0;overflow:hidden;pointer-events:none}.turn-ribbon .folio-surface[hidden]{display:none!important}
+#stage[data-biome=forest] [data-mark="3"]{--fabric:url("islands/patch-forest.svg")}
+#stage[data-biome=snow] [data-mark="5"]{--fabric:url("islands/patch-snow.svg")}
+#stage[data-biome=stars] [data-mark="5"]{--fabric:url("islands/patch-stars.svg")}
+#stage[data-biome=maple] [data-mark="3"]{--fabric:url("islands/patch-maple.svg")}
+#stage[data-biome=ember] [data-mark="1"]{--fabric:url("islands/patch-ember.svg")}
+#stage[data-biome=lagoon] [data-mark="3"]{--fabric:url("islands/patch-lagoon.svg")}

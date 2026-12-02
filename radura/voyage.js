@@ -8,7 +8,7 @@ const Voyage=(()=>{
     {name:'ember',ink:'#ffc361',shade:'#e65c31'},
     {name:'petal',ink:'#f3b5ce',shade:'#c67599'}
   ];
-  let release=()=>{},disturb=()=>{};
+  let release=()=>{},disturb=()=>{},foot=()=>{};
   function stage(){
     release();
     const el=document.getElementById('stage'),field=el.querySelector('.field');
@@ -40,9 +40,12 @@ const Voyage=(()=>{
     function particle(x,y,r){
       return {x,y,r,spin:Math.random()*6,vx:0,vy:0,age:0,rest:0,cell:null,free:false};
     }
+    const support=c=>board?.[c.index]>0&&![position,guestPosition,Radura.level.exit].includes(c.index);
+    const tracks=[];
+    foot=index=>{if(!reduced.matches&&[0,1,3].includes(region)){tracks.push({index,time:elapsed});reaction([index],false)}};
     function fall(){
       if(!rim.length||particles.length>=64)return;
-      const pool=leaves?rim.filter(c=>c.index<6):shelves.length&&Math.random()<.54?shelves:rim;
+      const pool=(leaves?rim:shelves.length&&Math.random()<.54?shelves:rim).filter(support);
       if(!pool.length)return;const c=pool[Math.floor(Math.random()*pool.length)];
       const p=particle(c.x+c.w*(.14+.72*Math.random()),Math.max(0,c.y-height*(.18+.28*Math.random())),2.8+Math.random()*3.8);
       p.cell=c;p.vy=height*(region===1?.18:.24);particles.push(p);
@@ -75,7 +78,7 @@ const Voyage=(()=>{
       if(spawn>(region===1?.16:region===2?.22:.32)){fall();spawn=0}
       ctx.clearRect(0,0,width,height);
       if(region===1)for(const c of [...rim,...shelves]){
-        const depth=snowDepth.get(c.index)||0;if(!depth)continue;
+        if(!support(c)){snowDepth.delete(c.index);continue}const depth=snowDepth.get(c.index)||0;if(!depth)continue;
         ctx.fillStyle='#d2e8fa';ctx.beginPath();ctx.ellipse(c.x+c.w*.5,c.y+1,c.w*.47,depth,0,Math.PI,2*Math.PI);ctx.fill();
         ctx.fillStyle='#fffef9';ctx.beginPath();ctx.ellipse(c.x+c.w*.47,c.y,c.w*.38,depth*.9,0,Math.PI,2*Math.PI);ctx.fill();
       }
@@ -84,19 +87,24 @@ const Voyage=(()=>{
         if(p.free){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=(region===4?-8:52)*dt;if(p.age>.95){particles.splice(j,1);continue}}
         else if(p.rest){p.rest-=dt;if(p.rest<=0){particles.splice(j,1);continue}}
         else{p.x+=Math.sin(elapsed*2+p.spin)*dt*6;p.y+=p.vy*dt;p.spin+=dt*(region===1?.15:1.6);
-          const contactY=leaves?height*(.12/1.14):p.cell.y;if(p.y>=contactY){if(region===1)snowDepth.set(p.cell.index,Math.min(p.cell.h*.11,(snowDepth.get(p.cell.index)||0)+.7));p.y=p.cell.y+.7;
+          const contactY=leaves?height*(.12/1.14):p.cell.y;if(p.y>=contactY){if(region===1&&support(p.cell))snowDepth.set(p.cell.index,Math.min(p.cell.h*.11,(snowDepth.get(p.cell.index)||0)+.7));p.y=p.cell.y+.7;
             if(leaves){p.y=contactY-p.r*.55;p.rest=.85+Math.random()*1.8}
             else if(region===1){p.rest=.4}
             else{p.free=true;p.age=0;p.vx=p.x<width/2?-24:24;p.vy=-10}}}
         const occupied=[position,guestPosition,Radura.level.exit].some(index=>{
           const c=cells[index];return c&&p.x>c.x-5&&p.x<c.x+c.w+5&&p.y>c.y-5&&p.y<c.y+c.h+5;
         });
-        if(!occupied){
+        if(!occupied&&(!p.rest||support(p.cell))){
           if(leaves){
             // Mask the falling layer behind the board. Only a narrow lip is exposed.
             ctx.save();ctx.beginPath();ctx.rect(0,0,width,height*(.12/1.14)+2);ctx.clip();paint(p);ctx.restore();
           }else paint(p)
         }
+      }
+      for(let j=tracks.length-1;j>=0;j--){const tr=tracks[j],age=elapsed-tr.time,c=cells[tr.index];if(age>1.5){tracks.splice(j,1);continue}
+        if(tr.index===position||tr.index===guestPosition||tr.index===Radura.level.exit)continue;
+        ctx.save();ctx.globalAlpha=.48*(1-age/1.5);ctx.fillStyle=region===1?'#deeffc':'#ba9b57';
+        for(const dx of [.39,.6]){ctx.beginPath();ctx.ellipse(c.x+c.w*dx,c.y+c.h*(dx+.1),c.w*.052,c.h*.075,-.3,0,Math.PI*2);ctx.fill()}ctx.restore();
       }
       raf=requestAnimationFrame(tick);
     }
@@ -104,5 +112,5 @@ const Voyage=(()=>{
     document.addEventListener('visibilitychange',restart);reduced.addEventListener('change',restart);for(let i=0;i<12;i++){fall();const p=particles.at(-1);if(p)p.y+=(p.cell.y-p.y)*Math.random()}restart();
     release=()=>{cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',restart);reduced.removeEventListener('change',restart);distant.remove();canvas.remove()};
   }
-  return {stage,contact(indices,strong){disturb(indices,strong)}};
+  return {stage,foot(index){foot(index)},contact(indices,strong){disturb(indices,strong)}};
 })();
