@@ -426,7 +426,7 @@ function findHint(){
   return null;
 }
 $('hint').onclick=()=>{
-  if(phase!=='ready')return;const move=findHint();
+  if(phase!=='ready')return;Feedback.play('hint');const move=findHint();
   if(!move){$('message').textContent='Prova a liberare una linea vicino al portale.';return}
   choose(move[0]);
   document.querySelectorAll('.hint-spark').forEach(el=>el.remove());
@@ -558,7 +558,7 @@ function emporium(){
   for(const [name,category,costume,cap,collar] of offers){
     const outfit=Wardrobe.restore({look:costume,hat:cap,neck:collar});
     const card=document.createElement('button');card.type='button';
-    const portrait=new Image();portrait.alt='';portrait.src=Wardrobe.frame(outfit,1,0,384);
+    const portrait=new Image();portrait.alt='';portrait.src=Wardrobe.frame(outfit,1,0,640);
     const label=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('small');
     title.textContent=name;detail.textContent=category+' · Prova gratis';
     label.append(title,detail);card.append(portrait,label);
@@ -575,8 +575,7 @@ for(const kind of Object.keys(outcomeTurn)){
   try{const n=Number(localStorage.getItem('mochi-scene-'+kind));if(Number.isInteger(n)&&n>=0&&n<3)outcomeTurn[kind]=n}catch{}
 }
 function dialog(title,kind='plain',scene=null){
-  $('panel').querySelector('.exit-island')?.remove();
-  if(kind==='leave'){const guide=new Image();guide.className='exit-island';guide.src=outfitFrame(1,0);guide.alt='Lea';$('panelArt').append(guide)}
+
   $('panel').querySelector('.rescue-pair')?.remove();
   delete $('panel').dataset.rescue;
   if((kind==='win'||kind==='lost')&&level().friend){

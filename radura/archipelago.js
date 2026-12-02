@@ -40,8 +40,8 @@ const Archipelago=(()=>{
           path(tread,'M-16-3Q-10-7 8-7L15-4Q12 0-9 1L-15 0Z','url(#'+stone+')');
         }}
         const iw=Math.min(w*(.54+.035*(i%3)),253),ih=iw*.66;
-        el(g,'image',{href:'islands/'+(i===last&&regions[region+1]?'threshold-isle-':'isle-')+region+'.webp',x:-iw/2,y:-ih*.59,width:iw,height:ih,transform:i%2?'scale(-1 1)':null});
-        if(i===last)el(g,'image',{href:'islands/door-'+region+'.webp',x:-40,y:-76,width:80,height:80});
+        el(g,'image',{href:'islands/'+(i===last?'threshold-isle-':'isle-')+region+'.webp',x:-iw/2,y:-ih*.59,width:iw,height:ih,transform:i%2?'scale(-1 1)':null});
+
       }
     }
     const home=document.getElementById('home'),sky=[...document.querySelectorAll('.atlas-sky')];

@@ -145,34 +145,44 @@ const Wardrobe=(()=>{
     const canvas=document.createElement('canvas');canvas.className='fitting-fox';canvas.hidden=true;
     canvas.setAttribute('role','img');canvas.setAttribute('aria-label',fox.alt);fox.after(canvas);
     const ctx=canvas.getContext('2d');
-    let pages=null,request=0,paintRequest=0,currentKey='',drag=null;
-    canvas.width=canvas.height=192;
+    let pages=null,paintRequest=0,currentKey='',drag=null;
+    canvas.width=canvas.height=256;
+    const direction=()=>((heading%360)+360)%360;
+    function warm(page){
+      if(!page.ready)page.ready=page.image.decode().then(()=>{page.decoded=true}).catch(()=>{page.ready=null});
+      return page.ready;
+    }
     function turnFrame(){
       if(!pages||paintRequest)return;
       paintRequest=requestAnimationFrame(()=>{
         paintRequest=0;if(!pages||!sheet.isConnected)return;
-        const angle=(heading%360+360)%360,tick=Math.round(angle*576/360)%576;
-        const local=tick%288;
-        ctx.clearRect(0,0,192,192);
-        ctx.drawImage(pages[Math.floor(tick/288)],(local%16)*192,Math.floor(local/16)*192,192,192,0,0,192,192);
+        const angle=direction(),tick=Math.round(angle*1152/360)%1152;
+        const local=tick%144,part=Math.floor(tick/144),page=pages[part];
+        if(!page.decoded){
+          warm(page).then(()=>{if(page.decoded&&pages?.[part]===page)turnFrame()});
+          return;
+        }
+        ctx.clearRect(0,0,256,256);
+        ctx.drawImage(page.image,(local%12)*256,Math.floor(local/12)*256,256,256,0,0,256,256);
         canvas.dataset.heading=String(angle);canvas.hidden=false;fox.hidden=true;
+        warm(pages[(part+1)%8]);warm(pages[(part+7)%8]);
       });
     }
-    async function prepareTurn(){
+    function prepareTurn(){
       const key=[outfit.look,outfit.hat,outfit.neck].join('-');
       if(key===currentKey)return;
-      currentKey=key;const token=++request;pages=null;
-      fox.src=frame(outfit,1,0,384);fox.hidden=false;canvas.hidden=true;
-      try{
-        const loaded=await Promise.all([0,1].map(async side=>{
-          const im=new Image();im.src='islands/spins/'+key+'-'+side+'.webp';await im.decode();return im;
-        }));
-        if(token!==request||!sheet.isConnected)return;
-        pages=loaded;turnFrame();
-      }catch{if(token===request)currentKey=''}
+      currentKey=key;
+      const angle=direction(),mirror=angle>180;
+      fox.src=frame(outfit,Math.min(angle,360-angle)/45,0,512,mirror);
+      fox.style.transform=mirror?'scaleX(-1)':'';fox.hidden=false;canvas.hidden=true;
+      pages=Array.from({length:8},(_,part)=>{
+        const image=new Image();image.decoding='async';image.src='islands/spins/'+key+'-'+part+'.webp';
+        return {image,ready:null,decoded:false};
+      });
+      turnFrame();
     }
     const observer=new MutationObserver(()=>{if(!sheet.isConnected){
-      observer.disconnect();request++;pages=null;cancelAnimationFrame(paintRequest);cancelAnimationFrame(animation);
+      observer.disconnect();pages=null;cancelAnimationFrame(paintRequest);cancelAnimationFrame(animation);
     }});
     observer.observe(root,{childList:true});
     const turnControl=sheet.querySelector('.turntable');
