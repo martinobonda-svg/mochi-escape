@@ -25,6 +25,7 @@ const Voyage=(()=>{
       const r=cell.getBoundingClientRect();return {index,x:r.left-rect.left,y:r.top-rect.top,w:r.width,h:r.height};
     });
     const rim=cells.filter(c=>Radura.level.initial[c.index]!==-1&&(c.index<6||Radura.level.initial[c.index-6]===-1));
+    const shelves=cells.filter(c=>Radura.level.initial[c.index]!==-1&&(c.index%6===0||c.index%6===5));
     const snowDepth=new Map();const particles=[];let raf=0,last=0,elapsed=0,spawn=0;
     const reduced=matchMedia('(prefers-reduced-motion:reduce)');
     function particle(x,y,r){
@@ -32,16 +33,17 @@ const Voyage=(()=>{
     }
     function fall(){
       if(!rim.length||particles.length>=64)return;
-      const c=rim[Math.floor(Math.random()*rim.length)];
-      const p=particle(c.x+c.w*(.14+.72*Math.random()),c.y-22-Math.random()*12,2.3+Math.random()*3);
-      p.cell=c;p.vy=region===1?19:24;particles.push(p);
+      const pool=shelves.length&&Math.random()<.54?shelves:rim;
+      const c=pool[Math.floor(Math.random()*pool.length)];
+      const p=particle(c.x+c.w*(.14+.72*Math.random()),Math.max(0,c.y-height*(.18+.28*Math.random())),2.8+Math.random()*3.8);
+      p.cell=c;p.vy=height*(region===1?.18:.24);particles.push(p);
     }
     function reaction(indices,strong){
       if(reduced.matches||el.hidden||!indices.length)return;
       const touched=new Set(indices);for(const index of touched)snowDepth.delete(index);
       for(const p of particles){if(!p.free&&p.cell&&touched.has(p.cell.index)){p.free=true;p.age=0;p.rest=0;p.vx=(Math.random()-.5)*36;p.vy=-28}}
       const count=strong?10:5;
-      for(let j=0;j<count&&particles.length<36;j++){
+      for(let j=0;j<count&&particles.length<76;j++){
         const c=cells[indices[Math.floor(indices.length*j/count)]];if(!c)continue;
         const p=particle(c.x+c.w*(.18+.64*Math.random()),c.y+c.h*.2,1.8+Math.random()*2);
         p.free=true;p.vx=(Math.random()-.5)*(strong?72:46);p.vy=-19-Math.random()*24;particles.push(p);
@@ -63,7 +65,7 @@ const Voyage=(()=>{
       const dt=Math.min(.04,(now-(last||now))/1000);last=now;elapsed+=dt;spawn+=dt;
       if(spawn>(region===1?.16:region===2?.22:.32)){fall();spawn=0}
       ctx.clearRect(0,0,width,height);
-      if(region===1)for(const c of rim){
+      if(region===1)for(const c of [...rim,...shelves]){
         const depth=snowDepth.get(c.index)||0;if(!depth)continue;
         ctx.fillStyle='#d2e8fa';ctx.beginPath();ctx.ellipse(c.x+c.w*.5,c.y+1,c.w*.47,depth,0,Math.PI,2*Math.PI);ctx.fill();
         ctx.fillStyle='#fffef9';ctx.beginPath();ctx.ellipse(c.x+c.w*.47,c.y,c.w*.38,depth*.9,0,Math.PI,2*Math.PI);ctx.fill();
@@ -79,7 +81,7 @@ const Voyage=(()=>{
       raf=requestAnimationFrame(tick);
     }
     function restart(){cancelAnimationFrame(raf);ctx.clearRect(0,0,width,height);last=0;if(!el.hidden&&!reduced.matches&&!document.hidden)raf=requestAnimationFrame(tick)}
-    document.addEventListener('visibilitychange',restart);reduced.addEventListener('change',restart);fall();restart();
+    document.addEventListener('visibilitychange',restart);reduced.addEventListener('change',restart);for(let i=0;i<12;i++){fall();const p=particles.at(-1);if(p)p.y+=(p.cell.y-p.y)*Math.random()}restart();
     release=()=>{cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',restart);reduced.removeEventListener('change',restart);canvas.remove()};
   }
   return {stage,contact(indices,strong){disturb(indices,strong)}};

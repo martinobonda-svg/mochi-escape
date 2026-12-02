@@ -28,12 +28,12 @@ const Wardrobe=(()=>{
     const yaw=angle*Math.PI/4*(reverse?-1:1),azimuth=yaw+.80;
     const facing=Math.cos(azimuth);
     const x=a.neckX+(reverse?-1:1)*a.w*(.25*Math.cos(yaw)+.075*Math.sin(yaw));
-    return {x,y:a.y+a.h*(.087+.019*(1-facing)),w:a.w*.16*Math.min(1,Math.max(0,facing)*2),h:a.h*.105};
+    return {x,y:a.y+a.h*(.087+.019*(1-facing)),w:a.w*.16*Math.min(1,Math.max(0,facing)*1.35),h:a.h*.105};
   }
   function lapel(a,angle,reverse,cx,cy,collarWidth){
     const yaw=angle*Math.PI/4*(reverse?-1:1),bearing=yaw+.65;
     const facing=Math.max(0,Math.cos(bearing));
-    return {x:cx+(reverse?-1:1)*Math.sin(bearing)*collarWidth*.41,y:cy+a.h*.031,w:a.w*.112*Math.sqrt(facing),h:a.h*.063};
+    return {x:cx+(reverse?-1:1)*Math.sin(bearing)*collarWidth*.31,y:cy+a.h*.018,w:a.w*.112*Math.sqrt(facing),h:a.h*.063};
   }
   const uri=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   const texture=r=>'data:image/webp;base64,'+r.texture;
@@ -257,13 +257,25 @@ const Wardrobe=(()=>{
     observer.observe(root,{childList:true});
     let pending=false,loading=false,drag=null,revision=0;
     async function turnFrame(){
+      if(renderer&&(drag||animation)){
+        const token=++revision,angle=(heading%360+360)%360;
+        const pixels=Math.max(288,Math.min(448,Math.round((canvas.hidden?fox:canvas).clientHeight*(devicePixelRatio||1))));
+        try{
+          if(await renderer.render(outfit,angle,pixels,()=>token===revision&&sheet.isConnected,true)){
+            canvas.hidden=false;fox.hidden=true;canvas.dataset.heading=String(angle);
+          }
+        }catch{if(token===revision){renderer?.dispose();renderer=null}}
+        return;
+      }
+      revision++;
       pending=true;if(loading)return;loading=true;
       try{while(pending&&sheet.isConnected){
         pending=false;const version=revision,angle=(heading%360+360)%360,mirror=angle>180;
-        const pixels=Math.max(384,Math.min(1024,Math.ceil((canvas.hidden?fox:canvas).clientHeight*(devicePixelRatio||1)/32)*32));
+        const moving=Boolean(drag||animation);
+        const pixels=Math.max(288,Math.min(moving?448:768,Math.ceil((canvas.hidden?fox:canvas).clientHeight*(devicePixelRatio||1)/32)*32));
         if(renderer){
           try{
-            const drawn=await renderer.render(outfit,angle,pixels,()=>version===revision&&sheet.isConnected,Boolean(drag||animation));
+            const drawn=await renderer.render(outfit,angle,pixels,()=>version===revision&&sheet.isConnected&&!pending,moving);
             if(drawn){canvas.hidden=false;fox.hidden=true;canvas.dataset.heading=String(angle);continue}
             if(pending||version!==revision||!sheet.isConnected)continue;
           }catch{renderer.dispose();renderer=null;canvas.hidden=true;fox.hidden=false}
@@ -294,11 +306,11 @@ const Wardrobe=(()=>{
       drag={id:e.pointerId,x:e.clientX,angle:heading,span:Math.max(160,e.target.clientWidth*1.5)};
       fitting.setPointerCapture(e.pointerId);
     };
-    let dragFrame=0;
+    
     fitting.onpointermove=e=>{
       if(drag?.id!==e.pointerId)return;
       heading=drag.angle+(e.clientX-drag.x)*360/drag.span;
-      if(!dragFrame)dragFrame=requestAnimationFrame(()=>{dragFrame=0;if(sheet.isConnected)turnFrame()});
+      turnFrame();
     };
     fitting.onpointerup=fitting.onpointercancel=fitting.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;turnFrame()}};
     function refresh(){

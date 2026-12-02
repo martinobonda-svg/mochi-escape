@@ -196,7 +196,7 @@ async function travelRegion(target,toLevel=false){
     const draw=portalWalk(walker,poses,departure,inbound,outbound);
     veil.style.setProperty('--gate-center',(opening.top+opening.height*.54)+'px');
     veil.classList.add('crossing');
-    if(!reduced)Feedback.passage(target);
+    Feedback.passage(target);
     if(!reduced){
       const start=performance.now();
       const tick=now=>{draw(Math.max(0,now-start));if(now-start<4900)footsteps=requestAnimationFrame(tick)};
@@ -457,9 +457,10 @@ function explainBlocks(types){
 function explainNewBlocks(){explainBlocks([...new Set(board.filter(n=>fieldNotes[n]&&!learned.has(n===8?7:n)))])}
 function enter(i,resume=null,deferNotes=false){
   if(i>complete||!Radura.levels[i])return;
-  mapRegion=Archipelago.at(i);index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars','maple','ember','lagoon'][mapRegion];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();Voyage.stage();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
+  mapRegion=Archipelago.at(i);Feedback.landscape(mapRegion);index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars','maple','ember','lagoon'][mapRegion];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();Voyage.stage();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
 }
 function home(){
+  Feedback.landscape(-1);
   mapBookmark=null;
   if(phase&&phase!=='home')discardAttempt();
   loadSerial++;$('travelLoad').hidden=true;
@@ -561,6 +562,7 @@ for(const kind of Object.keys(outcomeTurn)){
 }
 function dialog(title,kind='plain',scene=null){
   $('panel').querySelector('.exit-island')?.remove();
+  if(kind==='leave'){const guide=new Image();guide.className='exit-island';guide.src=outfitFrame(1,0);guide.alt='Lea';$('panelArt').append(guide)}
   $('panel').querySelector('.rescue-pair')?.remove();
   delete $('panel').dataset.rescue;
   if((kind==='win'||kind==='lost')&&level().friend){
@@ -575,6 +577,11 @@ function dialog(title,kind='plain',scene=null){
   if(Object.hasOwn(outcomeTurn,kind)){
     const n=scene?.variant??outcomeTurn[kind];$('panel').dataset.variant=n;
     $('panel').style.setProperty('--diorama','url("islands/outcome-'+(region==='0'?'':region+'-')+kind+'-'+n+'.webp")');
+    if($('panel').dataset.rescue){
+      const variant=kind==='lost'?(n===1?2:n):n;
+      const art='islands/outcome-'+(region==='0'?'':region+'-')+kind+'-'+variant+'.webp';
+      $('panelArt').querySelector('.rescue-pair img').src=art;
+    }
     if(!scene){
       outcomeTurn[kind]=(n+1)%3;
       try{localStorage.setItem('mochi-scene-'+kind,String(outcomeTurn[kind]))}catch{}
