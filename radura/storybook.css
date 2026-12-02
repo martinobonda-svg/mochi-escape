@@ -238,7 +238,7 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 #stage #board .cell[data-tile="7"]::after{content:none}
 #stage #board .cell[data-tile="8"],.note-tile[data-type="8"]{background:url("islands/tile-incrinata.svg") center/contain no-repeat;font-size:0}
 #stage #board .cell[data-tile="8"]::after{content:none}
-#stage #board .cell[data-tile="10"],.note-tile[data-type="10"]{background:url("islands/tile-loto.svg") center/contain no-repeat;font-size:0}
+#stage #board .cell[data-tile="10"],.note-tile[data-type="10"]{background:url("islands/stitched-lotus.webp") center/contain no-repeat;font-size:0}
 #stage #board .cell[data-tile="10"]::after{content:none}
 #trail .stop{transform:scale(var(--depth,1))}
 #profileButton{position:absolute;z-index:4;left:max(8px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));width:45px;height:45px;padding:2px;overflow:hidden;border:2px solid #d5b875;border-radius:50%;background:radial-gradient(at 45% 28%,#fff5cd,#c5a376);box-shadow:0 2px 6px #322b2766}
@@ -376,10 +376,10 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 
 #stage #scene,#stage[data-region="3"] #scene{background-image:linear-gradient(180deg,#17223118,#25253628 40%,#20212e38 65%,#21273618),var(--vista);filter:saturate(.84);background-position:50% var(--framing)}
 #stage .field{isolation:isolate;box-shadow:0 2px 0 #f7eac788,0 5px 16px #211b2e70}
-#panel[open][data-kind=leave]{background:linear-gradient(120deg,#fff1ce,#ecd4a7);color:#4b3529;border:3px double #ad8752;border-radius:26px 13px 25px 14px;padding:18px;width:min(84vw,340px)}
-#panel[open][data-kind=leave] #panelTitle,#panel[open][data-kind=leave] #panelBody{color:#51382c;text-shadow:none;background:none}
-#panel[open][data-kind=leave] #panelTitle{margin:.25em auto;font-family:Georgia,serif}
-#panel[open][data-kind=leave] #panelBody{margin:.6em auto 1em;max-width:28ch}
+#panel[open]:is([data-kind=leave],[data-kind=restart]){background:linear-gradient(120deg,#fff1ce,#ecd4a7);color:#4b3529;border:3px double #ad8752;border-radius:26px 13px 25px 14px;padding:18px;width:min(84vw,340px)}
+#panel[open]:is([data-kind=leave],[data-kind=restart]) #panelTitle,#panel[open]:is([data-kind=leave],[data-kind=restart]) #panelBody{color:#51382c;text-shadow:none;background:none}
+#panel[open]:is([data-kind=leave],[data-kind=restart]) #panelTitle{margin:.25em auto;font-family:Georgia,serif}
+#panel[open]:is([data-kind=leave],[data-kind=restart]) #panelBody{margin:.6em auto 1em;max-width:28ch}
 #panel[data-rescue] #panelArt::after{display:none}
 #panel[data-rescue] #panelArt{width:min(72vw,330px);height:min(22dvh,170px)}
 .rescue-pair{display:flex;align-items:end;justify-content:center;height:100%;background:radial-gradient(ellipse at 50% 93%,#eac88a94,transparent 58%)}
@@ -393,20 +393,20 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
   @keyframes doorway-lantern{0%,100%{filter:drop-shadow(0 0 2px var(--light,#ffe6bc))}50%{filter:drop-shadow(0 0 5px var(--light,#ffe6bc)) brightness(1.09)}}
 }
 
-#panel[open][data-kind=leave] #panelArt{display:block;width:min(64vw,31dvh,250px);height:min(40vw,20dvh,162px);margin:-8px auto 0;border:0;background:url(islands/lea-at-the-crossroads.webp) center bottom/contain no-repeat;box-shadow:none}
-#panel[open][data-kind=leave] #panelArt::after{display:none}
-#panel[open][data-kind=leave] .exit-island{position:absolute;left:34%;bottom:16%;width:32%;height:65%;object-fit:contain;filter:drop-shadow(0 2px 2px #53402d65)}
+#panel[open]:is([data-kind=leave],[data-kind=restart]) #panelArt{display:block;width:min(64vw,31dvh,250px);height:min(40vw,20dvh,162px);margin:-8px auto 0;border:0;background:url(islands/lea-at-the-crossroads.webp) center bottom/contain no-repeat;box-shadow:none}
+#panel[open]:is([data-kind=leave],[data-kind=restart]) #panelArt::after{display:none}
+#panel[open]:is([data-kind=leave],[data-kind=restart]) .exit-island{position:absolute;left:34%;bottom:16%;width:32%;height:65%;object-fit:contain;filter:drop-shadow(0 2px 2px #53402d65)}
 #panel[open][data-rescue] #panelArt{width:min(80vw,38dvh,300px);height:min(64vw,29dvh,224px);margin:0 auto -6px}
 .rescue-pair{position:relative;background:none}
 .rescue-pair img:first-child{width:88%;height:100%;margin-right:12%}
 .rescue-pair img+img{position:absolute;right:2%;bottom:8%;width:38%;height:54%;margin:0}
 #panel[data-kind=lost] .rescue-pair img+img{filter:brightness(.88) drop-shadow(0 3px 2px #372c3390)}
 .field .field-climate{inset:-12% 0 -2%;width:100%;height:114%}
-#panel[open][data-kind=leave]{background:none;border:0;box-shadow:none;padding:4px 8px 10px;width:min(90vw,360px);filter:drop-shadow(0 4px 3px #201c24aa)}
-#panel[open][data-kind=leave] #panelArt{width:min(78vw,40dvh,310px);height:min(52vw,27dvh,206px);margin:0 auto -12px}
-#panel[open][data-kind=leave] #panelTitle{position:relative;width:fit-content;margin:0 auto;padding:.28em .92em;background:linear-gradient(165deg,#fff1ce,#ecbd83);border:3px double #936239;border-radius:48% 48% 25% 25% / 25% 25% 18% 18%;box-shadow:0 3px 1px #70462d}
-#panel[open][data-kind=leave] #panelBody{color:#fff7e2;text-shadow:0 1px 3px #252018,0 1px 6px #19140e;background:radial-gradient(ellipse,#292720b0,transparent 73%);margin:.35em auto;padding:.25em .6em}
-#panel[open][data-kind=leave] #panelActions{margin:0}
+#panel[open]:is([data-kind=leave],[data-kind=restart]){background:none;border:0;box-shadow:none;padding:4px 8px 10px;width:min(90vw,360px);filter:drop-shadow(0 4px 3px #201c24aa)}
+#panel[open]:is([data-kind=leave],[data-kind=restart]) #panelArt{width:min(78vw,40dvh,310px);height:min(52vw,27dvh,206px);margin:0 auto -12px}
+#panel[open]:is([data-kind=leave],[data-kind=restart]) #panelTitle{position:relative;width:fit-content;margin:0 auto;padding:.28em .92em;background:linear-gradient(165deg,#fff1ce,#ecbd83);border:3px double #936239;border-radius:48% 48% 25% 25% / 25% 25% 18% 18%;box-shadow:0 3px 1px #70462d}
+#panel[open]:is([data-kind=leave],[data-kind=restart]) #panelBody{color:#fff7e2;text-shadow:0 1px 3px #252018,0 1px 6px #19140e;background:radial-gradient(ellipse,#292720b0,transparent 73%);margin:.35em auto;padding:.25em .6em}
+#panel[open]:is([data-kind=leave],[data-kind=restart]) #panelActions{margin:0}
 .hint-spark{pointer-events:none;position:fixed;z-index:12;color:#fff4af;font-size:30px;text-shadow:0 0 4px #fff,0 0 9px #df9624,0 0 15px #e6ba5e}
 @media(prefers-reduced-motion:no-preference){#board .cell.suggest{animation:hint-beacon 1.4s ease-in-out infinite}@keyframes hint-beacon{50%{box-shadow:inset 0 0 0 3px #fff7c0,inset 0 0 14px #fbd55a,0 0 8px #fff1a7}}}
 
@@ -452,3 +452,18 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 #stage[data-biome=ember] [data-mark="1"]{--fabric:url("islands/stitched-ember.webp")}
 #stage[data-biome=lagoon] [data-mark="3"]{--fabric:url("islands/stitched-lagoon.webp")}
 #stage .field::before,#stage .field::after{display:none}
+
+#panel[open][data-kind=restart] #panelArt{display:block;background:transparent url(islands/lea-restart.webp) center bottom/contain no-repeat}
+#panel[open][data-kind=restart] #panelArt::before,#panel[open][data-kind=restart] #panelArt::after{display:none}
+#panel[open]:is([data-kind=fieldGuide],[data-kind=team]){background:linear-gradient(148deg,#fff3d4,#edcf9f);border:4px double #84623e;color:#493323;max-height:85dvh;overflow:auto}
+#panel[data-kind=fieldGuide] .field-note,.lesson-intro{display:flex;align-items:center;gap:12px;text-align:left}
+.lesson-intro img{width:26%;object-fit:contain}
+#panel[data-kind=fieldGuide] .note-tile{width:clamp(54px,18vw,82px);height:auto;aspect-ratio:1;flex:none;filter:drop-shadow(0 3px 2px #64482c66)}
+#panel[data-kind=team] .friendCard[aria-pressed=true]{outline:3px solid #67866a;outline-offset:-3px}
+#home .turn-stack{clip-path:inset(0 round 2%)}
+
+#panel[open]:is([data-kind=team],[data-kind=fieldGuide]) #panelArt{display:none}
+#panel[open]:is([data-kind=team],[data-kind=fieldGuide]) #panelTitle{background:#36584f;color:#fff4d7;border:2px solid #bc965c;border-radius:20px 9px;padding:.2em .85em;text-shadow:0 1px 2px #203930}
+#panel[open]:is([data-kind=team],[data-kind=fieldGuide]) #panelBody{color:#4d3929;text-shadow:none}
+#panel[open][data-kind=fieldGuide] .field-note{background:#fff5da;border-radius:14px;padding:.55em;box-shadow:inset 0 0 0 1px #cfb791}
+#panel[open][data-kind=fieldGuide] .note-tile{border:0}

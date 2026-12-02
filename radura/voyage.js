@@ -35,20 +35,21 @@ const Voyage=(()=>{
     el.prepend(distant);
     const protectedCell=i=>i===position||i===guestPosition||i===Radura.level.exit;
     const solid=i=>board?.[i]>0&&!protectedCell(i);
-    const coating=new Float32Array(36),residue=new Set(),contacts=[],arrivals=[];
+    const coating=new Float32Array(36),residue=new Map(),contacts=[],arrivals=[];
     const patches=cells.map((c,i)=>({x:.18+(i*17%61)/100,angle:((i*73)%130-65)*Math.PI/180}));
     let raf=0,last=0,elapsed=0,spawn=0;
     for(const c of cells)if(solid(c.index))coating[c.index]=.16+(c.index%4)*.1;
     function dislodge(indices){
       for(const i of indices){
         if(!solid(i)||!coating[i])continue;
-        if(leaves||winter)residue.add(i);
+        if((leaves||winter)&&!reduced.matches)residue.set(i,false);
         coating[i]=0;
       }
     }
     disturb=dislodge;
     foot=index=>{
-      const contact=residue.delete(index);
+      const contact=residue.get(index)===true&&!document.hidden&&!reduced.matches;
+      residue.delete(index);
       const surface=contact?(winter?'snow':leaves?'leaves':'ground'):'ground';
       if(contact&&!reduced.matches)contacts.push({index,time:elapsed});
       return surface;
@@ -77,7 +78,18 @@ const Voyage=(()=>{
       }
       for(const c of cells){
         const i=c.index;
-        if(!solid(i)){coating[i]=0;continue}
+        if(!solid(i)){
+          coating[i]=0;
+          if(residue.has(i)&&board[i]===0&&i!==guestPosition&&i!==Radura.level.exit){
+            const x=c.x+c.w*.49,y=c.y+c.h*.81;
+            if(winter){
+              ctx.fillStyle='#bad8e9';ctx.beginPath();ctx.ellipse(x,y,c.w*.24,c.h*.065,-.06,0,Math.PI*2);ctx.fill();
+              ctx.fillStyle='#f9ffff';ctx.beginPath();ctx.ellipse(x,y-c.h*.024,c.w*.21,c.h*.057,-.08,0,Math.PI*2);ctx.fill();
+            }else sprite(x,y,c.w*.29,patches[i].angle,.94);
+            residue.set(i,winter||picture.naturalWidth>0);
+          }
+          continue
+        }
         residue.delete(i);
         const load=coating[i];if(load<.01)continue;
         const patch=patches[i],x=c.x+c.w*patch.x,y=c.y+c.h*.12;
@@ -104,7 +116,7 @@ const Voyage=(()=>{
       }
       raf=requestAnimationFrame(tick);
     }
-    function restart(){cancelAnimationFrame(raf);ctx.clearRect(0,0,width,height);last=0;if(!el.hidden&&!reduced.matches&&!document.hidden)raf=requestAnimationFrame(tick)}
+    function restart(){for(const i of residue.keys())residue.set(i,false);cancelAnimationFrame(raf);ctx.clearRect(0,0,width,height);last=0;if(!el.hidden&&!reduced.matches&&!document.hidden)raf=requestAnimationFrame(tick)}
     document.addEventListener('visibilitychange',restart);reduced.addEventListener('change',restart);restart();
     release=()=>{cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',restart);reduced.removeEventListener('change',restart);distant.remove();canvas.remove()};
   }

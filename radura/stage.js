@@ -93,7 +93,7 @@ function portalWalk(canvas,poses,scene,approach,arrival){
     const progress=Math.min(1,Math.max(0,(ms-470)/2750))*(marks.length-1);
     const step=Math.min(marks.length-2,Math.floor(progress)),t=progress-step;
     const contact=Math.min(marks.length-1,Math.floor(progress+.16));
-    if(contact>planted&&!crossing){planted=contact;Feedback.step(mapRegion===1?'snow':'ground')}
+    if(contact>planted&&!crossing){planted=contact;Feedback.step('ground')}
     const [x0,y0]=marks[step],[x1,y1]=marks[step+1];
     // Plant, transfer weight, lift over the riser, then settle on the next tread.
     const transfer=smooth(Math.max(0,Math.min(1,(t-.23)/.58)));
@@ -321,7 +321,7 @@ function render(){
   });
   buttons.forEach((b,i)=>{b.disabled=spent.has(i)||phase!=='ready';b.setAttribute('aria-pressed',String(i===chosen))});
   rememberAttempt();
-  $('counter').textContent='Livello '+(index+1)+' · '+(6+bonus-moves)+' mosse';
+  $('counter').textContent='Livello '+(index+1)+' · '+(6+bonus-moves)+(6+bonus-moves===1?' mossa':' mosse');
   $('support').dataset.active=equipped?'yes':'no';$('support').innerHTML=equipped?'<img src="assets/'+equipped+'.webp" alt="'+friends[equipped].name+'">':'♧';
   $('support').disabled=phase!=='ready';
   $('leave').disabled=phase==='moving'||phase==='walking';
@@ -469,26 +469,41 @@ const fieldNotes={
   7:['Crosta di cenere','Completa una riga o una colonna che attraversa la crosta. Il primo colpo la incrina, il secondo la libera.'],
   8:['Crosta incrinata','Completa ancora una linea che passa da questa casella per liberarla.'],
   9:['Radici','Completa una linea che passa sulle radici oppure elimina una tessera a contatto con loro, sopra, sotto o di lato.'],
-  10:['Loti gemelli','Completa una linea con un loto. Tutti i loti del tavoliere si aprono insieme e liberano le loro caselle.']
+  10:['Loti gemelli','Completa una linea con un loto. Anche gli altri loti fioriscono e liberano le loro caselle.']
 };
 function readList(key){try{const a=JSON.parse(localStorage.getItem(key+(previewMode==="real"?"":"-"+previewMode)));return new Set(Array.isArray(a)?a:[])}catch{return new Set()}}
 function storeList(key,set){try{localStorage.setItem(key+(previewMode==="real"?"":"-"+previewMode),JSON.stringify([...set]))}catch{}}
 const learned=readList('mochi-known-blocks'),rescued=readList('mochi-book-reveals');
 function explainBlocks(types){
   if(!types.length)return;
-  dialog(types.length===1?fieldNotes[types[0]][0]:'Sul sentiero');
+  dialog(types.length===1?fieldNotes[types[0]][0]:'Blocchi sul sentiero','fieldGuide');
   for(const id of types){
     const note=document.createElement('div');note.className='field-note';
     const sample=cells[board.indexOf(id)];
     const tile=document.createElement('span');tile.className='note-tile';tile.dataset.type=id;tile.textContent=({6:'◆',7:'▧',8:'ϟ',9:'⌁',10:'✿'})[id];
     if(sample){const bg=getComputedStyle(sample).backgroundImage;if(bg.includes('url(')){tile.style.backgroundImage=bg;tile.textContent=''}}
-    const text=document.createElement('span');text.innerHTML='<strong>'+fieldNotes[id][0]+'</strong>'+fieldNotes[id][1];note.append(tile,text);$('panelBody').append(note);
+    const text=document.createElement('span');text.innerHTML=(types.length>1?'<strong>'+fieldNotes[id][0]+'</strong>':'')+fieldNotes[id][1];note.append(tile,text);$('panelBody').append(note);
   }
   action('Ho capito',()=>{for(const id of types)learned.add(id===8?7:id);storeList('mochi-known-blocks',learned);closePanel();
     if(!matchMedia('(prefers-reduced-motion:reduce)').matches)cells.forEach((c,i)=>{if(types.includes(board[i]))c.animate([{outline:'3px solid #fff1a1'},{outline:'3px solid transparent'}],{duration:800})});
   });
 }
-function explainNewBlocks(){explainBlocks([...new Set(board.filter(n=>fieldNotes[n]&&!learned.has(n===8?7:n)))])}
+function explainNewBlocks(){
+  const first=index===0&&moves===0,team=index===friends.mochi.at&&isSaved(friends.mochi);
+  const guide=first?'first-piece':team?'first-companion':'';
+  if(guide&&!learned.has(guide)){
+    dialog(first?'Il primo sentiero':'In squadra con Timo','fieldGuide');
+    const card=document.createElement('div');card.className='lesson-intro';
+    const portrait=new Image();portrait.src=first?outfitFrame(1,0):'assets/mochi.webp';portrait.alt=first?'Lea':'Timo';
+    const copy=document.createElement('p');copy.textContent=first?'Scegli un pezzo in basso e tocca una casella vuota. Completa una riga o una colonna per aprire un passaggio fino al portale.':'Timo ti regala una mossa. Tocca il suo ritratto in alto, scegli Timo e usa «Un passo in più». Puoi chiedere un aiuto per tentativo.';
+    card.append(portrait,copy);$('panelBody').append(card);
+    action(first?'Mostrami la prima mossa':'Conosci Timo',()=>{
+      learned.add(guide);storeList('mochi-known-blocks',learned);closePanel();
+      if(first)$('hint').click();else collection(true);
+    });
+    action('Gioca',()=>{learned.add(guide);storeList('mochi-known-blocks',learned);closePanel();explainNewBlocks()});return
+  }
+  explainBlocks([...new Set(board.filter(n=>fieldNotes[n]&&!learned.has(n===8?7:n)))])}
 function enter(i,resume=null,deferNotes=false){
   if(i>complete||!Radura.levels[i])return;
   mapRegion=Archipelago.at(i);Feedback.landscape(mapRegion,'level');index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars','maple','ember','lagoon'][mapRegion];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
@@ -636,7 +651,10 @@ function dialog(title,kind='plain',scene=null){
 function action(label,fn){const btn=document.createElement('button');btn.className='wood';btn.textContent=label;btn.onclick=fn;$('panelActions').append(btn)}
 function closePanel(){$('panel').close()}
 function collection(inLevel){
-  dialog(inLevel?'Amico di squadra':'Gli amici di Lea');
+  dialog(inLevel?'Chi aiuta Lea?':'Gli amici di Lea',inLevel?'team':'plain');
+  if(inLevel){
+    const summary=document.createElement('p');summary.textContent=Object.values(friends).some(isSaved)?'Scegli un compagno. Puoi usare un potere per tentativo.':'Gli amici salvati ti aiuteranno qui. Trovi Timo al livello '+friends.mochi.at+'.';$('panelBody').append(summary)
+  }
   friendCards($('panelBody'),inLevel,()=>collection(inLevel));
   abilityActions(inLevel);action('Chiudi',closePanel);
 }
@@ -644,7 +662,7 @@ function friendCards(container,inLevel,refresh){
   const cast=Object.entries(friends).sort((a,b)=>a[1].at-b[1].at);
   const perPage=4,count=Math.ceil(cast.length/perPage);
   const list=document.createElement('div');list.className=inLevel?'supportList':'bookSpread';container.append(list);
-  const visible=inLevel?cast:cast.slice(albumPage*perPage,(albumPage+1)*perPage);
+  const visible=inLevel?cast.filter(([,f])=>isSaved(f)):cast.slice(albumPage*perPage,(albumPage+1)*perPage);
   function makeCard([id,f],preview=false){
     const locked=!isSaved(f),card=document.createElement('button');
     card.className=inLevel?'friendCard':'friendCard portraitCard';
@@ -703,24 +721,39 @@ function friendCards(container,inLevel,refresh){
       layer.className='folio-surface';page.className='bookSpread folio-print';
       sizeSpread(page);light.className='folio-light';layer.append(page,light);return layer;
     }
+    // A printed half-sheet only needs the portraits on that side. Keep grid slots stable.
+    for(const [spread,column] of [[front,direction>0?1:0],[back,direction>0?0:1]]){
+      Array.from(spread.children).forEach((card,i)=>{
+        if(i%2!==column)card.replaceWith(document.createElement('span'))
+      })
+    }
     nextPage.style.clipPath=direction>0?'inset(0 0 0 50%)':'inset(0 50% 0 0)';
     stack.append(nextPage);
-    const spine=w*.5,edge=w*.432,bands=[],bandCount=10;
+    // Trace the sheet in image coordinates, including the curved corners and gutter.
+    const wide=style.backgroundImage.includes('folio-007');
+    const ratio=wide?790/617:866/1299,iw=Math.min(w,h*ratio),ih=iw/ratio;
+    const oy=(h-ih)/2,spine=w*.5,edge=iw*(wide ? .445 : .409);
+    const top=wide ? .052 : .026,bottom=wide ? .865 : .900;
+    function paperEdge(side){
+      const xy=(u,v)=>(spine+side*u*edge)+' '+(oy+ih*v);
+      return 'path("M '+xy(0,top+.018)+' Q '+xy(.045,top)+' '+xy(.23,top)+' L '+xy(.85,top+.003)+' Q '+xy(1,top+.004)+' '+xy(1,top+.052)+' L '+xy(1,bottom-.044)+' Q '+xy(1,bottom)+' '+xy(.88,bottom)+' Q '+xy(.44,bottom-.013)+' '+xy(.10,bottom)+' Q '+xy(.035,bottom)+' '+xy(0,bottom+.01)+' Z")';
+    }
+    const bands=[],bandCount=16;
     for(let i=0;i<bandCount;i++){
       const rect=document.createElement('div'),page=surface(front.cloneNode(true)),reverse=surface(back.cloneNode(true));
       rect.className='turn-ribbon';rect.append(page,reverse);stack.append(rect);
       const u=i/bandCount,v=(i+1)/bandCount,source=spine+direction*edge*(direction>0?u:v);
       for(const [layer,x] of [[page,source],[reverse,w-source-edge/bandCount]]){
-        Object.assign(layer.style,{left:-x+'px',width:w+'px',height:h+'px',backgroundColor:'#f6e2b9'});
+        Object.assign(layer.style,{left:-x+'px',width:w+'px',height:h+'px',clipPath:paperEdge(layer===page?direction:-direction)});
       }
-      Object.assign(rect.style,{top:h*.055+'px',height:h*.85+'px',width:(edge/bandCount+.5)+'px'});
-      page.style.top=reverse.style.top=-h*.055+'px';bands.push({rect,page,reverse,u,v});
+      Object.assign(rect.style,{top:'0px',height:h+'px',width:(edge/bandCount+.5)+'px'});
+      page.style.top=reverse.style.top='0px';bands.push({rect,page,reverse,u,v});
     }
     list.append(stack);turn={stack,next,direction,w,h,spine,edge,bands,amount:0};paint(0);
   }
   function paint(amount){
     if(!turn)return;const {direction,spine,edge,h,bands}=turn;turn.amount=amount;
-    const theta=Math.PI*amount,bend=.88*Math.sin(theta);
+    const theta=Math.PI*amount,bend=-2.18*Math.sin(theta);
     function coordinate(u){
       const x=bend?(Math.sin(theta+bend*(u-.5))-Math.sin(theta-bend*.5))/bend:u*Math.cos(theta);
       return spine+direction*edge*x;
@@ -729,8 +762,11 @@ function friendCards(container,inLevel,refresh){
       const x=coordinate(u),y=coordinate(v),angle=theta+bend*((u+v)/2-.5),front=Math.cos(angle)>=0;
       page.hidden=!front;reverse.hidden=front;
       rect.style.zIndex=String(2+Math.round(30*u));
-      const lift=Math.sin(theta)*u*.019;
-      rect.style.transform='translate('+Math.min(x,y)+'px,'+(-lift*h*.45)+'px) scale('+Math.max(.001,Math.abs(y-x)/(edge*(v-u)))+','+(1+lift)+')';
+      const depth=s=>bend?(Math.cos(theta-bend*.5)-Math.cos(theta+bend*(s-.5)))/bend:s*Math.sin(theta);
+      const near=Math.min(x,y)===x?u:v,far=near===u?v:u;
+      const lift=.085*depth(near),rise=.22*h*.085*(depth(far)-depth(near));
+      const scaleX=Math.max(.001,Math.abs(y-x)/(edge*(v-u)));
+      rect.style.transform='matrix('+scaleX+','+rise/(edge*(v-u))+',0,'+(1-lift*.44)+','+Math.min(x,y)+','+(lift*h*.22)+')';
       rect.style.filter='brightness('+(1-.2*Math.sin(angle)**2)+')';
     }
   }
@@ -821,7 +857,7 @@ $('leave').onclick=()=>{if(phase==='ended'||phase==='lost'){home();return}if(pha
     try{if(!matchMedia('(prefers-reduced-motion:reduce)').matches)await scene.animate([{opacity:1},{opacity:.12}],{duration:280,easing:'ease-in'}).finished}
     finally{scene.inert=false;home()}
   })};
-$('again').onclick=()=>phase==='ended'?home():reset();$('restart').onclick=()=>{if(phase!=='ready')return;dialog('Ricominciare il livello?', 'restart');$('panelBody').textContent='Ripartirai dalla prima mossa.';action('Continua',closePanel);action('Riprova',()=>{closePanel();reset()})};
+$('again').onclick=()=>phase==='ended'?home():reset();$('restart').onclick=()=>{if(phase!=='ready')return;dialog('Riparti dalla prima mossa?', 'restart');$('panelBody').textContent=level().title+' · Livello '+(index+1);action('Continua',closePanel);action('Riprova',()=>{closePanel();reset()})};
 new ResizeObserver(()=>{if(!$('scrollMap').hidden&&!$('home').hidden)Archipelago.map()}).observe($('trail'));
 new ResizeObserver(()=>{if(!$('stage').hidden)Voyage.stage()}).observe($('stage'));
 new ResizeObserver(()=>{if(!$('stage').hidden&&Number.isInteger(position)){stand(position);if(guestPosition!=null)placeGuest(guestPosition)}}).observe($('board'));
@@ -854,7 +890,7 @@ document.body.dataset.look=look;
 const interrupted=readAttempt();if(!interrupted)discardAttempt();home();
 if(interrupted){
   dialog('Riprendiamo il sentiero?');
-  $('panelBody').textContent='Livello '+(interrupted.index+1)+' · '+Radura.levels[interrupted.index].title+' · '+(6+interrupted.bonus-interrupted.moves)+' mosse rimaste';
+  $('panelBody').textContent='Livello '+(interrupted.index+1)+' · '+Radura.levels[interrupted.index].title+' · '+(6+interrupted.bonus-interrupted.moves)+(6+interrupted.bonus-interrupted.moves===1?' mossa rimasta':' mosse rimaste');
   action('Al viaggio',()=>{discardAttempt();closePanel()});action('Riprendi',()=>{closePanel();enter(interrupted.index,interrupted)});
   $('panel').addEventListener('close',function onClose(){if(phase==='home')discardAttempt()},{once:true});
 }

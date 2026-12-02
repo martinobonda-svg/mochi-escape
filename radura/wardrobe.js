@@ -145,7 +145,7 @@ const Wardrobe=(()=>{
     const clip=document.createElement('canvas');clip.width=clip.height=256;
     clip.className='fitting-fox';clip.hidden=true;clip.setAttribute('role','img');
     clip.setAttribute('aria-label',fox.alt);fox.after(clip);
-    const brush=clip.getContext('2d');let key='',drag=null,queued=0,images=[],last=-1,warmTimer=0;
+    const brush=clip.getContext('2d');let overview=null,key='',drag=null,queued=0,images=[],last=-1,warmTimer=0;
     const frameIndex=()=>Math.round((((heading%360)+360)%360)*288/360)%288;
     function loadPage(page){
       if(images[page])return;
@@ -157,7 +157,7 @@ const Wardrobe=(()=>{
         clearTimeout(warmTimer);warmTimer=setTimeout(()=>{
           if(owner!==images||!sheet.isConnected)return;
           const center=Math.floor(frameIndex()/32);
-          for(const offset of [1,-1,2,-2,3,-3,4,-4]){
+          for(const offset of [1,-1,2,-2]){
             const adjacent=(center+offset+9)%9;if(!images[adjacent]){loadPage(adjacent);break}
           }
         },110);
@@ -168,8 +168,18 @@ const Wardrobe=(()=>{
       queued=requestAnimationFrame(()=>{
         queued=0;if(!sheet.isConnected)return;
         const frame=frameIndex(),page=Math.floor(frame/32);
+        for(let j=0;j<images.length;j++){
+          const distance=Math.abs(page-j);if(images[j]?.ready&&Math.min(distance,9-distance)>2)delete images[j]
+        }
         loadPage(page);loadPage((page+1)%9);loadPage((page+8)%9);
-        if(!images[page]?.ready||frame===last)return;
+        if(!images[page]?.ready){
+          if(!overview?.naturalWidth)return;
+          const pose=Math.round(frame/4)%72;
+          if(last===-pose-2)return;
+          brush.clearRect(0,0,256,256);brush.drawImage(overview,(pose%12)*160,Math.floor(pose/12)*160,160,160,0,0,256,256);
+          last=-pose-2;clip.dataset.frame=String(pose*4);fox.hidden=true;clip.hidden=false;return
+        }
+        if(frame===last)return;
         const local=frame%32;brush.clearRect(0,0,256,256);
         brush.drawImage(images[page].image,(local%8)*256,Math.floor(local/8)*256,256,256,0,0,256,256);
         last=frame;clip.dataset.frame=String(frame);fox.hidden=true;clip.hidden=false;
@@ -177,7 +187,7 @@ const Wardrobe=(()=>{
     }
     function prepareTurn(){
       const next=[outfit.look,outfit.hat,outfit.neck].join('-');if(next===key)return;
-      clearTimeout(warmTimer);key=next;for(const entry of images)entry?.image.close?.();images=[];last=-1;drag=null;cancelAnimationFrame(animation);
+      clearTimeout(warmTimer);key=next;overview=new Image();overview.onload=draw;overview.src='islands/turns46/'+key+'-overview.webp';for(const entry of images)entry?.image.close?.();images=[];last=-1;drag=null;cancelAnimationFrame(animation);
       const deg=frameIndex()*360/288,mirror=deg>180;fox.src=frame(outfit,Math.min(deg,360-deg)/45,0,512,mirror);
       fox.style.transform=mirror?'scaleX(-1)':'';fox.hidden=false;clip.hidden=true;draw();
     }
@@ -195,18 +205,12 @@ const Wardrobe=(()=>{
     const fitting=sheet.querySelector('.fitting');
     fitting.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0||e.target.closest('button'))return;
-      cancelAnimationFrame(animation);targetHeading=heading;drag={id:e.pointerId,x:e.clientX,span:Math.max(160,clip.clientWidth*1.6)};
+      cancelAnimationFrame(animation);targetHeading=heading;drag={id:e.pointerId,from:heading,origin:e.clientX,x:e.clientX,span:Math.max(160,clip.clientWidth*1.6)};
       fitting.setPointerCapture(e.pointerId);
     };
     fitting.onpointermove=e=>{
       if(drag?.id!==e.pointerId)return;const dx=e.clientX-drag.x;if(!dx)return;
-      targetHeading+=dx*360/drag.span;drag.x=e.clientX;
-      if(!drag.following){drag.following=true;let previous=performance.now();
-        function follow(now){if(!sheet.isConnected)return;const delta=targetHeading-heading,dt=Math.min(64,Math.max(1,now-previous));previous=now;
-          heading+=delta*(1-Math.exp(-dt/33));if(Math.abs(delta)<.16)heading=targetHeading;draw();
-          if(heading!==targetHeading)animation=requestAnimationFrame(follow);else if(drag)drag.following=false}
-        animation=requestAnimationFrame(follow)}
-
+      heading=targetHeading=drag.from+(e.clientX-drag.origin)*360/drag.span;drag.x=e.clientX;draw();
     };
     fitting.onpointerup=fitting.onpointercancel=fitting.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;draw()}};
     function refresh(){
