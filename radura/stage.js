@@ -86,11 +86,14 @@ function portalWalk(canvas,poses,scene,approach,arrival){
   const ctx=canvas.getContext('2d'),dpr=Math.min(devicePixelRatio||1,2);
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.scale(dpr,dpr);
   const smooth=t=>t*t*(3-2*t);
+  let planted=0;
   const draw=ms=>{
     ctx.clearRect(0,0,w,h);
     const crossing=ms>=3220;
     const progress=Math.min(1,Math.max(0,(ms-470)/2750))*(marks.length-1);
     const step=Math.min(marks.length-2,Math.floor(progress)),t=progress-step;
+    const contact=Math.min(marks.length-1,Math.floor(progress+.16));
+    if(contact>planted&&!crossing){planted=contact;Feedback.step(mapRegion===1?'snow':'ground')}
     const [x0,y0]=marks[step],[x1,y1]=marks[step+1];
     // Plant, transfer weight, lift over the riser, then settle on the next tread.
     const transfer=smooth(Math.max(0,Math.min(1,(t-.23)/.58)));
@@ -212,10 +215,11 @@ async function travelRegion(target,toLevel=false){
     const draw=portalWalk(walker,poses,departure,inbound,outbound);
     veil.style.setProperty('--gate-center',(opening.top+opening.height*.54)+'px');
     veil.classList.add('crossing');
-    Feedback.passage(target);
+    if(reduced)Feedback.passage(target);
     if(!reduced){
       const start=performance.now();
-      const tick=now=>{draw(Math.max(0,now-start));if(now-start<4900)footsteps=requestAnimationFrame(tick)};
+      let sounded=false;
+      const tick=now=>{if(!sounded&&now-start>=2100){sounded=true;Feedback.passage(target)}draw(Math.max(0,now-start));if(now-start<4900)footsteps=requestAnimationFrame(tick)};
       footsteps=requestAnimationFrame(tick);
     }
     await pause(reduced?120:4900);
@@ -333,7 +337,7 @@ function reset(resume=null){
     board=resume.board;chosen=resume.chosen;moves=resume.moves;spent=new Set(resume.spent);bonus=resume.bonus;powerUsed=resume.powerUsed;
     lastMove=resume.lastMove?{...resume.lastMove,spent:new Set(resume.lastMove.spent)}:null;
   }
-  hero.classList.remove('walking');orient(1,0);stand(level().start);render();
+  hero.classList.remove('walking');orient(1,0);stand(level().start);render();Voyage.stage();
   $('pieces').hidden=false;$('again').hidden=true;$('hint').hidden=false;$('restart').hidden=false;
   $('message').textContent=level().friend?'Accompagna '+friends[level().friend].name+' al portale.':index===0?'Posa il pezzo singolo e completa la riga per aprire il sentiero.':level().originalIndex===15?'Libera una linea accanto alle radici per scioglierle.':level().originalIndex===35?'Completa due linee sulla crosta di cenere per spezzarla.':level().originalIndex===55?'Libera un loto gemello per farli fiorire tutti.':'';
 }
@@ -347,7 +351,7 @@ async function play(i){
     breaking=false;powerUsed=true;const serial=sequence;phase='moving';render();
     await CompanionMagic.cast(equipped,targets.map(k=>cells[k]),()=>{
       if(serial!==sequence)return;
-      board=nextBoard;Feedback.play('clear');StoryArt.clear(cells,targets);render();
+      Voyage.contact(targets,true);board=nextBoard;Feedback.play('clear');StoryArt.clear(cells,targets);render();
     });
     if(serial===sequence)await resolveMove(serial);return;
   }
@@ -356,7 +360,7 @@ async function play(i){
   const serial=sequence;phase='moving';$('leave').disabled=true;lastMove={board:board.slice(),chosen,spent:new Set(spent),moves};spent.add(chosen);moves++;
   if(spent.size===3)spent.clear();
   for(const k of Radura.fit(board,chosen,i)){delete cells[k].dataset.visual;cells[k].dataset.tile=1;paintTile(cells[k],[1,2,4][chosen])}
-  Voyage.contact([...new Set([...Radura.fit(board,chosen,i),...result.clear])],result.clear.size>0);
+  Voyage.contact([...result.clear],true);
   Feedback.play(result.clear.size?'clear':'place');
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){for(const k of Radura.fit(board,chosen,i))if(!result.clear.has(k))cells[k].animate([{transform:'scale(.82)'},{transform:'scale(1.04)',offset:.65},{transform:'scale(1)'}],{duration:200})}
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
@@ -390,8 +394,9 @@ async function resolveMove(serial){
       const delta=(target-facing+12)%8-4;facing=(facing+Math.sign(delta)*.25+8)%8;
       orient(Math.min(facing,8-facing),0,facing>4);await pause(21);if(sequence!==serial)return;
     }
-    cells[next].style.setProperty('--heading',({1:'90deg','-1':'-90deg',6:'180deg','-6':'0deg'})[d]);cells[next].classList.add('route');stand(next);Feedback.step(mapRegion);Voyage.foot(next);
+    cells[next].style.setProperty('--heading',({1:'90deg','-1':'-90deg',6:'180deg','-6':'0deg'})[d]);cells[next].classList.add('route');stand(next);
     for(let frame=0;frame<8;frame++){
+      if(frame===4)Feedback.step(Voyage.foot(next));
       orient(Math.min(facing,8-facing),frame,facing>4);await pause(32);if(sequence!==serial)return;
     }
   }
@@ -486,7 +491,7 @@ function explainBlocks(types){
 function explainNewBlocks(){explainBlocks([...new Set(board.filter(n=>fieldNotes[n]&&!learned.has(n===8?7:n)))])}
 function enter(i,resume=null,deferNotes=false){
   if(i>complete||!Radura.levels[i])return;
-  mapRegion=Archipelago.at(i);Feedback.landscape(mapRegion,'level');index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars','maple','ember','lagoon'][mapRegion];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();Voyage.stage();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
+  mapRegion=Archipelago.at(i);Feedback.landscape(mapRegion,'level');index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars','maple','ember','lagoon'][mapRegion];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
 }
 function home(){
   Feedback.landscape(mapRegion);

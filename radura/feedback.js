@@ -15,22 +15,43 @@ const Feedback=(()=>{
     }
     if(!prefs.sound)return;
     if(['win','lost','hint','assist'].includes(kind)){accent(kind,region);return}
-    try{
-      audio??=new AudioContext();if(audio.state==='suspended')audio.resume().catch(()=>{});
-      const seconds=kind==='clear'?.21:.11;
-      const buffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*seconds),audio.sampleRate);
-      const samples=buffer.getChannelData(0);
-      for(let i=0;i<samples.length;i++){
-        const t=i/audio.sampleRate;
-        samples[i]=(Math.random()*2-1)*Math.min(1,t/.011)*Math.exp(-t*32);
-      }
-      const tap=audio.createBufferSource(),wood=audio.createBiquadFilter(),gain=audio.createGain();
-      tap.buffer=buffer;wood.type='lowpass';wood.frequency.value=kind==='clear'?1100:670;
-      gain.gain.value=kind==='select'?.09:.18;
-      tap.connect(wood);wood.connect(gain);gain.connect(audio.destination);tap.start();
-      tap.onended=()=>{tap.disconnect();wood.disconnect();gain.disconnect()};
-    }catch{}
+    texture(kind);
   }
+  // Short, cached foley variations share the same audio clock as the foot strike.
+  const buffers=new Map();
+  function texture(kind){
+    if(!prefs.sound||document.hidden)return;prepareSound();if(!audio)return;
+    const variant=Math.floor(Math.random()*4),key=kind+variant;
+    let buffer=buffers.get(key);
+    if(!buffer){
+      const seconds=({snow:.22,leaves:.23,ground:.095,clear:.18,place:.09,invalid:.1,select:.047})[kind]||.09;
+      const rate=audio.sampleRate;buffer=audio.createBuffer(1,Math.ceil(rate*seconds),rate);
+      const data=buffer.getChannelData(0);let low=0,previous=0;
+      for(let i=0;i<data.length;i++){
+        const t=i/rate,x=t/seconds,noise=Math.random()*2-1;
+        low+=.055*(noise-low);
+        const heel=Math.sin(2*Math.PI*(98+variant*6)*t)*Math.exp(-t*48);
+        let sample;
+        if(kind==='leaves'){
+          const crackle=(.12+.88*Math.max(0,Math.sin(t*143+variant)*Math.cos(t*82))**2);
+          sample=(noise-previous)*crackle*.24*Math.sin(x*Math.PI)**.8+heel*.12;
+        }else if(kind==='snow'){
+          const pressure=Math.exp(-((x-.22)**2)/.018)+.57*Math.exp(-((x-.58)**2)/.032);
+          sample=(low*1.25+noise*.095)*pressure+heel*.13;
+        }else{
+          const pitch=({ground:95,select:470,place:225,clear:300,invalid:127})[kind]||195;
+          sample=(Math.sin(2*Math.PI*pitch*t)*.19+Math.sin(2*Math.PI*pitch*1.54*t)*.08+low*.25)*Math.exp(-x*5);
+        }
+        data[i]=sample*Math.min(1,t/.004,(seconds-t)/.012);
+        previous=noise;
+      }
+      buffers.set(key,buffer);
+    }
+    const source=audio.createBufferSource(),gain=audio.createGain();source.buffer=buffer;
+    gain.gain.value=({ground:.33,leaves:.54,snow:.52,select:.27,invalid:.4})[kind]||.52;
+    source.connect(gain);gain.connect(audio.destination);source.onended=()=>{source.disconnect();gain.disconnect()};source.start();
+  }
+
   let scene='home';
   let region=-1,active=0,duck=1,eventId=0;
   const beds=[new Audio(),new Audio()], cue=new Audio(), fading=new WeakMap();
@@ -89,13 +110,7 @@ const Feedback=(()=>{
     }
     action('Fatto',closePanel);
   }
-  function step(region){if(!prefs.sound||document.hidden)return;prepareSound();if(!audio)return;
-    const t=audio.currentTime,src=audio.createBufferSource(),d=.13,buf=audio.createBuffer(1,Math.ceil(audio.sampleRate*d),audio.sampleRate);
-    const samples=buf.getChannelData(0);let last=0;
-    for(let i=0;i<samples.length;i++){last=.70*last+.30*(Math.random()*2-1);const x=i/samples.length;
-      samples[i]=last*Math.sin(Math.PI*x)**2*Math.exp(-3*x)*(region===1?.24:.15)}
-    src.buffer=buf;src.playbackRate.value=.87+.24*Math.random();src.connect(audio.destination);src.start(t);src.onended=()=>src.disconnect();
-  }
+  function step(surface){texture(surface||'ground')}
   document.addEventListener('click',e=>{if(e.target.closest?.('button:not(.cell):not(.piece)'))play('select')},true);
   return {play,step,options,passage,prepareSound,landscape};
 })();
