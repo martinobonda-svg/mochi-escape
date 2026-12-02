@@ -25,15 +25,15 @@ const Wardrobe=(()=>{
   // The ornament is fastened to one ear. Project that same ear through
   // both profiles, hiding the ornament when it turns behind the head.
   function earClip(a,angle,reverse){
-    const yaw=angle*Math.PI/4*(reverse?-1:1),azimuth=yaw+1.00;
+    const yaw=angle*Math.PI/4*(reverse?-1:1),azimuth=yaw+.80;
     const facing=Math.cos(azimuth);
     const x=a.neckX+(reverse?-1:1)*a.w*(.25*Math.cos(yaw)+.075*Math.sin(yaw));
-    return {x,y:a.y+a.h*(.111+.020*(1-facing)),w:a.w*.16*Math.min(1,Math.max(0,facing)*2),h:a.h*.105};
+    return {x,y:a.y+a.h*(.087+.019*(1-facing)),w:a.w*.16*Math.min(1,Math.max(0,facing)*2),h:a.h*.105};
   }
   function lapel(a,angle,reverse,cx,cy,collarWidth){
     const yaw=angle*Math.PI/4*(reverse?-1:1),bearing=yaw+.65;
     const facing=Math.max(0,Math.cos(bearing));
-    return {x:cx+(reverse?-1:1)*Math.sin(bearing)*collarWidth*.41,y:cy+a.h*.031,w:a.w*.103*facing,h:a.h*.063};
+    return {x:cx+(reverse?-1:1)*Math.sin(bearing)*collarWidth*.41,y:cy+a.h*.031,w:a.w*.112*Math.sqrt(facing),h:a.h*.063};
   }
   const uri=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   const texture=r=>'data:image/webp;base64,'+r.texture;
@@ -138,7 +138,7 @@ const Wardrobe=(()=>{
       if(!sheets.has(name)){
         const image=new Image();
         const ready=new Promise((resolve,reject)=>{
-          image.onload=()=>resolve(image);
+          image.onload=()=>image.decode().catch(()=>{}).then(()=>resolve(image));
           image.onerror=()=>{sheets.delete(name);reject(Error('Missing turntable sheet '+name))};
           image.src='islands/turntable/'+name+'.webp';
         });
@@ -155,7 +155,22 @@ const Wardrobe=(()=>{
       const w=image.naturalWidth/cols,h=image.naturalHeight/rows;
       ctx.drawImage(image,(index%cols)*w,Math.floor(index/cols)*h,w,h,...box);
     }
-    async function render(outfit,degrees,pixels,isCurrent){
+    const previews=new Map();
+    function warm(outfit){
+      const ids=[outfit.look,outfit.neck,outfit.hat];
+      for(const key of previews.keys())if(!ids.includes(key))previews.delete(key);
+      return Promise.all(ids.map(id=>{
+        if(id==='none')return null;
+        if(!previews.has(id)){
+          const im=new Image();im.src='islands/turntable/motion-'+id+'.webp';
+          previews.set(id,im.decode().then(()=>im).catch(err=>{previews.delete(id);throw err}));
+        }
+        return previews.get(id);
+      }));
+    }
+    async function render(outfit,degrees,pixels,isCurrent,moving=false){
+      const previewTick=Math.round(degrees*192/360)%192;
+      if(moving)degrees=previewTick*360/192;
       const dense=outfit.look==='classic',frames=dense?768:192;
       const segment=frames/16,quarterView=segment*2;
       const tick=Math.round(degrees*frames/360)%frames,reverse=tick>frames/2;
@@ -168,15 +183,15 @@ const Wardrobe=(()=>{
       const items=[outfit.neck,outfit.hat];
       const bodyCount=dense?segment/2:segment,itemCount=quarterView/2;
       const suffix=dense&&n>=bodyCount?'b':'';
-      const assets=await Promise.all([rear?load(outfit.look+'-back'):load(key+sector+suffix),...items.map(id=>id==='none'?null:load(view===3?id+'-back':id+'-0-'+view+(half%quarterView>=itemCount?'b':'')))]);
+      const assets=moving?await warm(outfit):await Promise.all([rear?load(outfit.look+'-back'):load(key+sector+suffix),...items.map(id=>id==='none'?null:load(view===3?id+'-back':id+'-0-'+view+(half%quarterView>=itemCount?'b':'')))]);
       if(closed||!isCurrent())return false;
       if(canvas.width!==pixels)canvas.width=canvas.height=pixels;
       ctx.setTransform(pixels/100,0,0,pixels/100,0,0);ctx.clearRect(0,0,100,100);
       ctx.save();if(reverse){ctx.translate(100,0);ctx.scale(-1,1)}
       const a=anchor(outfit,angle,reverse),box=[a.x,a.y,a.w,a.h];
-      const body=()=>stamp(assets[0],rear?0:n%bodyCount,rear?1:4,rear?1:bodyCount/4,box);
+      const body=()=>moving?stamp(assets[0],previewTick,16,12,box):stamp(assets[0],rear?0:n%bodyCount,rear?1:4,rear?1:bodyCount/4,box);
       const pick=v=>inter(v[Math.floor(angle)],v[Math.ceil(angle)],angle%1);
-      const accessory=(im,b)=>stamp(im,view===3?0:half%itemCount,view===3?1:4,view===3?1:itemCount/4,b);
+      const accessory=(im,b)=>moving?stamp(im,Math.min(previewTick,192-previewTick),12,9,b):stamp(im,view===3?0:half%itemCount,view===3?1:4,view===3?1:itemCount/4,b);
       const first=Math.min(8,Math.floor(half/segment)),last=Math.min(8,first+1),f=half/segment-first;
       const collar=TAILOR.collars[outfit.look][side];
       const fit=k=>inter(collar[first][k],collar[last][k],f);
@@ -204,6 +219,7 @@ const Wardrobe=(()=>{
         if(clip.w>.1)accessory(assets[2],[clip.x-clip.w/2,clip.y,clip.w,clip.h]);
       }
       ctx.restore();
+      if(moving)return true;
       const local=n%bodyCount;
       const ahead=local>bodyCount*.62?1:local<bodyCount*.38?-1:0;
       if(ahead){
@@ -218,7 +234,7 @@ const Wardrobe=(()=>{
       }
       return true;
     }
-    return {render,dispose(){closed=true;sheets.clear()}};
+    return {render,warm,dispose(){closed=true;sheets.clear();previews.clear()}};
   }
 
   const groups=[['look','Costumi',coats],['hat','Copricapi',hats],['neck','Sciarpe e spille',necks]];
@@ -247,7 +263,7 @@ const Wardrobe=(()=>{
         const pixels=Math.max(384,Math.min(1024,Math.ceil((canvas.hidden?fox:canvas).clientHeight*(devicePixelRatio||1)/32)*32));
         if(renderer){
           try{
-            const drawn=await renderer.render(outfit,angle,pixels,()=>version===revision&&sheet.isConnected);
+            const drawn=await renderer.render(outfit,angle,pixels,()=>version===revision&&sheet.isConnected,Boolean(drag||animation));
             if(drawn){canvas.hidden=false;fox.hidden=true;canvas.dataset.heading=String(angle);continue}
             if(pending||version!==revision||!sheet.isConnected)continue;
           }catch{renderer.dispose();renderer=null;canvas.hidden=true;fox.hidden=false}
@@ -265,7 +281,7 @@ const Wardrobe=(()=>{
       function tick(now){
         if(!sheet.isConnected)return;
         const t=reduced?1:Math.min(1,(now-time)/450);
-        heading=start+delta*t*t*(3-2*t);turnFrame();
+        if(t===1)animation=0;heading=start+delta*t*t*(3-2*t);turnFrame();
         if(t<1)animation=requestAnimationFrame(tick);
       }
       animation=requestAnimationFrame(tick);
@@ -274,7 +290,7 @@ const Wardrobe=(()=>{
     const fitting=sheet.querySelector('.fitting');
     fitting.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0||!(e.target===fox||e.target===canvas))return;
-      cancelAnimationFrame(animation);
+      cancelAnimationFrame(animation);animation=0;
       drag={id:e.pointerId,x:e.clientX,angle:heading,span:Math.max(160,e.target.clientWidth*1.5)};
       fitting.setPointerCapture(e.pointerId);
     };
@@ -284,9 +300,9 @@ const Wardrobe=(()=>{
       heading=drag.angle+(e.clientX-drag.x)*360/drag.span;
       if(!dragFrame)dragFrame=requestAnimationFrame(()=>{dragFrame=0;if(sheet.isConnected)turnFrame()});
     };
-    fitting.onpointerup=fitting.onpointercancel=fitting.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
+    fitting.onpointerup=fitting.onpointercancel=fitting.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;turnFrame()}};
     function refresh(){
-      revision++;const [,label,options]=groups.find(g=>g[0]===active);
+      revision++;renderer?.warm(outfit).catch(()=>{});const [,label,options]=groups.find(g=>g[0]===active);
       turnFrame();description.textContent=groups.map(([key,,values])=>values.find(v=>v[0]===outfit[key])[1]).filter((_,i)=>i===0||outfit[groups[i][0]]!=='none').join(' · ');
       tabs.querySelectorAll('button').forEach(b=>{
         b.hidden=b.dataset.group!=='look'&&outfit.look!=='classic';

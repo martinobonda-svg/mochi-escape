@@ -561,6 +561,14 @@ for(const kind of Object.keys(outcomeTurn)){
 }
 function dialog(title,kind='plain',scene=null){
   $('panel').querySelector('.exit-island')?.remove();
+  $('panel').querySelector('.rescue-pair')?.remove();
+  delete $('panel').dataset.rescue;
+  if((kind==='win'||kind==='lost')&&level().friend){
+    const id=level().friend,pair=document.createElement('div');pair.className='rescue-pair';
+    const lea=new Image(),pal=new Image();lea.src=outfitFrame(1,0);lea.alt='Lea';
+    pal.src=kind==='lost'?'islands/waiting-'+id+'.webp':'assets/'+id+'.webp';pal.alt=friends[id].name;
+    pair.append(lea,pal);$('panelArt').append(pair);$('panel').dataset.rescue=id;
+  }
   delete $('panel').dataset.crossing;
   const region=String(scene?.region??$('stage').dataset.region??0);
   $('panel').dataset.region=region;
@@ -595,7 +603,7 @@ function friendCards(container,inLevel,refresh){
     card.className=inLevel?'friendCard':'friendCard portraitCard';
     card.disabled=inLevel&&(locked||powerUsed);
     card.setAttribute('aria-pressed',String(id===equipped));card.dataset.locked=String(locked);
-    card.innerHTML='<img src="assets/'+id+'.webp" alt=""><span><strong>'+f.name+'</strong><small>'+(locked?'Livello '+f.at:id===equipped?'In squadra':f.ability)+'</small></span>';
+    card.innerHTML='<img src="'+(locked?'islands/waiting-':'assets/')+id+'.webp" alt=""><span><strong>'+f.name+'</strong><small>'+(locked?'Livello '+f.at:id===equipped?'In squadra':f.ability)+'</small></span>';
     card.setAttribute('aria-label',f.name+' · '+(locked?'Da salvare al livello '+f.at:f.ability));
     if(!inLevel){
       if(locked||rescued.has(id)){
@@ -609,7 +617,7 @@ function friendCards(container,inLevel,refresh){
       if(inLevel){equipped=id;save();render();refresh();return}
       dialog(f.name);
       $('panel').classList.add('friendFolio');
-      const portrait=new Image();portrait.src='assets/'+id+'.webp';portrait.alt='';
+      const portrait=new Image();portrait.src=(locked?'islands/waiting-':'assets/')+id+'.webp';portrait.alt='';
       const plate=document.createElement('div');plate.className='folioPortrait';plate.append(portrait);
       const ability=document.createElement('section');ability.className='folioAbility';
       const abilityName=document.createElement('strong');abilityName.textContent=f.ability;
@@ -736,7 +744,7 @@ function abilityActions(inLevel){
   });
 }
 $('album').onclick=()=>tab('mochi');$('homeTab').onclick=()=>tab('home');$('tailorTab').onclick=()=>tab('tailor');$('shopTab').onclick=()=>tab('shop');$('support').onclick=()=>{if(phase==='ready'){breaking=false;collection(true)}};
-$('leave').onclick=()=>{if(phase==='ended'||phase==='lost'){home();return}if(phase!=='ready')return;dialog('Tornare alle isole?', 'leave');const island=new Image();island.className='exit-island';island.alt='';island.src='islands/isle-'+mapRegion+'.webp';$('panelTitle').before(island);$('panelBody').textContent='La partita in corso terminerà. I livelli completati e gli amici salvati resteranno nel tuo viaggio.';action('Continua a giocare',closePanel);action('Torna alle isole',async()=>{
+$('leave').onclick=()=>{if(phase==='ended'||phase==='lost'){home();return}if(phase!=='ready')return;dialog('Lasci il sentiero?', 'leave');$('panelBody').textContent='Lasci questo tentativo. I livelli completati e gli amici salvati restano nel tuo viaggio.';action('Continua a giocare',closePanel);action('Torna alle isole',async()=>{
     closePanel();phase='leaving';const scene=$('stage');scene.inert=true;
     try{if(!matchMedia('(prefers-reduced-motion:reduce)').matches)await scene.animate([{opacity:1},{opacity:.12}],{duration:280,easing:'ease-in'}).finished}
     finally{scene.inert=false;home()}

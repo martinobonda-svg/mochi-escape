@@ -22,10 +22,13 @@ const CompanionMagic=(()=>{
       const visitor=new Image();visitor.src=Wardrobe.companionFrame(id,left?3:5);visitor.alt='';layer.append(visitor);
       visitor.style.cssText='width:'+size+'px;left:'+sx+'px;top:'+sy+'px;transform-origin:50% 86%';
       const pose='translate(-50%,-85%) ';
-      await visitor.animate([{opacity:0,transform:pose+'scale(.82,.66)'},{opacity:1,transform:pose+'scale(1.03,1.04)',offset:.75},{opacity:1,transform:pose+'scale(1)'}],{duration:reduced?1:210,fill:'forwards'}).finished;
-      for(const heading of reduced?[1]:[2.75,2.5,2.25,2,1.75,1.5,1.25,1]){
-        const im=new Image();im.src=Wardrobe.companionFrame(id,left?heading:8-heading);
-        await im.decode();visitor.src=im.src;
+      const side=left?-1:1;
+      await visitor.animate([{opacity:0,transform:pose+'translate('+side*size*.48+'px,8px) scale(.64)'},{opacity:1,transform:pose+'translate('+side*size*.18+'px,-9px) scale(.93)',offset:.48},{opacity:1,transform:pose+'scale(1.04,.96)',offset:.84},{opacity:1,transform:pose+'scale(1)'}],{duration:reduced?1:420,fill:'forwards'}).finished;
+      const turn=await Promise.all((reduced?[1]:[2.75,2.5,2.25,2,1.75,1.5,1.25,1]).map(async heading=>{
+        const im=new Image();im.src=Wardrobe.companionFrame(id,left?heading:8-heading);await im.decode().catch(()=>{});return im;
+      }));
+      for(const im of turn){
+        if(im.naturalWidth)visitor.src=im.src;
         if(!reduced)await new Promise(resolve=>setTimeout(resolve,24));
       }
       visitor.animate([{transform:pose+'rotate(0deg)'},{transform:pose+'rotate('+(left?-6:6)+'deg)',offset:.4},{transform:pose+'rotate(0deg)'}],{duration:reduced?1:260});
