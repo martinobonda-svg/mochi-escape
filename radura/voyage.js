@@ -72,7 +72,7 @@ const Voyage=(()=>{
           if(t>=1&&solid(hit.index))coating[hit.index]=Math.min(1,coating[hit.index]+.18);
           arrivals.splice(j,1);continue;
         }
-        ctx.save();ctx.beginPath();ctx.rect(c.x+2,c.y+2,c.w-4,c.h-4);ctx.clip();
+        ctx.save();ctx.beginPath();ctx.rect(c.x+2,c.y+2,c.w-4,c.h*.17);ctx.clip();
         sprite(c.x+c.w*(patches[c.index].x+.08*Math.sin(t*Math.PI)),c.y+c.h*(.02+.10*t),c.w*.15,patches[c.index].angle+1-t,.8*t);
         ctx.restore();
       }
@@ -93,7 +93,7 @@ const Voyage=(()=>{
         residue.delete(i);
         const load=coating[i];if(load<.01)continue;
         const patch=patches[i],x=c.x+c.w*patch.x,y=c.y+c.h*.12;
-        ctx.save();ctx.beginPath();ctx.rect(c.x+2,c.y+2,c.w-4,c.h-4);ctx.clip();
+        ctx.save();ctx.beginPath();ctx.rect(c.x+2,c.y+2,c.w-4,c.h*.17);ctx.clip();
         if(winter){
           ctx.fillStyle='#bad6ed';ctx.beginPath();ctx.ellipse(x,y,c.w*.24*load,c.h*.065*load,0,0,Math.PI*2);ctx.fill();
           ctx.fillStyle='#fffef6';ctx.beginPath();ctx.ellipse(x,y-c.h*.018*load,c.w*.23*load,c.h*.055*load,0,0,Math.PI*2);ctx.fill();
