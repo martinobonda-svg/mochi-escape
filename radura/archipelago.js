@@ -40,12 +40,10 @@ const Archipelago=(()=>{
           path(tread,'M-16-3Q-10-7 8-7L15-4Q12 0-9 1L-15 0Z','url(#'+stone+')');
         }}
         const iw=Math.min(w*(.54+.035*(i%3)),253),ih=iw*.66;
-        el(g,'image',{href:'islands/'+(i===last?'threshold-isle-':'isle-')+region+'.webp',x:-iw/2,y:-ih*.59,width:iw,height:ih,transform:i%2?'scale(-1 1)':null});
         const remaining=last-i;
-        if(region<regions.length-1&&remaining>=1&&remaining<=3){
-          const count=4-remaining,signSize=iw*(.045+count*.012);
-          for(let n=0;n<count;n++)el(g,'image',{href:'islands/sign-'+(region+1)+'.webp',x:iw*([.24,-.33,.16][n]),y:ih*([-.12,-.06,.02][n]),width:signSize,height:signSize,opacity:.43+count*.12});
-        }
+        const island=region<regions.length-1&&remaining<=3?'crossing-'+region+'-'+(3-remaining):
+          (remaining===0?'threshold-isle-':'isle-')+region;
+        el(g,'image',{href:'islands/'+island+'.webp',x:-iw/2,y:-ih*.59,width:iw,height:ih,transform:i%2?'scale(-1 1)':null});
 
       }
     }

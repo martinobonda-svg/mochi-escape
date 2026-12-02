@@ -145,7 +145,7 @@ const Wardrobe=(()=>{
     const clip=document.createElement('canvas');clip.width=clip.height=256;
     clip.className='fitting-fox';clip.hidden=true;clip.setAttribute('role','img');
     clip.setAttribute('aria-label',fox.alt);fox.after(clip);
-    const brush=clip.getContext('2d');let key='',drag=null,queued=0,images=[],last=-1;
+    const brush=clip.getContext('2d');let key='',drag=null,queued=0,images=[],last=-1,warmTimer=0;
     const frameIndex=()=>Math.round((((heading%360)+360)%360)*288/360)%288;
     function loadPage(page){
       if(images[page])return;
@@ -154,6 +154,13 @@ const Wardrobe=(()=>{
       image.decode().then(()=>createImageBitmap(image)).then(bitmap=>{
         if(images!==owner||!sheet.isConnected){bitmap.close();return}
         owner[page]={image:bitmap,ready:true};draw();
+        clearTimeout(warmTimer);warmTimer=setTimeout(()=>{
+          if(owner!==images||!sheet.isConnected)return;
+          const center=Math.floor(frameIndex()/32);
+          for(const offset of [1,-1,2,-2,3,-3,4,-4]){
+            const adjacent=(center+offset+9)%9;if(!images[adjacent]){loadPage(adjacent);break}
+          }
+        },110);
       }).catch(()=>{if(images===owner)delete owner[page]});
     }
     function draw(){
@@ -170,12 +177,12 @@ const Wardrobe=(()=>{
     }
     function prepareTurn(){
       const next=[outfit.look,outfit.hat,outfit.neck].join('-');if(next===key)return;
-      key=next;for(const entry of images)entry?.image.close?.();images=[];last=-1;drag=null;cancelAnimationFrame(animation);
+      clearTimeout(warmTimer);key=next;for(const entry of images)entry?.image.close?.();images=[];last=-1;drag=null;cancelAnimationFrame(animation);
       const deg=frameIndex()*360/288,mirror=deg>180;fox.src=frame(outfit,Math.min(deg,360-deg)/45,0,512,mirror);
       fox.style.transform=mirror?'scaleX(-1)':'';fox.hidden=false;clip.hidden=true;draw();
     }
     const observer=new MutationObserver(()=>{if(!sheet.isConnected){
-      observer.disconnect();for(const entry of images)entry?.image.close?.();images=[];cancelAnimationFrame(animation);cancelAnimationFrame(queued);
+      clearTimeout(warmTimer);observer.disconnect();for(const entry of images)entry?.image.close?.();images=[];cancelAnimationFrame(animation);cancelAnimationFrame(queued);
     }});observer.observe(root,{childList:true});
     sheet.querySelector('.turntable').onclick=()=>{
       cancelAnimationFrame(animation);const start=performance.now(),from=heading;

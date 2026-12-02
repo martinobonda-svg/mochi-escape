@@ -679,49 +679,46 @@ function friendCards(container,inLevel,refresh){
     const style=getComputedStyle(list),w=list.clientWidth,h=list.clientHeight;
     function sizeSpread(spread){Object.assign(spread.style,{width:w+'px',height:h+'px',padding:style.padding,boxSizing:'border-box',aspectRatio:'auto'})}
     sizeSpread(nextPage);
-    const countBands=12,bandWidth=w*.431/countBands,bands=[];
-    const grip=Math.max(-1,Math.min(1,((start?.y??(list.getBoundingClientRect().top+h/2))-list.getBoundingClientRect().top-h/2)/(h/2)));
-    stack.append(nextPage);
-    for(let i=0;i<countBands;i++){
-      const band=document.createElement('div');band.className='paper-band';
-      band.style.width=(bandWidth+.65)+'px';band.style.zIndex=String(i+1);
-      const faces=[list,nextPage].map((source,n)=>{
-        const page=source.cloneNode(true);page.className='bookSpread leaf-spread';sizeSpread(page);
-        const right=n===0?direction>0:direction<0;
-        const u=(right?i:-(i+1))*bandWidth;page.style.left=-(w/2+u)+'px';
-        band.append(page);return page;
-      });
-      const light=document.createElement('i');light.className='band-light';band.append(light);
-      stack.append(band);bands.push({band,faces,light});
+    const front=list.cloneNode(true),back=nextPage.cloneNode(true);
+    function surface(page){
+      const layer=document.createElement('div'),light=document.createElement('i');
+      layer.className='folio-surface';page.className='bookSpread folio-print';
+      sizeSpread(page);light.className='folio-light';layer.append(page,light);return layer;
     }
-    list.append(stack);
-    turn={stack,nextPage,bands,bandWidth,w,h,grip,next,direction,amount:0};
-    paint(0);
+    const flat=surface(front),flap=surface(back);
+    back.style.transform='scaleX(-1)';
+    nextPage.style.clipPath=direction>0?'inset(0 0 0 50%)':'inset(0 50% 0 0)';
+    stack.append(nextPage,flat,flap);list.append(stack);
+    const grip=(start?.y??(list.getBoundingClientRect().top+h*.76))-list.getBoundingClientRect().top;
+    turn={stack,next,direction,w,h,flat,flap,grip,amount:0};paint(0);
+  }
+  // Clip one continuous printed sheet at the crease. Both faces meet on the same line.
+  function paperPolygon(corners,nx,ny,d,side){
+    const pts=[];
+    for(let i=0;i<corners.length;i++){
+      const a=corners[i],b=corners[(i+1)%corners.length];
+      const da=(a[0]*nx+a[1]*ny-d)*side,db=(b[0]*nx+b[1]*ny-d)*side;
+      if(da>=0)pts.push(a);
+      if((da<0)!==(db<0)){const t=da/(da-db);pts.push([a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])])}
+    }
+    return pts.length<3?'inset(50%)':'polygon('+pts.map(p=>p[0]+'px '+p[1]+'px').join(',')+')';
   }
   function paint(amount){
     if(!turn)return;
-    const {direction,nextPage,bands,bandWidth,w,h,grip}=turn;turn.amount=amount;
-    nextPage.style.clipPath=direction>0?'inset(0 0 0 50%)':'inset(0 50% 0 0)';
-    const curl=Math.sin(Math.PI*amount),bias=(grip>=0?1:-1)*(.25+.2*Math.abs(grip));
-    let top=w/2,bottom=w/2,depth=0;
-    for(let i=0;i<bands.length;i++){
-      const u=(i+.5)/bands.length;
-      const theta=Math.PI*amount+curl*(u-.48)*1.95;
-      // The picked corner arrives before the opposite corner; both share the binding.
-      const dt=direction*bandWidth*Math.cos(theta-bias*curl*u);
-      const db=direction*bandWidth*Math.cos(theta+bias*curl*u);
-      const z=depth+bandWidth*Math.sin(theta);
-      const leftToRight=(dt+db)>=0;
-      const tx=leftToRight?top:top+dt,bx=leftToRight?bottom:bottom+db;
-      const a=Math.max(.006,Math.abs((dt+db)/2)/bandWidth);
-      const dy=(leftToRight?1:-1)*(z-depth)*(.14+grip*.065);
-      const lift=(leftToRight?depth:z)*(.14+grip*.065);
-      const {band,faces,light}=bands[i],back=Math.cos(theta)<0;
-      faces[0].hidden=back;faces[1].hidden=!back;
-      band.style.transform='matrix('+a+','+(-dy/bandWidth)+','+((bx-tx)/h)+',1,'+tx+','+(-lift)+')';
-      light.style.opacity=String(curl*(.06+.32*(1-Math.abs(Math.cos(theta)))));
-      top+=dt;bottom+=db;depth=z;
-    }
+    const {w,h,direction,flat,flap,grip}=turn;turn.amount=amount;
+    const spine=w/2,outer=spine+direction*w*.43,low=h*.075,high=h*.895;
+    const corner=grip<h*.5?low:high,tilt=(corner===low?-1:1)*.43*(1-amount);
+    const nx=direction/Math.hypot(1,tilt),ny=tilt/Math.hypot(1,tilt);
+    const d=nx*(outer-direction*w*.43*amount)+ny*corner;
+    const corners=[[spine,low],[outer,low],[outer,high],[spine,high]];
+    flat.style.clipPath=paperPolygon(corners,nx,ny,d,-1);
+    flap.style.clipPath=paperPolygon(corners,nx,ny,d,1);
+    flap.style.transform='matrix('+[1-2*nx*nx,-2*nx*ny,-2*nx*ny,1-2*ny*ny,2*d*nx,2*d*ny].join(',')+')';
+    const angle=Math.atan2(nx,-ny)*180/Math.PI;
+    const stop=d-(nx*w+ny*h)/2+(Math.abs(nx)*w+Math.abs(ny)*h)/2;
+    const width=3+Math.sin(Math.PI*amount)*w*.085;
+    flat.lastChild.style.background='linear-gradient('+angle+'deg,transparent '+(stop-width)+'px,#6d441f40 '+stop+'px)';
+    flap.lastChild.style.background='linear-gradient('+angle+'deg,#714a2b66 '+stop+'px,#fff1c75c '+(stop+width*.4)+'px,transparent '+(stop+width*1.6)+'px)';
   }
   function settle(commit){
     if(!turn||busy)return;
