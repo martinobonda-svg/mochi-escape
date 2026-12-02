@@ -501,7 +501,7 @@ function home(){
   sequence++;phase='home';endDrag();$('stage').hidden=true;$('home').hidden=false;tab('home');
 }
 function tab(name){
-  Feedback.landscape(mapRegion);
+  Feedback.landscape(mapRegion,name==='home'?'home':'room');
   if($('home').dataset.tab==='home'&&name!=='home')mapBookmark={region:mapRegion,top:$('scrollMap').scrollTop};
   $('home').dataset.tab=name;$('scrollMap').hidden=name!=='home';$('room').hidden=name==='home';
   if(name==='home')$('profileButton').firstChild.src=outfitFrame(1,0);

@@ -1,6 +1,6 @@
 'use strict';
 const Feedback=(()=>{
-  let prefs={sound:true,haptics:true},audio;
+  let prefs={sound:true,haptics:true,music:.38,habitat:.29},audio;
   try{Object.assign(prefs,JSON.parse(localStorage.getItem('pip-feedback-v1')||'{}'))}catch{}
   function prepareSound(){
     if(!prefs.sound)return;
@@ -55,8 +55,14 @@ const Feedback=(()=>{
   let scene='home';
   let region=-1,active=0,duck=1,eventId=0;
   const beds=[new Audio(),new Audio()], cue=new Audio(), fading=new WeakMap();
-  const variant=Array.from({length:6},(_,i)=>(i+2)%3);let passageVariant=-1;
-  beds.forEach(el=>{el.volume=0;el.ontimeupdate=()=>{if(el===beds[active]&&region>=0&&!el.paused&&el.duration-el.currentTime<1.4)startBed(region)};el.onended=()=>{if(el===beds[active]&&region>=0)startBed(region)}});
+  const playlists=[["Enchanted Valley", "The Forest and the Trees", "Village Consort"], ["Frost Waltz", "Skye Cuillin", "Feather Waltz"], ["Dreamy Flashback", "Moonlight Hall", "Enchanted Journey"], ["Cattails", "Errigal", "Thatched Villagers"], ["Folk Round", "Mystery Bazaar", "The Path of the Goblin King"], ["Easy Lemon", "Montauk Point", "Clear Air"], ["Ascending the Vale", "Windswept", "Midsummer Sky"]];
+  const cursors=playlists.map(()=>({variant:0,time:0}));
+  let currentList=-1,passageVariant=-1;
+  beds.forEach(el=>{
+    const advance=()=>{if(el===beds[active]&&currentList>=0&&prefs.sound&&!document.hidden)startBed(currentList,true)};
+    el.ontimeupdate=()=>{if(!el.paused&&el.duration-el.currentTime<1.4)advance()};
+    el.onended=advance;
+  });
   function fade(el,to,ms,after){
     cancelAnimationFrame(fading.get(el));const from=el.volume,start=performance.now();
     function step(now){
@@ -66,26 +72,54 @@ const Feedback=(()=>{
     }
     fading.set(el,requestAnimationFrame(step));
   }
+  const winds=[new Audio(),new Audio()];winds.forEach(el=>{el.loop=true});
+  let windSlot=0,windWorld=-1,inside=false;
+  const windVolume=()=>prefs.habitat*(inside?.38:1)*(.68+.32*duck);
+  function blendWorld(next,interior=false){
+    inside=interior;
+    if(next!==windWorld){
+      const old=winds[windSlot];fade(old,0,1800,()=>old.pause());
+      windWorld=next;windSlot=1-windSlot;
+      const wind=winds[windSlot];cancelAnimationFrame(fading.get(wind));wind.volume=0;
+      if(next<0)return;
+      wind.src='islands/habitat-'+next+'.ogg';
+    }
+    if(next>=0&&prefs.sound&&!document.hidden)fade(winds[windSlot],windVolume(),1600);
+  }
   function sync(){
     if(region<0||document.hidden||!prefs.sound)return;
     const bed=beds[active];if(bed.paused)bed.play().catch(()=>{});
+    const wind=winds[windSlot];if(windWorld>=0&&wind.paused)wind.play().catch(()=>{});
   }
-  function landscape(next,place='home'){const same=scene===place;scene=place;if(same&&next===region){sync();return}startBed(next)}
-  function startBed(next){
-    const old=beds[active];region=next;active=1-active;
-    fade(old,0,1250,()=>old.pause());
-    if(next<0)return;
+  function landscape(next,place='home'){
+    region=next;scene=place;blendWorld(next,place==='room');
+    const list=next<0?-1:place!=='level'?6:next;
+    if(list===currentList){sync();return}
+    startBed(list,false);
+  }
+  function startBed(list,advance){
+    const old=beds[active];
+    if(currentList>=0&&Number.isFinite(old.duration))cursors[currentList].time=old.currentTime;
+    currentList=list;active=1-active;fade(old,0,1100,()=>old.pause());
+    if(list<0)return;
+    const cursor=cursors[list];
+    if(advance){cursor.variant=(cursor.variant+1)%playlists[list].length;cursor.time=0}
     const bed=beds[active];cancelAnimationFrame(fading.get(bed));bed.volume=0;
-    variant[next]=(variant[next]+1)%3;bed.src='islands/'+(scene==='home'?'home':'score-'+next)+(variant[next]?'-'+variant[next]:'')+'.ogg';sync();fade(bed,.32*duck,1450);
+    bed.onloadedmetadata=()=>{
+      if(bed!==beds[active]||currentList!==list)return;
+      if(cursor.time>0&&cursor.time<bed.duration-1.6)bed.currentTime=cursor.time;
+    };
+    bed.src='islands/'+(list===6?'home':'score-'+list)+(cursor.variant?'-'+cursor.variant:'')+'.ogg';
+    sync();fade(bed,prefs.music*duck,1350);
   }
   function accent(kind,target){
     if(!prefs.sound||document.hidden||target<0)return;
     const token=++eventId;
     duck=kind==='hint'?.63:.26;
-    fade(beds[active],.32*duck,320);
+    fade(beds[active],prefs.music*duck,320);fade(winds[windSlot],windVolume(),400);
     function release(){
       if(token!==eventId)return;
-      duck=1;fade(beds[active],.32,1250);
+      duck=1;fade(beds[active],prefs.music,1250);fade(winds[windSlot],windVolume(),1000);
     }
     function begin(){
       if(token!==eventId)return;
@@ -94,12 +128,12 @@ const Feedback=(()=>{
     }
     if(!cue.paused)fade(cue,0,160,begin);else begin();
   }
-  function passage(target){accent('threshold',target)}
+  function passage(target){blendWorld(target);sync();accent('threshold',target)}
   function silence(){
     eventId++;duck=1;
-    for(const el of [...beds,cue]){cancelAnimationFrame(fading.get(el));el.pause();el.volume=0}
+    for(const el of [...beds,...winds,cue]){cancelAnimationFrame(fading.get(el));el.pause();el.volume=0}
   }
-  function resume(){sync();if(prefs.sound&&!document.hidden)fade(beds[active],.32*duck,700)}
+  function resume(){sync();if(prefs.sound&&!document.hidden)fade(winds[windSlot],windVolume(),700);if(prefs.sound&&!document.hidden)fade(beds[active],prefs.music*duck,700)}
   document.addEventListener('pointerdown',sync,{passive:true});
   document.addEventListener('visibilitychange',()=>document.hidden?silence():resume());
   function options(){
@@ -108,6 +142,24 @@ const Feedback=(()=>{
       const btn=document.createElement('button');btn.className='preference';const paint=()=>{btn.textContent=name+' · '+(key==='sound'?(prefs[key]?'attivi':'spenti'):(prefs[key]?'attiva':'spenta'));btn.setAttribute('aria-pressed',String(prefs[key]))};paint();
       btn.onclick=()=>{prefs[key]=!prefs[key];try{localStorage.setItem('pip-feedback-v1',JSON.stringify(prefs))}catch{}if(key==="sound"){if(!prefs.sound)silence();else resume()}paint();if(prefs[key])play(key==='sound'?'select':'place')};$('panelBody').append(btn)
     }
+    for(const [key,caption] of [['music','Musica'],['habitat','Suoni del paesaggio']]){
+      const label=document.createElement('label'),volume=document.createElement('input');
+      label.textContent=caption;volume.type='range';volume.min=0;volume.max=100;volume.value=Math.round(prefs[key]*100);
+      volume.style.width='100%';label.append(volume);$('panelBody').append(label);
+      volume.oninput=()=>{
+        prefs[key]=Number(volume.value)/100;if(!prefs.sound)return;
+        if(key==='music')fade(beds[active],prefs.music*duck,80);else fade(winds[windSlot],windVolume(),80);
+      };
+      volume.onchange=()=>{try{localStorage.setItem('pip-feedback-v1',JSON.stringify(prefs))}catch{}};
+    }
+    action('Crediti musicali',()=>{
+      dialog('Musiche del viaggio');
+      const text=document.createElement('div');text.style.cssText='max-height:46dvh;overflow:auto;text-align:left;font-size:.88em';
+      text.textContent='Kevin MacLeod (incompetech.com) · Creative Commons Attribuzione 4.0 · creativecommons.org/licenses/by/4.0/. Brani convertiti in Ogg, con volume adattato ed estratti per gli eventi.';
+      const places=['Bosco','Neve','Stelle','Aceri','Braci','Laguna','Home'];
+      playlists.forEach((titles,i)=>{const line=document.createElement('p');line.textContent=places[i]+' · '+titles.join(' / ');text.append(line)});
+      $('panelBody').append(text);action('Indietro',options);
+    });
     action('Fatto',closePanel);
   }
   function step(surface){texture(surface||'ground')}
