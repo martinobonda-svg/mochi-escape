@@ -409,3 +409,20 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 #panel[open][data-kind=leave] #panelActions{margin:0}
 .hint-spark{pointer-events:none;position:fixed;z-index:12;color:#fff4af;font-size:30px;text-shadow:0 0 4px #fff,0 0 9px #df9624,0 0 15px #e6ba5e}
 @media(prefers-reduced-motion:no-preference){#board .cell.suggest{animation:hint-beacon 1.4s ease-in-out infinite}@keyframes hint-beacon{50%{box-shadow:inset 0 0 0 3px #fff7c0,inset 0 0 14px #fbd55a,0 0 8px #fff1a7}}}
+
+.turn-stack{clip-path:inset(3% 4% 8% round 3%)}
+.turn-leaf{position:absolute;top:0;width:50%;height:100%;transform-style:preserve-3d}
+.turn-face{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden}
+.turn-face.reverse{transform:rotateY(180deg)}
+#home[data-tab=mochi] .turn-face>.leaf-spread{position:absolute;top:0;width:200%;height:100%;margin:0;filter:none}
+.turn-face::after{content:"";position:absolute;inset:0;background:#705335;opacity:var(--fold-shade,0);pointer-events:none}
+#stage[data-biome=forest] .field::before,#stage[data-biome=forest] .field::after{display:none}.edge-weather .edge-leaf{display:none}
+#home[data-region="0"] .map-air i,#home[data-region="3"] .map-air i{width:15px;height:13px;border-radius:0;background:transparent url(islands/sign-0.webp) center/contain no-repeat}
+#home[data-region="3"] .map-air i{background-image:url(islands/sign-3.webp)}
+@media(prefers-reduced-motion:no-preference){
+#home[data-tab=mochi] #room::before,#home[data-tab=mochi] #room::after{content:"";position:absolute;pointer-events:none;z-index:-1;left:1%;top:0;width:18px;height:22px;background:url(islands/sign-0.webp) center/contain no-repeat;animation:folio-breeze 9s linear infinite}
+#home[data-tab=mochi] #room::after{left:95%;animation-delay:-4s}
+@keyframes folio-breeze{0%{top:0;opacity:0;transform:rotate(-30deg)}15%{opacity:.75}80%{opacity:.68}100%{top:88%;opacity:0;transform:translateX(-4px) rotate(140deg)}}
+}
+
+.fitting-fox[hidden]{display:none!important}.turn-stack{clip-path:inset(5% 7% 12% round 3%)}

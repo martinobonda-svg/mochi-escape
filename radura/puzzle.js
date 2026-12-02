@@ -61,7 +61,7 @@ const Radura=(()=>{
     {"title":"Le sette ninfee","start":7,"exit":33,"initial":[-1,-1,0,0,0,5,-1,0,0,10,10,10,0,10,3,10,0,0,5,3,0,5,2,0,2,4,0,4,0,-1,5,0,6,0,-1,-1],"shapes":[[[0,0]],[[0,0],[0,1]],[[0,0],[1,0],[0,1],[1,1]]],"biome":2,"solution":[[1,20],[0,23],[2,16],[0,28]]},
     {"title":"Isola delle maree","start":29,"exit":9,"initial":[-1,0,0,0,0,-1,-1,5,5,0,10,-1,5,5,0,4,6,0,10,0,0,3,4,10,0,0,0,5,0,0,-1,10,10,0,3,-1],"shapes":[[[0,0]],[[0,0],[1,0],[2,0]],[[0,0],[1,0],[1,1]]],"biome":2,"solution":[[0,33],[1,18],[2,24],[0,1]]},
     {"title":"Baia viola","start":32,"exit":23,"initial":[-1,-1,4,0,-1,-1,0,6,5,0,10,0,0,4,0,10,0,0,10,0,10,5,5,0,0,1,5,3,0,10,-1,-1,0,0,-1,-1],"shapes":[[[0,0]],[[0,0],[1,0]],[[0,0],[1,0],[1,1]]],"biome":2,"solution":[[1,16],[0,28],[2,9],[0,24],[1,28]]},
-    {"title":"Soglia dell’alba","start":24,"exit":2,"initial":[-1,4,0,5,0,-1,0,10,6,0,1,2,4,0,0,3,10,0,10,5,3,0,0,5,0,0,1,0,3,10,-1,10,1,2,0,-1],"shapes":[[[0,0]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[1,1]]],"biome":2,"solution":[[0,34],[1,31],[2,7],[0,25]]},
+    {"title":"Soglia dellâ€™alba","start":24,"exit":2,"initial":[-1,4,0,5,0,-1,0,10,6,0,1,2,4,0,0,3,10,0,10,5,3,0,0,5,0,0,1,0,3,10,-1,10,1,2,0,-1],"shapes":[[[0,0]],[[0,0],[1,0],[2,0]],[[0,0],[0,1],[1,1]]],"biome":2,"solution":[[0,34],[1,31],[2,7],[0,25]]},
     {"title":"Tutti a casa","start":29,"exit":24,"initial":[-1,1,0,5,5,-1,0,0,10,4,5,5,10,0,-1,0,4,1,10,2,1,6,0,0,0,0,2,10,3,0,-1,2,0,0,10,-1],"shapes":[[[0,0]],[[0,0],[0,1],[0,2]],[[0,0],[1,0],[0,1]]],"biome":2,"solution":[[0,22],[1,6],[2,7],[0,25]]}
   ];
   const regions=['Valle degli Aceri','Selva delle Braci','Laguna dei Loti'];
@@ -74,6 +74,30 @@ const Radura=(()=>{
     item.region=regions[item.biome];
     levels.push(item);
   }
+  // Move whole rescue puzzles together with their tested solutions and guest cells.
+  levels.forEach((room,i)=>room.originalIndex=i);
+  // These are the stable room numbers from the original journey.
+  const routes=[
+    [1,3,2,16,17,18,19,21,22,23,24,5],
+    [4,6,8,9,36,37,38,39,40,41,7,42,10],
+    [11,12,14,56,57,58,59,13,60,61,62,15],
+    [25,26,27,28,29,20,30,31,32,33,34,43,44],
+    [45,46,35,47,48,49,51,52,53,54,55,63],
+    [50,64,66,67,68,69,70,71,72,73,65,74,75]
+  ];
+  const chapters=[...originalRegions,...regions],rooms=levels.slice();
+  const names=[
+    'La radura|Tra le felci|La tana di Timo|Passi nel muschio|Il nocciolo|Tre ghiande|La sorgente|La quercia|Il sentiero|Il primo gelo|Brina sul ramo|La soglia del gelo',
+    'Oria fra i larici|Prima neve|Il lago di vetro|La cresta|La morena|Il rifugio|La grotta azzurra|Il ghiacciaio|Vento del nord|Fiocchi leggeri|Il riparo di Nives|Polvere di stelle|La soglia celeste',
+    'La cometa|Luna viola|La costellazione|Il sestante|La Via Lattea|Stelle gemelle|Il telescopio|Il rifugio di Brugo|Luce lontana|Polvere di luna|La stella ambrata|La soglia degli aceri',
+    'Foglie di rame|Ponticello|Ghiande|Il faggio|La castagna|Il rifugio di Lumi|Foglie al vento|Il riccio dorato|Corteccia|Il tramonto|La scintilla|Il ramo annerito|La soglia delle braci',
+    'Il tizzone|Roccia calda|La galleria di Dodo|La fucina|Radici di cenere|Il carbone|Un filo di fumo|Luce nella cenere|La sorgente tiepida|Il canneto|Riflessi verdi|La soglia dei loti',
+    'Il riparo di Ago|Lo stagno|Il guado|Fiori di loto|La cascata|Il salice|Le sette ninfee|Il loto bianco|Acqua chiara|Riflessi di perla|La tana di Riva|Le ultime maree|Il portale di casa'
+  ];
+  levels.length=0;
+  routes.forEach((route,chapter)=>{const titles=names[chapter].split('|');route.forEach((id,n)=>{
+    levels.push(Object.assign(rooms[id-1],{region:chapters[chapter],biome:chapter%3,title:titles[n]}));
+  })});
   const lines=[];
   for(let n=0;n<6;n++){
     lines.push(Array.from({length:6},(_,i)=>6*n+i),Array.from({length:6},(_,i)=>6*i+n));

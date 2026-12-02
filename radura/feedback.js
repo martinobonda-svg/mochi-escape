@@ -2,7 +2,6 @@
 const Feedback=(()=>{
   let prefs={sound:true,haptics:true},audio;
   try{Object.assign(prefs,JSON.parse(localStorage.getItem('pip-feedback-v1')||'{}'))}catch{}
-  const notes={select:[523],place:[440,659],clear:[523,659,880],invalid:[165],win:[523,659,784,1047],lost:[392,311,261]};
   function prepareSound(){
     if(!prefs.sound)return;
     try{
@@ -18,17 +17,24 @@ const Feedback=(()=>{
     if(['win','lost','hint'].includes(kind)){accent(kind,region);return}
     try{
       audio??=new AudioContext();if(audio.state==='suspended')audio.resume().catch(()=>{});
-      for(const [i,hz] of notes[kind].entries()){
-        const start=audio.currentTime+i*.075,osc=audio.createOscillator(),gain=audio.createGain();
-        osc.type=kind==='invalid'?'triangle':'sine';osc.frequency.value=hz;
-        gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(.075,start+.012);gain.gain.exponentialRampToValueAtTime(.0001,start+.19);
-        osc.connect(gain);gain.connect(audio.destination);osc.start(start);osc.stop(start+.2);osc.onended=()=>{osc.disconnect();gain.disconnect()};
+      const seconds=kind==='clear'?.21:.11;
+      const buffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*seconds),audio.sampleRate);
+      const samples=buffer.getChannelData(0);
+      for(let i=0;i<samples.length;i++){
+        const t=i/audio.sampleRate;
+        samples[i]=(Math.random()*2-1)*Math.min(1,t/.011)*Math.exp(-t*32);
       }
+      const tap=audio.createBufferSource(),wood=audio.createBiquadFilter(),gain=audio.createGain();
+      tap.buffer=buffer;wood.type='lowpass';wood.frequency.value=kind==='clear'?1100:670;
+      gain.gain.value=kind==='select'?.09:.18;
+      tap.connect(wood);wood.connect(gain);gain.connect(audio.destination);tap.start();
+      tap.onended=()=>{tap.disconnect();wood.disconnect();gain.disconnect()};
     }catch{}
   }
   let region=-1,active=0,duck=1,eventId=0;
   const beds=[new Audio(),new Audio()], cue=new Audio(), fading=new WeakMap();
-  beds.forEach(el=>{el.loop=true;el.volume=0});
+  const variant=Array.from({length:6},(_,i)=>(i+2)%3);let passageVariant=-1;
+  beds.forEach(el=>{el.volume=0;el.ontimeupdate=()=>{if(el===beds[active]&&region>=0&&!el.paused&&el.duration-el.currentTime<1.4)startBed(region)};el.onended=()=>{if(el===beds[active]&&region>=0)startBed(region)}});
   function fade(el,to,ms,after){
     cancelAnimationFrame(fading.get(el));const from=el.volume,start=performance.now();
     function step(now){
@@ -42,13 +48,13 @@ const Feedback=(()=>{
     if(region<0||document.hidden||!prefs.sound)return;
     const bed=beds[active];if(bed.paused)bed.play().catch(()=>{});
   }
-  function landscape(next){
-    if(next===region){sync();return}
+  function landscape(next){if(next===region){sync();return}startBed(next)}
+  function startBed(next){
     const old=beds[active];region=next;active=1-active;
     fade(old,0,1250,()=>old.pause());
     if(next<0)return;
     const bed=beds[active];cancelAnimationFrame(fading.get(bed));bed.volume=0;
-    bed.src='islands/score-'+next+'.ogg';sync();fade(bed,.49*duck,1450);
+    variant[next]=(variant[next]+1)%3;bed.src='islands/score-'+next+(variant[next]?'-'+variant[next]:'')+'.ogg';sync();fade(bed,.49*duck,1450);
   }
   function accent(kind,target){
     if(!prefs.sound||document.hidden||target<0)return;
@@ -61,7 +67,7 @@ const Feedback=(()=>{
     }
     function begin(){
       if(token!==eventId)return;
-      cue.src='islands/'+kind+'-'+target+'.ogg';cue.volume=.73;
+      const v=kind==='threshold'?(passageVariant=(passageVariant+1)%3):0;cue.src='islands/'+kind+'-'+target+(v?'-'+v:'')+'.ogg';cue.volume=.73;
       cue.onended=cue.onerror=release;cue.play().catch(release);
     }
     if(!cue.paused)fade(cue,0,160,begin);else begin();
