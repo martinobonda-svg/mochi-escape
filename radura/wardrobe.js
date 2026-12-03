@@ -139,87 +139,104 @@ const Wardrobe=(()=>{
     }
     let active='look',heading=45,targetHeading=45,animation=0;
     const sheet=document.createElement('div');sheet.className='atelier';
-    sheet.innerHTML='<div class="fitting"><span class="atelier-arc" aria-hidden="true"></span><img class="fitting-fox" draggable="false" alt="Lea con il completo scelto"><span class="ensemble" aria-live="polite"></span><button class="turntable" type="button" aria-label="Ruota Lea di un quarto di giro">↻ Gira</button></div><div class="rack-tabs" role="group" aria-label="Tipo di decorazione"></div><div class="swatches" role="group" aria-label="Capi disponibili"></div>';
+    sheet.innerHTML='<div class="fitting"><span class="atelier-arc" aria-hidden="true"></span><img class="fitting-fox" draggable="false" alt="Lea con il completo scelto"><span class="ensemble" aria-live="polite"></span><button class="turntable" type="button" aria-label="Ruota Lea di un giro completo">↻ Gira</button></div><div class="rack-tabs" role="group" aria-label="Tipo di decorazione"></div><div class="swatches" role="group" aria-label="Capi disponibili"></div>';
     root.append(sheet);const [fox,description,tabs,items]=['.fitting-fox','.ensemble','.rack-tabs','.swatches'].map(s=>sheet.querySelector(s));
     fox.src=frame(outfit,1,0,384);
     const clip=document.createElement('canvas');clip.width=clip.height=256;
     clip.className='fitting-fox';clip.hidden=true;clip.setAttribute('role','img');
     clip.setAttribute('aria-label',fox.alt);fox.after(clip);
-    const brush=clip.getContext('2d');let overview=null,key='',drag=null,queued=0,images=[],last=-1,warmTimer=0,lastPage=-1;
-    const frameIndex=()=>Math.round((((heading%360)+360)%360)*288/360)%288;
-    function loadPage(page){
-      if(images[page])return;
-      const image=new Image(),owner=images;owner[page]={image,ready:false};
-      image.src='islands/turns46/'+key+'-'+page+'.webp';
-      image.decode().then(()=>image).then(bitmap=>{
-        if(images!==owner||!sheet.isConnected){return}
-        owner[page]={image:bitmap,ready:true};draw();
-        clearTimeout(warmTimer);warmTimer=setTimeout(()=>{
-          if(owner!==images||!sheet.isConnected)return;
-          const center=Math.floor(frameIndex()/32);
-          for(const offset of [1,-1,2,-2]){
-            const adjacent=(center+offset+9)%9;if(!images[adjacent]){loadPage(adjacent);break}
-          }
-        },110);
-      }).catch(()=>{if(images===owner)delete owner[page]});
-    }
-    function draw(){
-      if(!queued)queued=requestAnimationFrame(present);
-    }
-    function present(){
-        queued=0;if(!sheet.isConnected)return;
-        const frame=frameIndex(),page=Math.floor(frame/32);
-        if(page!==lastPage){
-        lastPage=page;
-        for(let j=0;j<images.length;j++){
-          const distance=Math.abs(page-j);if(images[j]?.ready&&Math.min(distance,9-distance)>2)delete images[j]
+    const brush=clip.getContext('2d');
+    // Every look uses decoded artwork; dragging selects exactly one angle and
+    // reversing the gesture returns to the same pixels. A single split at the
+    // cheek lets all eighteen base outfits reuse the same lit wool and clothes.
+    const classic=()=>outfit.look==='classic';
+    const indexAt=(degrees,count)=>((Math.round(degrees*count/360)%count)+count)%count;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    let pages=[],layers=[],count=240,last=-1,key='',drag=null,automatic=null;
+    function present(angle){
+      const f=indexAt(angle,count), page=pages[f>>4];
+      if(!page)return false;
+      if(f!==last){
+        brush.clearRect(0,0,clip.width,clip.height);
+        for(let i=0;i<layers.length;i++){
+          const [x,y,w,h]=layers[i].bounds[f>>4],tile=f%16;
+          brush.drawImage(page[i],tile%4*w,Math.floor(tile/4)*h,w,h,x,y,w,h);
         }
-        // Neighbours are decoded by the idle timer after the selected page.
-        }
-        loadPage(page);
-        if(!images[page]?.ready){
-          if(!overview?.naturalWidth)return;
-          const pose=Math.round(frame/4)%72;
-          if(last===-pose-2)return;
-          brush.clearRect(0,0,256,256);brush.drawImage(overview,(pose%12)*160,Math.floor(pose/12)*160,160,160,0,0,256,256);
-          last=-pose-2;clip.dataset.frame=String(pose*4);fox.hidden=true;clip.hidden=false;return
-        }
-        if(frame===last)return;
-        const local=frame%32;brush.clearRect(0,0,256,256);
-        brush.drawImage(images[page].image,(local%8)*256,Math.floor(local/8)*256,256,256,0,0,256,256);
-        last=frame;clip.dataset.frame=String(frame);fox.hidden=true;clip.hidden=false;
+        clip.dataset.frame=String(f);last=f;
+      }
+      fox.hidden=true;clip.hidden=false;return true;
     }
-    function prepareTurn(){
-      const next=[outfit.look,outfit.hat,outfit.neck].join('-');if(next===key)return;
-      clearTimeout(warmTimer);key=next;overview=new Image();overview.onload=draw;overview.src='islands/turns46/'+key+'-overview.webp';for(const entry of images)entry?.image.close?.();images=[];last=lastPage=-1;drag=null;cancelAnimationFrame(animation);cancelAnimationFrame(queued);queued=0;
-      const deg=frameIndex()*360/288,mirror=deg>180;fox.src=frame(outfit,Math.min(deg,360-deg)/45,0,512,mirror);
-      fox.style.transform=mirror?'scaleX(-1)':'';fox.hidden=false;clip.hidden=true;draw();
+    function wake(){if(!animation)animation=requestAnimationFrame(tick)}
+    function tick(now){
+      animation=0;if(!sheet.isConnected)return;
+      let next=targetHeading;
+      if(automatic){
+        const t=Math.min(1,(now-automatic.start)/automatic.duration);
+        next=automatic.from+360*t*t*(3-2*t);
+        if(t===1)automatic=null;
+      }
+      if(present(next))heading=next;
+      if(automatic)wake();
+    }
+    async function prepareTurn(){
+      const next=[outfit.look,outfit.hat,outfit.neck].join('-');
+      if(next===key)return;
+      const buffer=pages=[];key=next;last=-1;drag=null;automatic=null;
+      cancelAnimationFrame(animation);animation=0;targetHeading=heading;
+      const baseLook=classic();
+      count=baseLook?240:288;clip.width=clip.height=baseLook?384:256;
+      layers=baseLook?['top-'+outfit.hat,'body-'+outfit.neck].map(name=>({name,bounds:FITTING_BOUNDS[name]})):[{name:outfit.look,bounds:COSTUME_BOUNDS[outfit.look]}];
+      clip.dataset.mode='illustrated-turn';
+      const deg=((heading%360)+360)%360,mirror=deg>180;
+      fox.src=frame(outfit,Math.min(deg,360-deg)/45,0,512,mirror);
+      fox.style.transform=mirror?'scaleX(-1)':'';fox.hidden=false;clip.hidden=true;
+      const total=count/16,first=indexAt(heading,count)>>4;
+      const order=[first];
+      for(let d=1;order.length<total;d++){
+        order.push((first+d)%total);
+        if(order.length<total)order.push((first-d+total)%total);
+      }
+      async function loadPage(page){
+        try{
+          const decoded=await Promise.all(layers.map(async layer=>{
+            const im=new Image();im.src='islands/fitting62/'+layer.name+'-'+page+'.webp';
+            await im.decode();return im;
+          }));
+          if(buffer!==pages||!sheet.isConnected)return;
+          buffer[page]=decoded;if(last<0)present(heading);wake();
+        }catch{if(buffer===pages)key='';return}
+      }
+      await Promise.all(order.slice(0,3).map(loadPage));
+      for(const page of order.slice(3)){
+        if(buffer!==pages||!sheet.isConnected)return;
+        await loadPage(page);
+      }
     }
     const observer=new MutationObserver(()=>{if(!sheet.isConnected){
-      clearTimeout(warmTimer);observer.disconnect();for(const entry of images)entry?.image.close?.();images=[];cancelAnimationFrame(animation);cancelAnimationFrame(queued);
+      observer.disconnect();pages=[];cancelAnimationFrame(animation);
     }});observer.observe(root,{childList:true});
     sheet.querySelector('.turntable').onclick=()=>{
-      cancelAnimationFrame(animation);const start=performance.now(),from=heading;
-      function step(now){
-        const t=matchMedia('(prefers-reduced-motion:reduce)').matches?1:Math.min(1,(now-start)/820);
-        heading=targetHeading=from+90*t*t*(3-2*t);cancelAnimationFrame(queued);present();if(t<1)animation=requestAnimationFrame(step);
-      }
-      animation=requestAnimationFrame(step);
+      if(!key)prepareTurn();
+      targetHeading=heading+360;
+      automatic={from:heading,start:performance.now(),duration:reduced.matches?1:3000};wake();
     };
     const fitting=sheet.querySelector('.fitting');
     fitting.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0||e.target.closest('button'))return;
-      cancelAnimationFrame(animation);targetHeading=heading;drag={id:e.pointerId,from:heading,origin:e.clientX,x:e.clientX,span:Math.max(160,(clip.hidden?fox:clip).clientWidth*1.6)};
+      if(!key)prepareTurn();
+      automatic=null;targetHeading=heading;
+      drag={id:e.pointerId,from:heading,origin:e.clientX,span:Math.max(160,(clip.hidden?fox:clip).clientWidth*1.6)};
       fitting.setPointerCapture(e.pointerId);
     };
     fitting.onpointermove=e=>{
-      if(drag?.id!==e.pointerId)return;const dx=e.clientX-drag.x;if(!dx)return;
-      heading=targetHeading=drag.from+(e.clientX-drag.origin)*360/drag.span;drag.x=e.clientX;draw();
+      if(drag?.id!==e.pointerId)return;
+      targetHeading=drag.from+(e.clientX-drag.origin)*360/drag.span;wake();
     };
-    fitting.onpointerup=fitting.onpointercancel=fitting.onlostpointercapture=e=>{if(drag?.id===e.pointerId){
-        if(e.type==='pointerup')heading=targetHeading=drag.from+(e.clientX-drag.origin)*360/drag.span;
-        drag=null;draw()
-      }};
+    fitting.onpointerup=fitting.onpointercancel=fitting.onlostpointercapture=e=>{
+      if(drag?.id!==e.pointerId)return;
+      if(e.type==='pointerup')targetHeading=drag.from+(e.clientX-drag.origin)*360/drag.span;
+      drag=null;wake();
+    };
     function refresh(){
       prepareTurn();const [,label,options]=groups.find(g=>g[0]===active);
       description.textContent=groups.map(([key,,values])=>values.find(v=>v[0]===outfit[key])[1]).filter((_,i)=>i===0||outfit[groups[i][0]]!=='none').join(' · ');
