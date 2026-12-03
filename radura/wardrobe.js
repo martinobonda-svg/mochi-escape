@@ -174,7 +174,7 @@ const Wardrobe=(()=>{
         for(let j=0;j<images.length;j++){
           const distance=Math.abs(page-j);if(images[j]?.ready&&Math.min(distance,9-distance)>2)delete images[j]
         }
-        loadPage((page+1)%9);loadPage((page+8)%9);
+        // Neighbours are decoded by the idle timer after the selected page.
         }
         loadPage(page);
         if(!images[page]?.ready){
@@ -191,7 +191,7 @@ const Wardrobe=(()=>{
     }
     function prepareTurn(){
       const next=[outfit.look,outfit.hat,outfit.neck].join('-');if(next===key)return;
-      clearTimeout(warmTimer);key=next;overview=new Image();overview.onload=draw;overview.src='islands/turns46/'+key+'-overview.webp';for(const entry of images)entry?.image.close?.();images=[];last=lastPage=-1;drag=null;cancelAnimationFrame(animation);
+      clearTimeout(warmTimer);key=next;overview=new Image();overview.onload=draw;overview.src='islands/turns46/'+key+'-overview.webp';for(const entry of images)entry?.image.close?.();images=[];last=lastPage=-1;drag=null;cancelAnimationFrame(animation);cancelAnimationFrame(queued);queued=0;
       const deg=frameIndex()*360/288,mirror=deg>180;fox.src=frame(outfit,Math.min(deg,360-deg)/45,0,512,mirror);
       fox.style.transform=mirror?'scaleX(-1)':'';fox.hidden=false;clip.hidden=true;draw();
     }
@@ -209,14 +209,17 @@ const Wardrobe=(()=>{
     const fitting=sheet.querySelector('.fitting');
     fitting.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0||e.target.closest('button'))return;
-      cancelAnimationFrame(animation);targetHeading=heading;drag={id:e.pointerId,from:heading,origin:e.clientX,x:e.clientX,span:Math.max(160,clip.clientWidth*1.6)};
+      cancelAnimationFrame(animation);targetHeading=heading;drag={id:e.pointerId,from:heading,origin:e.clientX,x:e.clientX,span:Math.max(160,(clip.hidden?fox:clip).clientWidth*1.6)};
       fitting.setPointerCapture(e.pointerId);
     };
     fitting.onpointermove=e=>{
       if(drag?.id!==e.pointerId)return;const dx=e.clientX-drag.x;if(!dx)return;
       heading=targetHeading=drag.from+(e.clientX-drag.origin)*360/drag.span;drag.x=e.clientX;draw();
     };
-    fitting.onpointerup=fitting.onpointercancel=fitting.onlostpointercapture=e=>{if(drag?.id===e.pointerId){drag=null;draw()}};
+    fitting.onpointerup=fitting.onpointercancel=fitting.onlostpointercapture=e=>{if(drag?.id===e.pointerId){
+        if(e.type==='pointerup')heading=targetHeading=drag.from+(e.clientX-drag.origin)*360/drag.span;
+        drag=null;draw()
+      }};
     function refresh(){
       prepareTurn();const [,label,options]=groups.find(g=>g[0]===active);
       description.textContent=groups.map(([key,,values])=>values.find(v=>v[0]===outfit[key])[1]).filter((_,i)=>i===0||outfit[groups[i][0]]!=='none').join(' · ');

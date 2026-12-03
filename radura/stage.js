@@ -730,7 +730,7 @@ function friendCards(container,inLevel,refresh){
   if(inLevel)return;
   let start=null,drag=false,turn=null,busy=false;
   const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let bookFrame=0,pendingFold=0;
+  let bookFrame=0,pendingFold=0,prepared=null;
   function clearTurn(){cancelAnimationFrame(bookFrame);bookFrame=0;
     if(turn){turn.stack.remove();turn=null}
   }
@@ -738,6 +738,13 @@ function friendCards(container,inLevel,refresh){
     if(turn?.next===next)return;
     clearTurn();
     if(next<0||next>=count||next===albumPage)return;
+    if(prepared?.next===next&&prepared.w===list.clientWidth&&prepared.h===list.clientHeight){
+      turn=prepared;prepared=null;list.append(turn.stack);paint(0);return;
+    }
+    prepared=null;
+    turn=buildTurn(next);list.append(turn.stack);paint(0);
+  }
+  function buildTurn(next){
     const direction=Math.sign(next-albumPage),stack=document.createElement('div');
     stack.className='turn-stack';stack.inert=true;stack.setAttribute('aria-hidden','true');
     const nextPage=document.createElement('div');nextPage.className='bookSpread paper-destination';
@@ -780,7 +787,7 @@ function friendCards(container,inLevel,refresh){
       Object.assign(rect.style,{top:'0px',height:h+'px',width:(edge/bandCount+.5)+'px'});
       page.style.top=reverse.style.top='0px';bands.push({rect,page,reverse,u,v});
     }
-    list.append(stack);turn={stack,next,direction,w,h,spine,edge,bands,amount:0};paint(0);
+    return {stack,next,direction,w,h,spine,edge,bands,amount:0};
   }
   function paint(amount){
     if(!turn)return;const {direction,spine,edge,h,bands}=turn;turn.amount=amount;
@@ -791,7 +798,8 @@ function friendCards(container,inLevel,refresh){
     }
     for(const {rect,page,reverse,u,v} of bands){
       const x=coordinate(u),y=coordinate(v),angle=theta+bend*((u+v)/2-.5),front=Math.cos(angle)>=0;
-      page.hidden=!front;reverse.hidden=front;
+      if(page.hidden===front)page.hidden=!front;
+      if(reverse.hidden!==front)reverse.hidden=front;
       
       const depth=s=>bend?(Math.cos(theta-bend*.5)-Math.cos(theta+bend*(s-.5)))/bend:s*Math.sin(theta);
       const near=Math.min(x,y)===x?u:v,far=near===u?v:u;
@@ -832,7 +840,7 @@ function friendCards(container,inLevel,refresh){
     if(!drag)return;
     prepare(albumPage-Math.sign(dx));
     if(turn){
-      pendingFold=reduced()?0:Math.min(.99,Math.abs(dx)/(list.clientWidth*.68));
+      pendingFold=reduced()?0:Math.min(.99,Math.abs(dx)/(turn.w*.68));
       if(!bookFrame)bookFrame=requestAnimationFrame(()=>{bookFrame=0;if(turn)paint(pendingFold)})
     }
   };
@@ -856,6 +864,13 @@ function friendCards(container,inLevel,refresh){
     btn.setAttribute('aria-pressed',String(albumPage===i));btn.onclick=()=>{if(!busy&&i!==albumPage){prepare(i);settle(true)}};nav.append(btn);
   }
   container.prepend(nav);
+  const warm=()=>{
+    if(count===2&&list.isConnected&&list.clientWidth&&!turn&&!start)
+      prepared=buildTurn(1-albumPage);
+  };
+  if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:600});
+  else setTimeout(warm,100);
+
 }
 function powerTargets(id,state,cell){
   const row=Math.floor(cell/6)*6;
