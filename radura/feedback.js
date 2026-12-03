@@ -74,7 +74,7 @@ const Feedback=(()=>{
   }
   const winds=[new Audio(),new Audio()];winds.forEach(el=>{el.loop=true});
   let windSlot=0,windWorld=-1,inside=false;
-  const windVolume=()=>prefs.habitat*(inside?.38:1)*(.68+.32*duck);
+  const windVolume=()=>prefs.habitat*(windWorld===5 ? .32 : 1)*(inside?.38:1)*(.68+.32*duck);
   function blendWorld(next,interior=false){
     inside=interior;
     if(next!==windWorld){

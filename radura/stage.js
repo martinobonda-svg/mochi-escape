@@ -238,7 +238,7 @@ function discardAttempt(){try{localStorage.removeItem(attemptKey)}catch{}}
 function rememberAttempt(){
   if(phase!=='ready')return;
   const previous=lastMove?{...lastMove,spent:[...lastMove.spent]}:null;
-  try{localStorage.setItem(attemptKey,JSON.stringify({roomId:level().originalIndex,index,complete,board,chosen,moves,spent:[...spent],bonus,powerUsed,lastMove:previous}))}catch{}
+  try{localStorage.setItem(attemptKey,JSON.stringify({roomId:level().originalIndex,index,complete,board,chosen,moves,trayOrder,spent:[...spent],bonus,powerUsed,lastMove:previous}))}catch{}
 }
 function readAttempt(){
   try{
@@ -327,7 +327,21 @@ function render(){
   $('leave').disabled=phase==='moving'||phase==='walking';
 
 }
+let trayOrder=[0,1,2],trayLevel=-1;
+function arrangeTray(resume){
+  const valid=Array.isArray(resume?.trayOrder)&&resume.trayOrder.length===3&&
+    [0,1,2].every(id=>resume.trayOrder.includes(id));
+  const orders=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+  if(resume)trayOrder=valid?resume.trayOrder.slice():orders[0];
+  else{
+    const options=orders.filter(order=>index!==trayLevel||order.some((id,i)=>trayOrder[i]!==id));
+    trayOrder=options[Math.floor(Math.random()*options.length)];
+  }
+  trayLevel=index;
+  for(const id of trayOrder)$('pieces').append(buttons[id]);
+}
 function reset(resume=null){
+  arrangeTray(resume);
   sequence++;endDrag();cells.forEach(c=>c.classList.remove('arriving'));lastMove=null;breaking=false;bonus=0;powerUsed=false;guestPosition=level().friendCell??null;
   hero.classList.remove('enterPortal');guest.classList.remove('enterPortal');
   guest.hidden=!level().friend;if(level().friend){guest.src=Wardrobe.companionFrame(level().friend,1);guest.alt=friends[level().friend].name;placeGuest(guestPosition)}
@@ -361,6 +375,12 @@ async function play(i){
   if(spent.size===3)spent.clear();
   for(const k of Radura.fit(board,chosen,i)){delete cells[k].dataset.visual;cells[k].dataset.tile=1;paintTile(cells[k],[1,2,4][chosen])}
   Voyage.contact([...result.clear],true);
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+    const rim=document.createElement('i');rim.className='tray-flurry';rim.ariaHidden='true';
+    rim.style.left=(12+(i%6)*14)+'%';$('pieces').append(rim);
+    const flight=rim.animate([{opacity:0,transform:'translate(6px,-14px) rotate(-20deg)'},{offset:.65,opacity:.95,transform:'translate(0,0) rotate(8deg)'},{opacity:0,transform:'translate(-2px,0) rotate(14deg)'}],{duration:850});
+    flight.onfinish=flight.oncancel=()=>rim.remove()
+  }
   Feedback.play(result.clear.size?'clear':'place');
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){for(const k of Radura.fit(board,chosen,i))if(!result.clear.has(k))cells[k].animate([{transform:'scale(.82)'},{transform:'scale(1.04)',offset:.65},{transform:'scale(1)'}],{duration:200})}
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
@@ -418,6 +438,10 @@ async function resolveMove(serial){
   dialog(index===Radura.levels.length-1?'Il viaggio è completo!':level().friend?friends[level().friend].name+' è al sicuro!':'Via libera!', 'win');
   $('panel').dataset.outcome=$('stage').dataset.biome;
   const recap=document.createElement('p');recap.textContent='Percorso aperto in '+moves+(moves===1?' mossa.':' mosse.')+(earned?' Hai raccolto una gemma.':'');$('panelBody').append(recap);
+  if(level().friend){
+    const pal=friends[level().friend],gift=document.createElement('p');gift.className='rescue-gift';
+    gift.textContent=pal.ability+' · '+pal.description;$('panelBody').prepend(gift)
+  }
   action('Al viaggio',()=>{closePanel();home()});if(index<Radura.levels.length-1)action('Livello '+(index+2),()=>{closePanel();enter(index+1)});
 }
 
@@ -635,7 +659,10 @@ function dialog(title,kind='plain',scene=null){
     if($('panel').dataset.rescue){
       const variant=kind==='lost'?(n===1?2:n):n;
       const art='islands/outcome-'+(region==='0'?'':region+'-')+kind+'-'+variant+'.webp';
-      $('panelArt').querySelector('.rescue-pair img').src=art;
+      const first=$('panelArt').querySelector('.rescue-pair img');
+      if(kind==='win'&&level().friend==='luma'){
+        first.src='islands/oria-freed.webp';first.alt='Lea libera Oria dalla gabbia innevata';first.nextElementSibling.remove();first.parentElement.classList.add('painted-rescue')
+      }else first.src=art;
     }
     if(!scene){
       outcomeTurn[kind]=(n+1)%3;
@@ -656,7 +683,7 @@ function collection(inLevel){
     const summary=document.createElement('p');summary.textContent=Object.values(friends).some(isSaved)?'Scegli un compagno. Puoi usare un potere per tentativo.':'Gli amici salvati ti aiuteranno qui. Trovi Timo al livello '+friends.mochi.at+'.';$('panelBody').append(summary)
   }
   friendCards($('panelBody'),inLevel,()=>collection(inLevel));
-  abilityActions(inLevel);action('Chiudi',closePanel);
+  action('Chiudi',closePanel);
 }
 function friendCards(container,inLevel,refresh){
   const cast=Object.entries(friends).sort((a,b)=>a[1].at-b[1].at);
@@ -666,7 +693,7 @@ function friendCards(container,inLevel,refresh){
   function makeCard([id,f],preview=false){
     const locked=!isSaved(f),card=document.createElement('button');
     card.className=inLevel?'friendCard':'friendCard portraitCard';
-    card.disabled=inLevel&&(locked||powerUsed);
+    card.disabled=inLevel&&locked;
     card.setAttribute('aria-pressed',String(id===equipped));card.dataset.locked=String(locked);
     card.innerHTML='<img src="'+(locked?'islands/waiting-':'assets/')+id+'.webp" alt=""><span><strong>'+f.name+'</strong><small>'+(locked?'Livello '+f.at:id===equipped?'In squadra':f.ability)+'</small></span>';
     card.setAttribute('aria-label',f.name+' · '+(locked?'Da salvare al livello '+f.at:f.ability));
@@ -679,7 +706,10 @@ function friendCards(container,inLevel,refresh){
       if(locked)card.querySelector('small').textContent='Da liberare · Liv. '+f.at;
     }
     card.onclick=()=>{
-      if(inLevel){equipped=id;save();render();refresh();return}
+      if(inLevel){
+        if(!powerUsed){equipped=id;save();render()}
+        showCompanion(id);return
+      }
       dialog(f.name);
       $('panel').classList.add('friendFolio');
       const portrait=new Image();portrait.src=(locked?'islands/waiting-':'assets/')+id+'.webp';portrait.alt='';
@@ -700,7 +730,8 @@ function friendCards(container,inLevel,refresh){
   if(inLevel)return;
   let start=null,drag=false,turn=null,busy=false;
   const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-  function clearTurn(){
+  let bookFrame=0,pendingFold=0;
+  function clearTurn(){cancelAnimationFrame(bookFrame);bookFrame=0;
     if(turn){turn.stack.remove();turn=null}
   }
   function prepare(next){
@@ -741,7 +772,7 @@ function friendCards(container,inLevel,refresh){
     const bands=[],bandCount=16;
     for(let i=0;i<bandCount;i++){
       const rect=document.createElement('div'),page=surface(front.cloneNode(true)),reverse=surface(back.cloneNode(true));
-      rect.className='turn-ribbon';rect.append(page,reverse);stack.append(rect);
+      rect.style.zIndex=String(2+i);rect.className='turn-ribbon';rect.append(page,reverse);stack.append(rect);
       const u=i/bandCount,v=(i+1)/bandCount,source=spine+direction*edge*(direction>0?u:v);
       for(const [layer,x] of [[page,source],[reverse,w-source-edge/bandCount]]){
         Object.assign(layer.style,{left:-x+'px',width:w+'px',height:h+'px',clipPath:paperEdge(layer===page?direction:-direction)});
@@ -761,13 +792,13 @@ function friendCards(container,inLevel,refresh){
     for(const {rect,page,reverse,u,v} of bands){
       const x=coordinate(u),y=coordinate(v),angle=theta+bend*((u+v)/2-.5),front=Math.cos(angle)>=0;
       page.hidden=!front;reverse.hidden=front;
-      rect.style.zIndex=String(2+Math.round(30*u));
+      
       const depth=s=>bend?(Math.cos(theta-bend*.5)-Math.cos(theta+bend*(s-.5)))/bend:s*Math.sin(theta);
       const near=Math.min(x,y)===x?u:v,far=near===u?v:u;
       const lift=.085*depth(near),rise=.22*h*.085*(depth(far)-depth(near));
       const scaleX=Math.max(.001,Math.abs(y-x)/(edge*(v-u)));
       rect.style.transform='matrix('+scaleX+','+rise/(edge*(v-u))+',0,'+(1-lift*.44)+','+Math.min(x,y)+','+(lift*h*.22)+')';
-      rect.style.filter='brightness('+(1-.2*Math.sin(angle)**2)+')';
+      (front?page:reverse).lastElementChild.style.opacity=String(.20*Math.sin(angle)**2);
     }
   }
   function settle(commit){
@@ -800,7 +831,10 @@ function friendCards(container,inLevel,refresh){
     if(!drag&&Math.abs(dx)>9){drag=true}
     if(!drag)return;
     prepare(albumPage-Math.sign(dx));
-    if(turn)paint(reduced()?0:Math.min(.99,Math.abs(dx)/(list.clientWidth*.68)));
+    if(turn){
+      pendingFold=reduced()?0:Math.min(.99,Math.abs(dx)/(list.clientWidth*.68));
+      if(!bookFrame)bookFrame=requestAnimationFrame(()=>{bookFrame=0;if(turn)paint(pendingFold)})
+    }
   };
   function releasePage(e){
     if(start?.id!==e.pointerId)return;
@@ -808,6 +842,7 @@ function friendCards(container,inLevel,refresh){
     if(!drag&&e.pointerType==='touch'&&card&&card.contains(document.elementFromPoint(e.clientX,e.clientY))){
       e.preventDefault();card.click();drag=true;return;
     }
+    if(bookFrame){cancelAnimationFrame(bookFrame);bookFrame=0;if(turn)paint(pendingFold)}
     if(drag)settle(Math.abs(dx)>Math.max(36,list.clientWidth*.16)&&turn?.direction===-Math.sign(dx));
   };
   list.onpointercancel=list.onlostpointercapture=e=>{
@@ -829,13 +864,26 @@ function powerTargets(id,state,cell){
   if(id==='talpa'&&cell%6<5&&state[cell+1]>0)return [cell,cell+1];
   return [cell];
 }
+function showCompanion(id){
+  const f=friends[id];
+  dialog(f.name,'team');
+  const profile=document.createElement('div');profile.className='power-profile';
+  const face=new Image();face.src='assets/'+id+'.webp';face.alt=f.name;
+  const copy=document.createElement('div'),name=document.createElement('strong'),description=document.createElement('p');
+  name.textContent=f.ability;description.textContent=f.description;copy.append(name,description);
+  profile.append(face,copy);$('panelBody').append(profile);
+  abilityActions(true);action('Altri amici',()=>collection(true));action('Chiudi',closePanel)
+}
 function abilityActions(inLevel){
   if(!inLevel||!equipped)return;
   if(powerUsed){const note=document.createElement('p');note.textContent='Aiuto già usato in questo tentativo.';$('panelBody').append(note);return}
   const usable=equipped==='neve'?!!lastMove:equipped==='luma'?spent.size>0:equipped==='riccio'?board.includes(9):true;
   const f=friends[equipped];
-  const detail=document.createElement('p');detail.textContent=usable?f.description:equipped==='riccio'?'Disponibile sui tavolieri con radici.':'Disponibile dopo aver posato un pezzo.';$('panelBody').append(detail);
-  if(!usable)return;
+  if(!usable){
+    const detail=document.createElement('p');detail.className='power-condition';
+    detail.textContent=equipped==='riccio'?'Qui non ci sono radici.':equipped==='luma'?'Posa prima un pezzo: Oria potrà rendertelo disponibile di nuovo.':'Posa prima un pezzo per poter annullare la mossa.';
+    $('panelBody').append(detail);return
+  }
   action('Usa '+f.ability,async()=>{
     if(phase!=='ready'||powerUsed)return;
     if(['bruma','talpa','riccio'].includes(equipped)){

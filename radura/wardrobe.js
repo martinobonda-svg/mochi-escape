@@ -145,7 +145,7 @@ const Wardrobe=(()=>{
     const clip=document.createElement('canvas');clip.width=clip.height=256;
     clip.className='fitting-fox';clip.hidden=true;clip.setAttribute('role','img');
     clip.setAttribute('aria-label',fox.alt);fox.after(clip);
-    const brush=clip.getContext('2d');let overview=null,key='',drag=null,queued=0,images=[],last=-1,warmTimer=0;
+    const brush=clip.getContext('2d');let overview=null,key='',drag=null,queued=0,images=[],last=-1,warmTimer=0,lastPage=-1;
     const frameIndex=()=>Math.round((((heading%360)+360)%360)*288/360)%288;
     function loadPage(page){
       if(images[page])return;
@@ -164,14 +164,19 @@ const Wardrobe=(()=>{
       }).catch(()=>{if(images===owner)delete owner[page]});
     }
     function draw(){
-      if(queued)return;
-      queued=requestAnimationFrame(()=>{
+      if(!queued)queued=requestAnimationFrame(present);
+    }
+    function present(){
         queued=0;if(!sheet.isConnected)return;
         const frame=frameIndex(),page=Math.floor(frame/32);
+        if(page!==lastPage){
+        lastPage=page;
         for(let j=0;j<images.length;j++){
           const distance=Math.abs(page-j);if(images[j]?.ready&&Math.min(distance,9-distance)>2)delete images[j]
         }
-        loadPage(page);loadPage((page+1)%9);loadPage((page+8)%9);
+        loadPage((page+1)%9);loadPage((page+8)%9);
+        }
+        loadPage(page);
         if(!images[page]?.ready){
           if(!overview?.naturalWidth)return;
           const pose=Math.round(frame/4)%72;
@@ -183,11 +188,10 @@ const Wardrobe=(()=>{
         const local=frame%32;brush.clearRect(0,0,256,256);
         brush.drawImage(images[page].image,(local%8)*256,Math.floor(local/8)*256,256,256,0,0,256,256);
         last=frame;clip.dataset.frame=String(frame);fox.hidden=true;clip.hidden=false;
-      });
     }
     function prepareTurn(){
       const next=[outfit.look,outfit.hat,outfit.neck].join('-');if(next===key)return;
-      clearTimeout(warmTimer);key=next;overview=new Image();overview.onload=draw;overview.src='islands/turns46/'+key+'-overview.webp';for(const entry of images)entry?.image.close?.();images=[];last=-1;drag=null;cancelAnimationFrame(animation);
+      clearTimeout(warmTimer);key=next;overview=new Image();overview.onload=draw;overview.src='islands/turns46/'+key+'-overview.webp';for(const entry of images)entry?.image.close?.();images=[];last=lastPage=-1;drag=null;cancelAnimationFrame(animation);
       const deg=frameIndex()*360/288,mirror=deg>180;fox.src=frame(outfit,Math.min(deg,360-deg)/45,0,512,mirror);
       fox.style.transform=mirror?'scaleX(-1)':'';fox.hidden=false;clip.hidden=true;draw();
     }
@@ -198,7 +202,7 @@ const Wardrobe=(()=>{
       cancelAnimationFrame(animation);const start=performance.now(),from=heading;
       function step(now){
         const t=matchMedia('(prefers-reduced-motion:reduce)').matches?1:Math.min(1,(now-start)/820);
-        heading=targetHeading=from+90*t*t*(3-2*t);draw();if(t<1)animation=requestAnimationFrame(step);
+        heading=targetHeading=from+90*t*t*(3-2*t);cancelAnimationFrame(queued);present();if(t<1)animation=requestAnimationFrame(step);
       }
       animation=requestAnimationFrame(step);
     };

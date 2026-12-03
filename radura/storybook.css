@@ -467,3 +467,26 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 #panel[open]:is([data-kind=team],[data-kind=fieldGuide]) #panelBody{color:#4d3929;text-shadow:none}
 #panel[open][data-kind=fieldGuide] .field-note{background:#fff5da;border-radius:14px;padding:.55em;box-shadow:inset 0 0 0 1px #cfb791}
 #panel[open][data-kind=fieldGuide] .note-tile{border:0}
+
+.power-profile{display:flex;align-items:center;gap:12px;padding:12px;text-align:left;background:#fff2d5;border:1px solid #ceb88f;border-radius:20px}
+.power-profile img{width:32%;max-height:120px;object-fit:contain;filter:drop-shadow(0 3px 2px #755b3533)}
+.power-profile strong{font:700 1.15em Georgia;color:#36584f}.power-profile p{margin:.4em 0}.power-condition{font-size:.9em}
+#panel[open][data-rescue] .painted-rescue img:first-child{width:100%;height:100%;margin:0;object-fit:contain}
+.rescue-gift{font-size:.91em;color:#fff4d5}
+#pieces,#message{position:relative}
+#stage[data-biome=snow] :is(#pieces,#message:not(:empty))::after,
+#stage:is([data-biome=forest],[data-biome=maple],[data-biome=stars],[data-biome=ember],[data-biome=lagoon]) :is(#pieces,#message:not(:empty))::after{
+ content:'';pointer-events:none;position:absolute;inset:-5px 8px auto;height:10px;background:var(--rim) left top/20px 10px no-repeat,var(--rim) 85% top/16px 9px no-repeat;z-index:1}
+#stage[data-biome=snow]{--rim:radial-gradient(ellipse at 50% 80%,#fff 30%,#e0f0fb 58%,transparent 68%)}
+#stage[data-biome=forest]{--rim:url(islands/sign-0.webp)}#stage[data-biome=maple]{--rim:url(islands/sign-3.webp)}
+#stage[data-biome=stars]{--rim:url(islands/breeze-2.webp)}#stage[data-biome=ember]{--rim:url(islands/breeze-4.webp)}#stage[data-biome=lagoon]{--rim:url(islands/breeze-5.webp)}
+@media(prefers-reduced-motion:no-preference){
+ #stage .cell.gate::after{animation:gate-breath 3s ease-in-out infinite alternate}
+ @keyframes gate-breath{from{filter:brightness(.98)}to{filter:brightness(1.17) drop-shadow(0 0 2px #ffefb3)}}
+ #home[data-region="5"] .map-air i{width:11px;height:7px;background:radial-gradient(ellipse,#ecffee 5%,#a7f9db80 32%,transparent 70%);animation-duration:9s}
+ .turn-ribbon{will-change:transform}
+}
+
+.folio-light{background:#46341d;opacity:0}
+
+.tray-flurry{position:absolute;top:-5px;width:15px;height:10px;pointer-events:none;background:var(--rim) center/contain no-repeat}
