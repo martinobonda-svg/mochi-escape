@@ -423,7 +423,7 @@ async function resolveMove(serial){
   cells[level().exit].classList.add('arriving');hero.classList.add('enterPortal');
   if(together){placeGuest(level().exit);await pause(250);if(sequence!==serial)return;guest.classList.add('enterPortal')}
   await pause(350);if(sequence!==serial)return;
-  const earned=complete===index;if(earned&&level().friend){rescued.add(level().friend);storeList('mochi-book-reveals',rescued)}if(earned)journeyFrom=index;complete=Math.max(complete,index+1);save();
+  const earned=complete===index;if(earned&&level().friend){rescued.add(level().friend);storeList('mochi-book-reveals',rescued)}if(earned){journeyFrom=index;newIsland=index+1;}complete=Math.max(complete,index+1);save();
   discardAttempt();Feedback.play('win');phase='ended';render();$('again').textContent='Torna al viaggio';$('message').textContent=level().friend?friends[level().friend].name+' è nella collezione!':'Lea ha raggiunto il portale!';$('pieces').hidden=true;$('again').hidden=false;$('restart').hidden=true;
   const nextRegion=Archipelago.at(index+1);
   if(nextRegion>=0&&nextRegion!==Archipelago.at(index)){
@@ -528,6 +528,7 @@ function explainNewBlocks(){
     action('Gioca',()=>{learned.add(guide);storeList('mochi-known-blocks',learned);closePanel();explainNewBlocks()});return
   }
   explainBlocks([...new Set(board.filter(n=>fieldNotes[n]&&!learned.has(n===8?7:n)))])}
+let newIsland=null;
 function enter(i,resume=null,deferNotes=false){
   if(i>complete||!Radura.levels[i])return;
   mapRegion=Archipelago.at(i);Feedback.landscape(mapRegion,'level');index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars','maple','ember','lagoon'][mapRegion];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
@@ -559,7 +560,7 @@ function tab(name){
   const region=Archipelago.regions[mapRegion],focus=arrivalFocus??Math.max(region.first,Math.min(current,region.last));arrivalFocus=null;$('trail').dataset.region=mapRegion;
   Radura.levels.forEach((l,i)=>{if(i<region.first||i>region.last)return;
     const btn=document.createElement('button');btn.className='stop';btn.textContent=i+1;btn.disabled=i>complete;
-    btn.setAttribute('aria-label','Livello '+(i+1)+' · '+l.title);
+    btn.setAttribute('aria-label','Livello '+(i+1)+(btn.disabled?' · Isola da scoprire':' · '+l.title));
     if(i<complete)btn.classList.add('cleared');if(Radura.levels[i+1]?.region!==l.region)btn.classList.add('crossing');
     if(i===focus){btn.classList.add('current');const pip=new Image();pip.src=outfitFrame(1,0);pip.alt='Lea';btn.append(pip)}
     btn.onclick=()=>enter(i);$('trail').append(btn);
@@ -577,6 +578,10 @@ function tab(name){
       sc.scrollTo({top:offset(dest),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
     }else sc.scrollTop=offset(dest);
   }
+}
+function enterPreviewLevel(mode){
+  if(mode==='start')learned.delete('first-piece');
+  enter(mode==='end'?Radura.levels.length-1:0);
 }
 function showProfile(){
   const current=Math.min(complete+1,Radura.levels.length);
@@ -605,7 +610,7 @@ function showProfile(){
   note.textContent=previewMode==='real'?'Il tuo viaggio salvato':'Profilo di prova · Salvataggio personale separato';
   for(const [mode,label] of [['start','Prova il livello 1'],['end','Prova il livello 75'],['real','Apri il mio viaggio']]){
     const b=document.createElement('button');b.className='wood';b.textContent=label;
-    b.onclick=()=>{if(mode===previewMode&&mode!=='real')enter(mode==='end'?Radura.levels.length-1:0);else{if(mode!=='real')localStorage.setItem('mochi-test-target',mode);chooseJourney(mode)}};card.append(b);
+    b.onclick=()=>{if(mode===previewMode&&mode!=='real')enterPreviewLevel(mode);else{if(mode!=='real')localStorage.setItem('mochi-test-target',mode);chooseJourney(mode)}};card.append(b);
   }
   if(previewMode==='real')card.append(reset);$('roomContent').append(card);
 }
@@ -958,4 +963,4 @@ if(interrupted){
   $('panel').addEventListener('close',function onClose(){if(phase==='home')discardAttempt()},{once:true});
 }
 
-if(previewMode!=='real'&&localStorage.getItem('mochi-test-target')===previewMode){localStorage.removeItem('mochi-test-target');closePanel();enter(previewMode==='end'?Radura.levels.length-1:0)}
+if(previewMode!=='real'&&localStorage.getItem('mochi-test-target')===previewMode){localStorage.removeItem('mochi-test-target');closePanel();enterPreviewLevel(previewMode)}

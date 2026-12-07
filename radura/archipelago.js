@@ -43,7 +43,14 @@ const Archipelago=(()=>{
         const remaining=last-i;
         const island=region<regions.length-1&&remaining<=3?'crossing-'+region+'-'+(3-remaining):
           (remaining===0?'threshold-isle-':'isle-')+region;
-        el(g,'image',{href:'islands/'+island+'.webp',x:-iw/2,y:-ih*.59,width:iw,height:ih,transform:i%2?'scale(-1 1)':null});
+        const hidden=i>complete;
+        const art=hidden?'undiscovered':island;
+        el(g,'image',{href:'islands/'+art+'.webp',x:-iw/2,y:-ih*.59,width:iw,height:ih,transform:i%2?'scale(-1 1)':null});
+        if(!hidden && i===newIsland){
+          const veil=el(g,'image',{href:'islands/undiscovered.webp',x:-iw/2,y:-ih*.59,width:iw,height:ih,class:'island-reveal'});
+          veil.addEventListener('animationend',()=>veil.remove(),{once:true});
+          newIsland=null;
+        }
 
       }
     }
@@ -67,7 +74,11 @@ const Archipelago=(()=>{
 
   function guide(){
     dialog('Atlante del viaggio');
-    regions.forEach((r,i)=>{const b=document.createElement('button');b.className='atlas-row';b.innerHTML='<img src="islands/isle-'+i+'.webp" alt=""><span><strong>'+r.name+'</strong><small>Livelli '+(r.first+1)+'–'+(r.last+1)+'</small></span>';b.disabled=r.first>complete;b.onclick=()=>{closePanel();if(i!==mapRegion)travelRegion(i)};document.getElementById('panelBody').append(b)});
+    regions.forEach((r,i)=>{const b=document.createElement('button');b.className='atlas-row';b.disabled=r.first>complete;
+      const image=document.createElement('img');image.alt='';image.src='islands/'+(b.disabled?'undiscovered':'isle-'+i)+'.webp';
+      const text=document.createElement('span'),name=document.createElement('strong'),range=document.createElement('small');
+      name.textContent=b.disabled?'Terra inesplorata':r.name;range.textContent='Livelli '+(r.first+1)+'\u2013'+(r.last+1);
+      text.append(name,range);b.append(image,text);b.onclick=()=>{closePanel();if(i!==mapRegion)travelRegion(i)};document.getElementById('panelBody').append(b)});
     action('Chiudi',closePanel);
   }
 

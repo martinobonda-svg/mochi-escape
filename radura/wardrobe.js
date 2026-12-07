@@ -157,12 +157,14 @@ const Wardrobe=(()=>{
       const f=indexAt(angle,count), page=pages[f>>4];
       if(!page)return false;
       if(f!==last){
+        const size=count===240?384:256;
+        if(clip.width!==size)clip.width=clip.height=size;
         brush.clearRect(0,0,clip.width,clip.height);
         for(let i=0;i<layers.length;i++){
           const [x,y,w,h]=layers[i].bounds[f>>4],tile=f%16;
           brush.drawImage(page[i],tile%4*w,Math.floor(tile/4)*h,w,h,x,y,w,h);
         }
-        clip.dataset.frame=String(f);last=f;
+        clip.dataset.frame=String(f);clip.dataset.outfit=key;last=f;
       }
       fox.hidden=true;clip.hidden=false;return true;
     }
@@ -184,12 +186,9 @@ const Wardrobe=(()=>{
       const buffer=pages=[];key=next;last=-1;drag=null;automatic=null;
       cancelAnimationFrame(animation);animation=0;targetHeading=heading;
       const baseLook=classic();
-      count=baseLook?240:288;clip.width=clip.height=baseLook?384:256;
+      count=baseLook?240:288;
       layers=baseLook?['top-'+outfit.hat,'body-'+outfit.neck].map(name=>({name,bounds:FITTING_BOUNDS[name]})):[{name:outfit.look,bounds:COSTUME_BOUNDS[outfit.look]}];
       clip.dataset.mode='illustrated-turn';
-      const deg=((heading%360)+360)%360,mirror=deg>180;
-      fox.src=frame(outfit,Math.min(deg,360-deg)/45,0,512,mirror);
-      fox.style.transform=mirror?'scaleX(-1)':'';fox.hidden=false;clip.hidden=true;
       const total=count/16,first=indexAt(heading,count)>>4;
       const order=[first];
       for(let d=1;order.length<total;d++){

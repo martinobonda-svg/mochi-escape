@@ -74,14 +74,15 @@ const Feedback=(()=>{
   }
   const winds=[new Audio(),new Audio()];winds.forEach(el=>{el.loop=true});
   let windSlot=0,windWorld=-1,inside=false;
-  const windVolume=()=>prefs.habitat*(windWorld===5 ? .32 : 1)*(inside?.38:1)*(.68+.32*duck);
+  const musicVolume=()=>.52*prefs.music;
+  const windVolume=()=>.12*prefs.habitat*(windWorld===5 ? .32 : 1)*(inside?.38:1)*(.68+.32*duck);
   function blendWorld(next,interior=false){
     inside=interior;
     if(next!==windWorld){
       const old=winds[windSlot];fade(old,0,1800,()=>old.pause());
       windWorld=next;windSlot=1-windSlot;
       const wind=winds[windSlot];cancelAnimationFrame(fading.get(wind));wind.volume=0;
-      if(next<0)return;
+      if(next<0){wind.pause();return}
       wind.src='islands/habitat-'+next+'.ogg';
     }
     if(next>=0&&prefs.sound&&!document.hidden)fade(winds[windSlot],windVolume(),1600);
@@ -110,20 +111,20 @@ const Feedback=(()=>{
       if(cursor.time>0&&cursor.time<bed.duration-1.6)bed.currentTime=cursor.time;
     };
     bed.src='islands/'+(list===6?'home':'score-'+list)+(cursor.variant?'-'+cursor.variant:'')+'.ogg';
-    sync();fade(bed,prefs.music*duck,1350);
+    sync();fade(bed,musicVolume()*duck,1350);
   }
   function accent(kind,target){
     if(!prefs.sound||document.hidden||target<0)return;
     const token=++eventId;
     duck=kind==='hint'?.63:.26;
-    fade(beds[active],prefs.music*duck,320);fade(winds[windSlot],windVolume(),400);
+    fade(beds[active],musicVolume()*duck,320);fade(winds[windSlot],windVolume(),400);
     function release(){
       if(token!==eventId)return;
-      duck=1;fade(beds[active],prefs.music,1250);fade(winds[windSlot],windVolume(),1000);
+      duck=1;fade(beds[active],musicVolume(),1250);fade(winds[windSlot],windVolume(),1000);
     }
     function begin(){
       if(token!==eventId)return;
-      const v=kind==='threshold'?(passageVariant=(passageVariant+1)%3):0;cue.src='islands/'+kind+'-'+target+(v?'-'+v:'')+'.ogg';cue.volume=.48;
+      const v=kind==='threshold'?(passageVariant=(passageVariant+1)%3):0;cue.src='islands/'+kind+'-'+target+(v?'-'+v:'')+'.ogg';cue.volume=musicVolume()*.82;
       cue.onended=cue.onerror=release;cue.play().catch(release);
     }
     if(!cue.paused)fade(cue,0,160,begin);else begin();
@@ -133,7 +134,7 @@ const Feedback=(()=>{
     eventId++;duck=1;
     for(const el of [...beds,...winds,cue]){cancelAnimationFrame(fading.get(el));el.pause();el.volume=0}
   }
-  function resume(){sync();if(prefs.sound&&!document.hidden)fade(winds[windSlot],windVolume(),700);if(prefs.sound&&!document.hidden)fade(beds[active],prefs.music*duck,700)}
+  function resume(){sync();if(prefs.sound&&!document.hidden)fade(winds[windSlot],windVolume(),700);if(prefs.sound&&!document.hidden)fade(beds[active],musicVolume()*duck,700)}
   document.addEventListener('pointerdown',sync,{passive:true});
   document.addEventListener('visibilitychange',()=>document.hidden?silence():resume());
   function options(){
@@ -148,7 +149,7 @@ const Feedback=(()=>{
       volume.style.width='100%';label.append(volume);$('panelBody').append(label);
       volume.oninput=()=>{
         prefs[key]=Number(volume.value)/100;if(!prefs.sound)return;
-        if(key==='music')fade(beds[active],prefs.music*duck,80);else fade(winds[windSlot],windVolume(),80);
+        if(key==='music')fade(beds[active],musicVolume()*duck,80);else fade(winds[windSlot],windVolume(),80);
       };
       volume.onchange=()=>{try{localStorage.setItem('pip-feedback-v1',JSON.stringify(prefs))}catch{}};
     }
