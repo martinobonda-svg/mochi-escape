@@ -570,7 +570,7 @@ function tab(name){
   {
     if($('scrollMap').hidden||Number($('trail').dataset.region)!==mapRegion)return;
     const sc=$('scrollMap'),pins=$('trail').querySelectorAll('.stop'),dest=focus;
-    const pin=i=>pins[i-region.first],offset=i=>pin(i).offsetTop-sc.clientHeight*.58;
+    const pin=i=>pins[i-region.first],offset=i=>pin(i).offsetTop-sc.clientHeight*.74;
     if(!pin(dest))return;
     const from=journeyFrom;journeyFrom=null;
     if(from!=null&&from>=region.first&&from<=region.last&&dest!==from){

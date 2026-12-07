@@ -1,4 +1,79 @@
 'use strict';
+/* One mesh and one fixed material atlas. A turn only changes the camera. */
+function createLeaSurface(canvas){
+  const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true});
+  if(!gl)return null;
+  const uvPrecision=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision?'highp':'mediump';
+  const vs=`attribute vec3 p,n;attribute float ao;attribute vec2 uv;uniform vec2 camera;
+    varying ${uvPrecision} vec2 tex;varying mediump float shade;
+    void main(){
+      vec2 local=vec2(p.x-183.,p.z);
+      float depth=dot(local,vec2(-camera.y,camera.x));
+      gl_Position=vec4(dot(local,camera)/266.,(231.-p.y-.038*depth)/266.,-depth/350.,1.);
+      vec3 normal=normalize(vec3(dot(n.xz,camera),n.y,dot(n.xz,vec2(-camera.y,camera.x))));
+
+      float light=dot(normal,normalize(vec3(-.48,-.64,.60)));
+      float bounce=max(0.,dot(normal,normalize(vec3(.65,.3,.45))));
+      shade=.64+.46*max(0.,light)+.13*bounce+.06*(1.-abs(normal.z));
+      if(p.y>260. && p.y<295.)shade*=.87+.13*smoothstep(260.,295.,p.y);
+      shade*=ao;tex=uv;
+    }`;
+  const fs=`precision mediump float;uniform sampler2D material;varying ${uvPrecision} vec2 tex;varying float shade;
+    void main(){gl_FragColor=vec4(texture2D(material,tex).rgb*shade,1.);}`;
+  function compile(type,src){
+    const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;
+  }
+  const prog=gl.createProgram();
+  gl.attachShader(prog,compile(gl.VERTEX_SHADER,vs));gl.attachShader(prog,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS))return null;
+  gl.useProgram(prog);
+  const camera=gl.getUniformLocation(prog,'camera'),vb=gl.createBuffer(),ib=gl.createBuffer(),texture=gl.createTexture();
+  gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);
+  for(const [name,size,offset] of [['p',3,0],['n',3,12],['uv',2,24],['ao',1,32]]){
+    const loc=gl.getAttribLocation(prog,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,size,gl.FLOAT,false,36,offset);
+  }
+  gl.enable(gl.DEPTH_TEST);
+  let pending=null,active=[],disposed=false,token=0;
+  async function prepare(){
+    const data=await new Promise((ok,fail)=>{
+      const s=document.createElement('script');
+      s.onload=()=>{const v=s.leaSurface;s.remove();ok(v)};s.onerror=()=>{s.remove();fail(Error('Modello di Lea'))};
+      s.src='islands/atelier64/lea.js';document.head.append(s);
+    });
+    const im=new Image();im.src='data:image/webp;base64,'+data[2];await im.decode();
+    if(disposed||gl.isContextLost())throw Error('WebGL');
+    const bytes=str=>Uint8Array.from(atob(str),ch=>ch.charCodeAt(0));
+    gl.bufferData(gl.ARRAY_BUFFER,bytes(data[0]),gl.STATIC_DRAW);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,bytes(data[1]),gl.STATIC_DRAW);
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    let material=im;
+    const maxSize=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    if(Math.max(im.width,im.height)>maxSize){
+      material=document.createElement('canvas');const ratio=maxSize/Math.max(im.width,im.height);
+      material.width=im.width*ratio;material.height=im.height*ratio;
+      material.getContext('2d').drawImage(im,0,0,material.width,material.height);
+    }
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,material);gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    return data[3];
+  }
+  async function load(key){
+    const id=++token;
+    pending??=prepare().catch(e=>{pending=null;throw e});
+    const ranges=await pending;if(id!==token||disposed)return false;
+    const [look,hat,neck]=key.split('-');active=(look==='classic'?['base',['rose','knit','lagoon'].includes(neck)?'arms-scarf':'arms-free',hat,neck]:['bare','arms-free',look]).filter(k=>ranges[k]).map(k=>ranges[k]);return true;
+  }
+  function draw(deg){
+    if(!active.length||disposed||gl.isContextLost())return false;
+    const t=deg*Math.PI/180;gl.uniform2f(camera,Math.cos(t),Math.sin(t));
+    gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    for(const [start,count] of active)gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,start*2);return true;
+  }
+  return {load,draw,cancel(){token++;active=[]},dispose(){disposed=true;token++;gl.getExtension('WEBGL_lose_context')?.loseContext()}};
+}
+
+
+'use strict';
 const Wardrobe=(()=>{
   const coats=[['classic','Lea'],['honey','Custode del miele'],['moon','Falena lunare'],['copper','Aviatrice di Rame'],['silver','Cavaliere di brina'],['umber','Cercaghiande'],['dawn','Rosa selvatica'],['aurora','Cartografa Aurora']];
   const hats=[['none','Orecchie libere'],['leaf','Foglia del bosco'],['flower','Fiore di prato']];
@@ -141,7 +216,7 @@ const Wardrobe=(()=>{
     const sheet=document.createElement('div');sheet.className='atelier';
     sheet.innerHTML='<div class="fitting"><span class="atelier-arc" aria-hidden="true"></span><img class="fitting-fox" draggable="false" alt="Lea con il completo scelto"><span class="ensemble" aria-live="polite"></span><button class="turntable" type="button" aria-label="Ruota Lea di un giro completo">↻ Gira</button></div><div class="rack-tabs" role="group" aria-label="Tipo di decorazione"></div><div class="swatches" role="group" aria-label="Capi disponibili"></div>';
     root.append(sheet);const [fox,description,tabs,items]=['.fitting-fox','.ensemble','.rack-tabs','.swatches'].map(s=>sheet.querySelector(s));
-    fox.src=frame(outfit,1,0,384);
+    fox.hidden=true;
     const clip=document.createElement('canvas');clip.width=clip.height=256;
     clip.className='fitting-fox';clip.hidden=true;clip.setAttribute('role','img');
     clip.setAttribute('aria-label',fox.alt);fox.after(clip);
@@ -153,7 +228,22 @@ const Wardrobe=(()=>{
     const indexAt=(degrees,count)=>((Math.round(degrees*count/360)%count)+count)%count;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     let pages=[],layers=[],count=240,last=-1,key='',drag=null,automatic=null;
+    const modelCanvas=document.createElement('canvas');
+    const size=Math.max(384,Math.min(960,Math.ceil(clip.clientWidth*devicePixelRatio)||640));
+    modelCanvas.width=modelCanvas.height=size;
+    let surface=null,readyModel='',failed=false;
+    try{surface=createLeaSurface(modelCanvas)}catch{failed=true}
+    modelCanvas.addEventListener('webglcontextlost',()=>{
+      readyModel='';failed=true;key='';if(sheet.isConnected)prepareTurn();
+    });
     function present(angle){
+      if(readyModel && readyModel===key && surface.draw(angle)){
+        if(clip.width!==size)clip.width=clip.height=size;
+        brush.clearRect(0,0,size,size);
+        brush.drawImage(modelCanvas,0,0);
+        clip.dataset.frame=String(indexAt(angle,3600));clip.dataset.outfit=key;
+        clip.dataset.mode='model-3d';fox.hidden=true;clip.hidden=false;return true;
+      }
       const f=indexAt(angle,count), page=pages[f>>4];
       if(!page)return false;
       if(f!==last){
@@ -185,6 +275,14 @@ const Wardrobe=(()=>{
       if(next===key)return;
       const buffer=pages=[];key=next;last=-1;drag=null;automatic=null;
       cancelAnimationFrame(animation);animation=0;targetHeading=heading;
+      readyModel='';
+      if(surface&&!failed){
+        try{
+          const ok=await surface.load(next);
+          if(buffer!==pages||!sheet.isConnected)return;
+          if(ok){readyModel=next;present(heading);wake();return}
+        }catch{if(buffer!==pages)return;failed=true}
+      }
       const baseLook=classic();
       count=baseLook?240:288;
       layers=baseLook?['top-'+outfit.hat,'body-'+outfit.neck].map(name=>({name,bounds:FITTING_BOUNDS[name]})):[{name:outfit.look,bounds:COSTUME_BOUNDS[outfit.look]}];
@@ -212,7 +310,7 @@ const Wardrobe=(()=>{
       }
     }
     const observer=new MutationObserver(()=>{if(!sheet.isConnected){
-      observer.disconnect();pages=[];cancelAnimationFrame(animation);
+      observer.disconnect();pages=[];surface?.dispose();cancelAnimationFrame(animation);
     }});observer.observe(root,{childList:true});
     sheet.querySelector('.turntable').onclick=()=>{
       if(!key)prepareTurn();

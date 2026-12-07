@@ -21,7 +21,7 @@ const Archipelago=(()=>{
     host.style.height=length+'px';
     const point=i=>({x:w*.5+Math.sin(i*1.18-.65)*Math.min(w*.225,126),y:margin+(last-i)*spacing});
     stops.forEach((btn,i)=>{const p=point(first+i);btn.style.left=p.x+'px';btn.style.top=p.y+'px'});
-    host.querySelectorAll('.map-band,.map-gate').forEach(n=>n.remove());
+    host.querySelectorAll('.map-band,.map-gate,.travel-mist').forEach(n=>n.remove());
 
     // Everything that can be tapped or walked upon lives in the same native scroll surface.
     for(let high=last;high>=first;high-=5){
@@ -35,7 +35,7 @@ const Archipelago=(()=>{
         const p=point(i),g=el(svg,'g',{transform:'translate('+p.x+' '+(p.y-top)+')','data-island':i}),region=at(i);
         if(i<last){const next=point(i+1);for(let j=9;j>=1;j--){
           const t=j/10,x=(next.x-p.x)*t*t*(3-2*t),y=-spacing*t;
-          const tread=el(g,'g',{transform:'translate('+x+' '+y+') rotate('+Math.sin(i*4+j)*3+')'});
+          const tread=el(g,'g',{opacity:i<complete?1:i===complete?Math.pow(1-t,1.4):.045,transform:'translate('+x+' '+y+') rotate('+Math.sin(i*4+j)*3+')'});
           path(tread,'M-14-3Q-8-7 9-6L15-3 14 2Q3 6-10 5L-16 2Z','#978572');
           path(tread,'M-16-3Q-10-7 8-7L15-4Q12 0-9 1L-15 0Z','url(#'+stone+')');
         }}
@@ -44,15 +44,19 @@ const Archipelago=(()=>{
         const island=region<regions.length-1&&remaining<=3?'crossing-'+region+'-'+(3-remaining):
           (remaining===0?'threshold-isle-':'isle-')+region;
         const hidden=i>complete;
-        const art=hidden?'undiscovered':island;
-        el(g,'image',{href:'islands/'+art+'.webp',x:-iw/2,y:-ih*.59,width:iw,height:ih,transform:i%2?'scale(-1 1)':null});
-        if(!hidden && i===newIsland){
-          const veil=el(g,'image',{href:'islands/undiscovered.webp',x:-iw/2,y:-ih*.59,width:iw,height:ih,class:'island-reveal'});
-          veil.addEventListener('animationend',()=>veil.remove(),{once:true});
-          newIsland=null;
-        }
+        if(!hidden)el(g,'image',{href:'islands/'+island+'.webp',x:-iw/2,y:-ih*.59,width:iw,height:ih,transform:i%2?'scale(-1 1)':null});
 
       }
+    }
+    if(complete>=first && complete<=last && (complete<last || newIsland===complete)){
+      const fog=document.createElement('div');fog.className='travel-mist';fog.ariaHidden='true';
+      const edge=point(complete).y-42;
+      fog.style.height=(edge+spacing)+'px';fog.style.top=-spacing+'px';host.append(fog);
+      if(newIsland===complete && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+        fog.animate([{transform:'translateY('+spacing+'px)'},{transform:'translateY(0)'}],{duration:1250,easing:'ease-out'});
+      }
+      if(complete===last)fog.style.opacity='0';
+      newIsland=null;
     }
     const home=document.getElementById('home'),sky=[...document.querySelectorAll('.atlas-sky')];
     sky.forEach((layer,i)=>layer.style.opacity=i===regionIndex?'1':'0');
