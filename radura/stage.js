@@ -75,7 +75,7 @@ function bestStars(i){return Number(levelStars[i])||(i<complete?1:0)}
 function starBadge(count){
   const badge=document.createElement('span');badge.className='star-award';
   badge.setAttribute('role','img');badge.setAttribute('aria-label',count+' stelle su 3');
-  for(let i=0;i<3;i++){const star=document.createElement('i');star.textContent='★';star.dataset.lit=i<count;badge.append(star)}
+  for(let i=0;i<3;i++){const star=document.createElement('i');star.setAttribute('aria-hidden','true');star.dataset.lit=i<count;badge.append(star)}
   return badge;
 }
 let trinkets=[];
@@ -879,6 +879,19 @@ function openPlayerAccount(){
           notice.textContent='Vita donata a '+peer.name+'.';
         });
       }
+      const removeLabel={incoming:'Rifiuta invito di ',outgoing:'Ritira invito a ',friend:'Rimuovi dagli amici: '}[peer.status];
+      async function removePeer(){
+        await request('/friends/mochi/remove',{name:peer.name,expectedStatus:peer.status});
+        await account();
+        notice.textContent=peer.status==='friend'?'Amicizia rimossa.':peer.status==='incoming'?'Invito rifiutato.':'Invito ritirato.';
+      }
+      button(removeLabel+peer.name,()=>{
+        if(peer.status!=='friend')return removePeer();
+        box.replaceChildren();
+        const prompt=document.createElement('p');
+        prompt.textContent='Rimuovere '+peer.name+' dagli amici di Mochi Escape? Per scambiarvi altre vite dovrete accettare un nuovo invito.';
+        box.append(prompt);button('Annulla',account);button('Rimuovi amicizia',removePeer);box.append(notice);
+      });
     }
     button('Aggiorna',account);
     button('Elimina account',()=>{
