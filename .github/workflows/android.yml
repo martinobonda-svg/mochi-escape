@@ -9,6 +9,7 @@ on:
       - 'scripts/write-player-origin.mjs'
       - 'PlayerTransport.java'
       - 'JourneyStore.java'
+      - 'GamePageClient.java'
 permissions:
   contents: write
 jobs:
@@ -57,7 +58,7 @@ jobs:
           </adaptive-icon>
           EOF
           cat > build/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mochiescape.puzzle" android:versionCode="103" android:versionName="0.0.82">
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mochiescape.puzzle" android:versionCode="104" android:versionName="0.0.83">
             <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35"/>
             <uses-permission android:name="android.permission.INTERNET"/>
             <uses-permission android:name="android.permission.VIBRATE"/>
@@ -100,7 +101,8 @@ jobs:
                   return dialog(message,result,true);
                 }
               });
-              game.setWebViewClient(new WebViewClient(){ @Override public boolean shouldOverrideUrlLoading(WebView view,String url){return true;} });
+              final String page="file:///android_asset/index.html";
+              game.setWebViewClient(new GamePageClient(page));
               game.addJavascriptInterface(new JourneyStore(this),"MochiJourney");
               game.addJavascriptInterface(new Object(){ @android.webkit.JavascriptInterface public void pulse(boolean strong){runOnUiThread(()->game.performHapticFeedback(strong?android.view.HapticFeedbackConstants.LONG_PRESS:android.view.HapticFeedbackConstants.VIRTUAL_KEY));} },"PipTouch");
               game.getSettings().setJavaScriptEnabled(true);
@@ -117,7 +119,7 @@ jobs:
                   game.addJavascriptInterface(players,"MochiPlayers");
                 }
               }catch(java.io.IOException ignored){}
-              game.loadUrl("file:///android_asset/index.html");
+              game.loadUrl(page);
             }
             @Override public void onBackPressed(){
                 game.evaluateJavascript("typeof handleBack === 'function' && handleBack()", value -> {
@@ -129,7 +131,7 @@ jobs:
           }
           EOF
           node -e 'const fs=require("fs"),vm=require("vm"); const h=fs.readFileSync("build/assets/index.html","utf8"); for(const x of h.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(x[1]);'
-          javac -source 8 -target 8 -classpath "$JAR" -d build/classes build/MainActivity.java PlayerTransport.java JourneyStore.java
+          javac -source 8 -target 8 -classpath "$JAR" -d build/classes build/MainActivity.java PlayerTransport.java JourneyStore.java GamePageClient.java
           "$BT/d8" --lib "$JAR" --min-api 23 --output build/dex build/classes/com/mochiescape/puzzle/*.class
           "$BT/aapt2" compile --dir build/res -o build/resources.zip
           "$BT/aapt2" link -I "$JAR" --manifest build/AndroidManifest.xml -A build/assets -o build/unsigned.apk build/resources.zip
@@ -143,7 +145,7 @@ jobs:
           mv build/module/AndroidManifest.xml build/module/manifest/
           cp build/dex/classes.dex build/module/dex/
           (cd build/module && zip -q -r ../base.zip .)
-          java -jar build/bundletool.jar build-bundle --modules=build/base.zip --output=build/MOCHI-ESCAPE-0.0.82.aab
+          java -jar build/bundletool.jar build-bundle --modules=build/base.zip --output=build/MOCHI-ESCAPE-0.0.83.aab
           umask 077
           trap 'rm -f build/signing.p12' EXIT
           python3 - <<'PY'
@@ -155,27 +157,27 @@ jobs:
           export KS_PASS="$(python3 -c 'import json, os; print(json.loads(os.environ["SIGNING_CONFIG"])["password"])')"
           echo "::add-mask::$KS_PASS"
           unset SIGNING_CONFIG
-          "$BT/apksigner" sign --ks build/signing.p12 --ks-key-alias game-release --ks-pass env:KS_PASS --key-pass env:KS_PASS --out build/MOCHI-ESCAPE-0.0.82.apk build/aligned.apk
-          jarsigner -keystore build/signing.p12 -storepass:env KS_PASS -keypass:env KS_PASS build/MOCHI-ESCAPE-0.0.82.aab game-release
-          jarsigner -verify build/MOCHI-ESCAPE-0.0.82.aab
-          java -jar build/bundletool.jar validate --bundle=build/MOCHI-ESCAPE-0.0.82.aab
+          "$BT/apksigner" sign --ks build/signing.p12 --ks-key-alias game-release --ks-pass env:KS_PASS --key-pass env:KS_PASS --out build/MOCHI-ESCAPE-0.0.83.apk build/aligned.apk
+          jarsigner -keystore build/signing.p12 -storepass:env KS_PASS -keypass:env KS_PASS build/MOCHI-ESCAPE-0.0.83.aab game-release
+          jarsigner -verify build/MOCHI-ESCAPE-0.0.83.aab
+          java -jar build/bundletool.jar validate --bundle=build/MOCHI-ESCAPE-0.0.83.aab
           unset KS_PASS
-          "$BT/apksigner" verify --verbose --print-certs build/MOCHI-ESCAPE-0.0.82.apk | tee build/cert-check.txt
+          "$BT/apksigner" verify --verbose --print-certs build/MOCHI-ESCAPE-0.0.83.apk | tee build/cert-check.txt
           grep -Fqi 'certificate SHA-256 digest: 1664981479dbabd55fd7801fc1251d4c17d09eee20dd32176896f3910b7016a7' build/cert-check.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: MOCHI-ESCAPE-Android-VV-0.0.82
-          path: build/MOCHI-ESCAPE-0.0.82.apk
+          name: MOCHI-ESCAPE-Android-VV-0.0.83
+          path: build/MOCHI-ESCAPE-0.0.83.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: MOCHI-ESCAPE-0.0.82-Play
-          path: build/MOCHI-ESCAPE-0.0.82.aab
+          name: MOCHI-ESCAPE-0.0.83-Play
+          path: build/MOCHI-ESCAPE-0.0.83.aab
       - name: Publish direct APK for testing
-        if: github.ref == 'refs/heads/codex/mochi-0.0.82-update'
+        if: github.ref == 'refs/heads/codex/mochi-0.0.83-update'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "mochi-update-0.0.82-${{ github.run_id }}" "build/MOCHI-ESCAPE-0.0.82.apk" "build/MOCHI-ESCAPE-0.0.82.aab" --target "${{ github.sha }}" --title "MOCHI-ESCAPE 0.0.82 Android test" --notes "Viaggio, partita e vite salvati su disco in Android. Recupero dei dati della beta precedente. Beta con progressi locali." --prerelease
+          gh release create "mochi-update-0.0.83-${{ github.run_id }}" "build/MOCHI-ESCAPE-0.0.83.apk" "build/MOCHI-ESCAPE-0.0.83.aab" --target "${{ github.sha }}" --title "MOCHI-ESCAPE 0.0.83 Android test" --notes "Corretto il ricaricamento del viaggio e della prova tutorial nel profilo Android. Beta con progressi locali." --prerelease
 
 
 

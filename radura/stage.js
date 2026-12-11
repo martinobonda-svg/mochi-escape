@@ -49,7 +49,7 @@ const isSaved=f=>f && (f.at<=complete||legacyFriends.has(f.name));
 let albumPage=0;
 const realSave='radura-viaggio-1';
 function nativeJourneyKey(key){
-  return window.MochiJourney && [realSave,'mochi-attempt-24','mochi-guest-lives-v1'].includes(key);
+  return window.MochiJourney && ([realSave,'mochi-attempt-24','mochi-guest-lives-v1'].includes(key)||/^mochi-losses-[a-f0-9]{64}$/.test(key));
 }
 function readJourneyItem(key){
   if(nativeJourneyKey(key)){
@@ -339,25 +339,41 @@ async function spendAccountLife(token,requestId){
   if(!response.ok)throw Error('Vite non aggiornate');
   return response.json();
 }
+function pendingAccountLosses(owner){
+  if(!/^[a-f0-9]{64}$/.test(owner))throw Error('Profilo non disponibile');
+  const stored=JSON.parse(readJourneyItem('mochi-losses-'+owner)??'[]');
+  const pending=new Set(stored);
+  const legacyPrefix='mochi-pending-loss/'+owner+'/';
+  for(const key of Object.keys(localStorage))if(key.startsWith(legacyPrefix))pending.add(key.slice(legacyPrefix.length));
+  return pending;
+}
+function acknowledgeAccountLoss(owner,requestId){
+  const pending=pendingAccountLosses(owner);
+  // Remove the old receipt before committing the new list. Replays use the same server request ID.
+  localStorage.removeItem('mochi-pending-loss/'+owner+'/'+requestId);
+  pending.delete(requestId);
+  writeJourneyItem('mochi-losses-'+owner,JSON.stringify([...pending]));
+}
 function recordLoss(){
   if(previewMode!=='real'||!attemptId)return null;
   const token=sessionStorage.getItem('mochi-player-session');
   if(!token)return {energy:guestEnergy(attemptId)};
-  const key='mochi-pending-loss/'+lifeAccount+'/'+attemptId;
-  localStorage.setItem(key,'1');
-  return {token,key,requestId:attemptId};
+  const owner=lifeAccount,pending=pendingAccountLosses(owner);
+  pending.add(attemptId);
+  writeJourneyItem('mochi-losses-'+owner,JSON.stringify([...pending]));
+  return {token,owner,requestId:attemptId};
 }
 async function showLossBalance(panel,loss=recordLoss()){
   if(!loss)return;
   if(loss.energy){const status=document.createElement('p');status.textContent='Vite rimaste: '+loss.energy.lives+' / 5';panel.append(status);return}
-  const {requestId,token,key}=loss;
+  const {requestId,token,owner}=loss;
   const status=document.createElement('p');
   status.setAttribute('role','status');panel.append(status);
   async function record(){
     status.textContent='Aggiornamento delle vite…';
     try{
       const energy=await spendAccountLife(token,requestId);
-      localStorage.removeItem(key);
+      acknowledgeAccountLoss(owner,requestId);
       if(!energy){status.textContent='Vite esaurite.';return}
       status.textContent='Vite rimaste: '+energy.lives+' / '+energy.capacity;
     }catch{
@@ -375,12 +391,16 @@ function discardAttempt(){try{
 function rememberAttempt(){
   if(phase!=='ready')return false;
   const previous=lastMove?{...lastMove,spent:[...lastMove.spent]}:null;
-  try{writeJourneyItem(attemptKey,JSON.stringify({roomId:level().originalIndex,attemptId,index,complete,board,chosen,moves,trayOrder,spent:[...spent],bonus,powerUsed,lastMove:previous}));return true}catch{return false}
+  const owner=previewMode==='real'&&sessionStorage.getItem('mochi-player-session')?lifeAccount:null;
+  try{writeJourneyItem(attemptKey,JSON.stringify({roomId:level().originalIndex,attemptId,owner,index,complete,board,chosen,moves,trayOrder,spent:[...spent],bonus,powerUsed,lastMove:previous}));return true}catch{return false}
 }
 function readAttempt(){
   try{
     const state=JSON.parse(readJourneyItem(attemptKey));
-    if(previewMode==='real'&&state?.attemptId&&guestEnergy().lastLoss===state.attemptId)return null;
+    if(previewMode==='real'&&state?.attemptId){
+      if(state.owner&&pendingAccountLosses(state.owner).has(state.attemptId))return null;
+      if(!state.owner&&guestEnergy().lastLoss===state.attemptId)return null;
+    }
     if(!state||(state.roomId??state.index)!==Radura.levels[state.index]?.originalIndex||state.complete!==complete||!Number.isInteger(state.index)||state.index<0||state.index>complete)return null;
     const level=Radura.levels[state.index];if(!level)return null;
     function valid(step){
@@ -807,10 +827,10 @@ async function withAvailableLife(start){
     let energy=await response.json();
     if(!/^[a-f0-9]{64}$/.test(energy.accountId))throw Error('Profilo non disponibile');
     lifeAccount=energy.accountId;
-    const prefix='mochi-pending-loss/'+lifeAccount+'/';
-    for(const key of Object.keys(localStorage).filter(key=>key.startsWith(prefix))){
-      const updated=await spendAccountLife(token,key.slice(prefix.length));
-      localStorage.removeItem(key);
+    const owner=lifeAccount;
+    for(const requestId of pendingAccountLosses(owner)){
+      const updated=await spendAccountLife(token,requestId);
+      acknowledgeAccountLoss(owner,requestId);
       if(updated)energy=updated;
       else{
         const balance=await playerFetch('/lives/mochi',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
