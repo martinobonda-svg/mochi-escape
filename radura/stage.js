@@ -258,9 +258,30 @@ let index=0,bonus=0,powerUsed=false,guestPosition=null;
 const guest=document.createElement('img');guest.className='friend';guest.hidden=true;
 const attemptKey='mochi-attempt-24'+(previewMode==='real'?'':'-'+previewMode);
 let attemptId=null;
+// Local guest balance survives app restarts. Account balances are managed by the server.
+function guestEnergy(lossId=null){
+  const key='mochi-guest-lives-v1', now=Date.now(), interval=30*60000;
+  let state;
+  try{state=JSON.parse(localStorage.getItem(key))}catch{}
+  if(!state||!Number.isInteger(state.lives)||state.lives<0||state.lives>5||
+     (state.lives<5&&!Number.isFinite(state.nextAt)))state={lives:5,nextAt:null,lastLoss:null};
+  if(state.lives<5&&now>=state.nextAt){
+    const gained=1+Math.floor((now-state.nextAt)/interval);
+    state.lives=Math.min(5,state.lives+gained);
+    state.nextAt=state.lives===5?null:state.nextAt+gained*interval;
+  }
+  if(lossId&&state.lastLoss!==lossId&&state.lives>0){
+    if(state.lives===5)state.nextAt=now+interval;
+    state.lives--;
+    state.lastLoss=lossId;
+  }
+  localStorage.setItem(key,JSON.stringify(state));
+  return state;
+}
 async function showLossBalance(panel){
   const token=sessionStorage.getItem('mochi-player-session');
-  if(previewMode!=='real'||!token||!attemptId)return;
+  if(previewMode!=='real'||!attemptId)return;
+  if(!token){const status=document.createElement('p');status.textContent='Vite rimaste: '+guestEnergy(attemptId).lives+' / 5';panel.append(status);return}
   const requestId=attemptId;
   const status=document.createElement('p');
   status.setAttribute('role','status');panel.append(status);
@@ -389,7 +410,7 @@ function arrangeTray(resume){
   for(const id of trayOrder)$('pieces').append(buttons[id]);
 }
 function reset(resume=null){
-  attemptId=resume?.attemptId || (previewMode==='real' && sessionStorage.getItem('mochi-player-session') ? crypto.randomUUID() : null);
+  attemptId=resume?.attemptId || (previewMode==='real' ? crypto.randomUUID() : null);
   arrangeTray(resume);
   sequence++;endDrag();cells.forEach(c=>c.classList.remove('arriving'));lastMove=null;breaking=false;bonus=0;powerUsed=false;guestPosition=level().friendCell??null;
   hero.classList.remove('enterPortal');guest.classList.remove('enterPortal');
@@ -597,7 +618,17 @@ let checkingLives=false;
 let pendingLoss=null;
 async function withAvailableLife(start){
   const token=sessionStorage.getItem('mochi-player-session');
-  if(previewMode!=='real'||!token){start();return}
+  if(previewMode!=='real'){start();return}
+  if(!token){
+    const energy=guestEnergy();
+    if(energy.lives>0){start();return}
+    dialog('Vite esaurite');
+    const minutes=Math.max(1,Math.ceil((energy.nextAt-Date.now())/60000));
+    document.getElementById('panelBody').textContent='La prossima vita arriva tra '+minutes+' min.';
+    action('Al viaggio',()=>{closePanel();home()});
+    action('Ricontrolla',()=>{closePanel();withAvailableLife(start)});
+    return;
+  }
   if(checkingLives)return;
   checkingLives=true;
   const currentSequence=sequence;
@@ -813,6 +844,11 @@ function showProfile(){
   const mate=friends[equipped];companion.textContent=mate?'In squadra · '+mate.name:'Apri il libro degli amici';
   if(mate){const img=new Image();img.src='assets/'+equipped+'.webp';img.alt='';companion.prepend(img)}
   companion.onclick=()=>{const cast=Object.keys(friends).sort((a,b)=>friends[a].at-friends[b].at);albumPage=Math.max(0,Math.floor(cast.indexOf(equipped)/4));tab('mochi')};
+  if(previewMode==='real'&&!sessionStorage.getItem('mochi-player-session')){
+    const energy=guestEnergy();
+    stats.textContent+=' · Vite '+energy.lives+'/5';
+    if(energy.nextAt)stats.textContent+=' · Prossima vita tra '+Math.max(1,Math.ceil((energy.nextAt-Date.now())/60000))+' min';
+  }
   card.append(portrait,name,stats,companion,note);
   if(window.MochiPlayers||location.protocol==='https:'||(['localhost','127.0.0.1'].includes(location.hostname)&&location.protocol==='http:')){
     const accountButton=document.createElement('button');accountButton.className='wood';accountButton.textContent='Account e amici';accountButton.onclick=openPlayerAccount;card.append(accountButton);

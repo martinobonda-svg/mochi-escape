@@ -54,7 +54,7 @@ jobs:
           </adaptive-icon>
           EOF
           cat > build/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mochiescape.puzzle" android:versionCode="88" android:versionName="0.0.67">
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mochiescape.puzzle" android:versionCode="89" android:versionName="0.0.68">
             <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35"/>
             <uses-permission android:name="android.permission.INTERNET"/>
             <uses-permission android:name="android.permission.VIBRATE"/>
@@ -142,20 +142,20 @@ jobs:
           export KS_PASS="$(python3 -c 'import json, os; print(json.loads(os.environ["SIGNING_CONFIG"])["password"])')"
           echo "::add-mask::$KS_PASS"
           unset SIGNING_CONFIG
-          "$BT/apksigner" sign --ks build/signing.p12 --ks-key-alias game-release --ks-pass env:KS_PASS --key-pass env:KS_PASS --out build/MOCHI-ESCAPE-0.0.67.apk build/aligned.apk
+          "$BT/apksigner" sign --ks build/signing.p12 --ks-key-alias game-release --ks-pass env:KS_PASS --key-pass env:KS_PASS --out build/MOCHI-ESCAPE-0.0.68.apk build/aligned.apk
           unset KS_PASS
-          "$BT/apksigner" verify --verbose --print-certs build/MOCHI-ESCAPE-0.0.67.apk | tee build/cert-check.txt
+          "$BT/apksigner" verify --verbose --print-certs build/MOCHI-ESCAPE-0.0.68.apk | tee build/cert-check.txt
           grep -Fqi 'certificate SHA-256 digest: 1664981479dbabd55fd7801fc1251d4c17d09eee20dd32176896f3910b7016a7' build/cert-check.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: MOCHI-ESCAPE-Android-VV-0.0.67
-          path: build/MOCHI-ESCAPE-0.0.67.apk
+          name: MOCHI-ESCAPE-Android-VV-0.0.68
+          path: build/MOCHI-ESCAPE-0.0.68.apk
       - name: Publish direct APK for testing
-        if: github.ref == 'refs/heads/codex/mochi-0.0.67-update'
+        if: github.ref == 'refs/heads/codex/mochi-0.0.68-update'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "mochi-update-0.0.67-${{ github.run_id }}" "build/MOCHI-ESCAPE-0.0.67.apk" --target "${{ github.sha }}" --title "MOCHI-ESCAPE 0.0.67 Android test" --notes "Guadagna Bottoni d’ambra completando i livelli e migliorando le stelle. Sblocca i costumi nel Bazar. Il tutorial e il potere di Lumi mostrano la mossa senza consumare indizi. Beta Android per la prova tra amici." --prerelease
+          gh release create "mochi-update-0.0.68-${{ github.run_id }}" "build/MOCHI-ESCAPE-0.0.68.apk" --target "${{ github.sha }}" --title "MOCHI-ESCAPE 0.0.68 Android test" --notes "Cinque vite anche giocando offline. Una sconfitta consuma una vita. Il passaporto mostra il saldo e il tempo di ricarica." --prerelease
 
 
 
