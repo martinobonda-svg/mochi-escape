@@ -24,9 +24,9 @@ for (const [look] of wardrobe.costumes) {
         const direction = Math.min(step, 8 - step, 3);
         if (hat !== 'none') assert.ok(image.includes(TAILOR[hat][direction].texture), hat + '/' + step);
         if (['moss', 'knit', 'rose', 'lagoon'].includes(neck)) {
-          const yarn = neck === 'moss' ? 'knit' : neck;
-          assert.ok(image.includes(TAILOR[yarn][direction].texture), neck + '/' + step);
-          assert.equal(markup.includes('filter="url(#mossDye)"'), neck === 'moss');
+          const pose = TAILOR.dressedScarves[neck][step];
+          assert.ok(image.includes(pose.texture), neck + '/' + step);
+          assert.ok(!markup.includes('id="neckCloth"'), 'Tessuto duplicato');
         }
         if (['star', 'clover'].includes(neck) && step === 0) {
           assert.ok(image.includes(TAILOR[neck][direction].texture), neck + '/fronte');

@@ -165,10 +165,14 @@ const Wardrobe=(()=>{
   }
   function frame(outfit,angle,gait,pixels=640,reverse=false){
     const token=[outfit.look,outfit.hat,outfit.neck,angle,gait,pixels,reverse].join('-');if(cache.has(token))return cache.get(token);
+    // At the eight illustrated angles the garment, contact shadows and body share one portrait.
+    const poseIndex=reverse?(8-angle)%8:angle;
+    const dressedPose=outfit.look==='classic' && Number.isInteger(poseIndex)
+      ? TAILOR.dressedScarves[outfit.neck]?.[poseIndex] : null;
     const moss=outfit.neck==='moss';
     if(moss)outfit={...outfit,neck:'knit'};
     const left=Math.floor(angle*2)/2,right=Math.min(4,left+.5),frac=(angle-left)*2;
-    const views=TAILOR[outfit.look],leftRow=reverse?TAILOR.leftKeys[outfit.look]:{},r=leftRow[left*2]||views[left],a=anchor(outfit,angle,reverse),tilt=Math.sin(gait*Math.PI/4)*.72;
+    const views=TAILOR[outfit.look],leftRow=reverse?TAILOR.leftKeys[outfit.look]:{},r=dressedPose||leftRow[left*2]||views[left],a=anchor(outfit,angle,reverse),tilt=Math.sin(gait*Math.PI/4)*.72;
     // Attachment dimensions are expressed in the local portrait, like the costume seams.
     const pick=values=>inter(values[Math.floor(angle)],values[Math.ceil(angle)],angle%1);
     const dir=Math.min(3,angle),view=Math.floor(dir),other=Math.ceil(dir),blend=dir-view;
@@ -177,7 +181,7 @@ const Wardrobe=(()=>{
     const pinX=a.neckX+a.w*pick([0,.025,.066,.028,0]);
     const fit=(key,cx,cy,width,height,tilt)=>'<g '+(moss&&key==='knit'?'filter="url(#mossDye)" ':'')+'transform="rotate('+tilt+' '+cx+' '+cy+')">'+surface(TAILOR[key][view],TAILOR[key][other],blend,TAILOR.motion[key][view],cx-width/2,cy,width,height,key+'Yaw')+'</g>';
     let adorn='',behind='';
-    if(outfit.neck!=='none'){
+    if(!dressedPose && outfit.neck!=='none'){
       const brooch=['star','clover'].includes(outfit.neck),piece=TAILOR[outfit.neck][view];
       {
         const collar=TAILOR.collars[outfit.look][reverse?1:0];
