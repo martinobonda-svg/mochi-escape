@@ -86,7 +86,7 @@ function createLeaSurface(canvas){
 const Wardrobe=(()=>{
   const coats=[['classic','Lea'],['honey','Custode del miele'],['moon','Falena lunare'],['copper','Aviatrice di Rame'],['silver','Cavaliere di brina'],['umber','Cercaghiande'],['dawn','Rosa selvatica'],['aurora','Cartografa Aurora']];
   const hats=[['none','Orecchie libere'],['leaf','Foglia del bosco'],['flower','Fiore di prato']];
-  const necks=[['none','Collo libero'],['lagoon','Foulard laguna'],['rose','Sciarpa corallo'],['knit','Sciarpa di lana'],['star','Spilla stellare'],['clover','Spilla trifoglio']];
+  const necks=[['none','Collo libero'],['lagoon','Foulard laguna'],['rose','Sciarpa corallo'],['knit','Sciarpa di lana'],['moss','Sciarpa di muschio'],['star','Spilla stellare'],['clover','Spilla trifoglio']];
   const cache=new Map();
   // Horizontal seat of the neck inside each illustrated fabric rim.
   const openings={
@@ -121,6 +121,12 @@ const Wardrobe=(()=>{
   }
   const uri=svg=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   const texture=r=>'data:image/webp;base64,'+r.texture;
+  const mossFilter='<filter id="mossDye" color-interpolation-filters="sRGB"><feColorMatrix values=".21 .43 .08 0 0 .28 .59 .10 0 0 .18 .38 .08 0 0 0 0 0 1 0"/></filter>';
+  function accessoryIcon(id){
+    if(id!=='moss')return texture(TAILOR[id][1]);
+    const yarn=TAILOR.knit[1];
+    return uri('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 '+yarn.w+' '+yarn.h+'"><defs>'+mossFilter+'</defs><g filter="url(#mossDye)">'+image(yarn,0,0,yarn.w,yarn.h)+'</g></svg>');
+  }
   function image(r,x,y,w,h){return '<image x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" preserveAspectRatio="none" xlink:href="'+texture(r)+'"/>'}
   const inter=(a,b,t)=>a+(b-a)*t;
   // The collar's attachment lies at the top of the bodice. Keep its pivot under
@@ -158,6 +164,8 @@ const Wardrobe=(()=>{
   }
   function frame(outfit,angle,gait,pixels=640,reverse=false){
     const token=[outfit.look,outfit.hat,outfit.neck,angle,gait,pixels,reverse].join('-');if(cache.has(token))return cache.get(token);
+    const moss=outfit.neck==='moss';
+    if(moss)outfit={...outfit,neck:'knit'};
     const left=Math.floor(angle*2)/2,right=Math.min(4,left+.5),frac=(angle-left)*2;
     const views=TAILOR[outfit.look],leftRow=reverse?TAILOR.leftKeys[outfit.look]:{},r=leftRow[left*2]||views[left],a=anchor(outfit,angle,reverse),tilt=Math.sin(gait*Math.PI/4)*.72;
     // Attachment dimensions are expressed in the local portrait, like the costume seams.
@@ -166,7 +174,7 @@ const Wardrobe=(()=>{
     const seam={classic:.559,honey:.561,moon:.555,copper:.574,silver:.565,umber:.56,dawn:.56,aurora:.565}[outfit.look];
     a.neckY=a.y+a.h*seam;
     const pinX=a.neckX+a.w*pick([0,.025,.066,.028,0]);
-    const fit=(key,cx,cy,width,height,tilt)=>'<g transform="rotate('+tilt+' '+cx+' '+cy+')">'+surface(TAILOR[key][view],TAILOR[key][other],blend,TAILOR.motion[key][view],cx-width/2,cy,width,height,key+'Yaw')+'</g>';
+    const fit=(key,cx,cy,width,height,tilt)=>'<g '+(moss&&key==='knit'?'filter="url(#mossDye)" ':'')+'transform="rotate('+tilt+' '+cx+' '+cy+')">'+surface(TAILOR[key][view],TAILOR[key][other],blend,TAILOR.motion[key][view],cx-width/2,cy,width,height,key+'Yaw')+'</g>';
     let adorn='',behind='';
     if(outfit.neck!=='none'){
       const brooch=['star','clover'].includes(outfit.neck),piece=TAILOR[outfit.neck][view];
@@ -208,7 +216,7 @@ const Wardrobe=(()=>{
     // A four-phase foot cycle uses the actual illustrated boots instead of
     // translating the entire portrait. Face and garments share a body pivot.
     const leg=Math.sin(gait*Math.PI/4)*1.45,lift=-Math.abs(leg)*.45;
-    const defs='<defs><g id="body">'+body+'</g><clipPath id="earTips"><rect x="0" y="0" width="100" height="'+(a.y+a.h*.075)+'"/></clipPath><clipPath id="pack"><ellipse cx="'+(x+a.w*pick([0,0,-.2,-.16,0]))+'" cy="'+(y+a.h*.193)+'" rx="'+(a.w*.192)+'" ry="'+(a.h*.14)+'"/></clipPath><clipPath id="chin"><path d="M0 0H100V'+(y-2.7)+'H'+(x+15)+'Q'+x+' '+(y+1.5)+' '+(x-15)+' '+(y-2.7)+'H0Z"/></clipPath><clipPath id="upper"><rect width="100" height="80.8"/></clipPath><clipPath id="left"><rect x="0" y="79" width="'+x+'" height="21"/></clipPath><clipPath id="right"><rect x="'+x+'" y="79" width="'+(100-x)+'" height="21"/></clipPath></defs>';
+    const defs='<defs>'+(moss?mossFilter:'')+'<g id="body">'+body+'</g><clipPath id="earTips"><rect x="0" y="0" width="100" height="'+(a.y+a.h*.075)+'"/></clipPath><clipPath id="pack"><ellipse cx="'+(x+a.w*pick([0,0,-.2,-.16,0]))+'" cy="'+(y+a.h*.193)+'" rx="'+(a.w*.192)+'" ry="'+(a.h*.14)+'"/></clipPath><clipPath id="chin"><path d="M0 0H100V'+(y-2.7)+'H'+(x+15)+'Q'+x+' '+(y+1.5)+' '+(x-15)+' '+(y-2.7)+'H0Z"/></clipPath><clipPath id="upper"><rect width="100" height="80.8"/></clipPath><clipPath id="left"><rect x="0" y="79" width="'+x+'" height="21"/></clipPath><clipPath id="right"><rect x="'+x+'" y="79" width="'+(100-x)+'" height="21"/></clipPath></defs>';
     const legs='<g transform="translate('+(-leg*.65)+' '+Math.min(0,-leg)+')"><use xlink:href="#body" clip-path="url(#left)"/></g><g transform="translate('+(leg*.65)+' '+Math.min(0,leg)+')"><use xlink:href="#body" clip-path="url(#right)"/></g>';
     const upper='<g transform="translate(0 '+lift+') rotate('+tilt+' 51 80)">'+behind+'<use xlink:href="#body" clip-path="url(#upper)"/>'+adorn+'</g>';
     const dressed=leg===0?behind+'<use xlink:href="#body"/>'+adorn:legs+upper;
@@ -257,7 +265,7 @@ const Wardrobe=(()=>{
       for(const [id,name] of options){
         if(!allowCostume(id))continue;
         const b=document.createElement('button');b.type='button';b.className='swatch';b.setAttribute('aria-pressed',String(outfit[active]===id));
-        const art=new Image();art.alt='';art.src=active==='look'?frame({look:id,hat:'none',neck:'none'},1,0):id==='none'?frame({look:outfit.look,hat:'none',neck:'none'},1,0):texture(TAILOR[id][1]);
+        const art=new Image();art.alt='';art.src=active==='look'?frame({look:id,hat:'none',neck:'none'},1,0):id==='none'?frame({look:outfit.look,hat:'none',neck:'none'},1,0):accessoryIcon(id);
         const caption=document.createElement('span');caption.textContent=name;b.append(art,caption);
         b.onclick=()=>{if(active==='look'&&!allowCostume(id))return;outfit=active==='look'?restore({look:id,...base}):restore({...outfit,[active]:id});
           if(outfit.look==='classic'){base.hat=outfit.hat;base.neck=outfit.neck}
@@ -267,5 +275,5 @@ const Wardrobe=(()=>{
     for(const [key,label] of groups){const b=document.createElement('button');b.type='button';b.dataset.group=key;b.textContent=label;b.onclick=()=>{active=key;refresh()};tabs.append(b)}
     refresh();
   }
-  return {restore,frame,illustratedView,show,costumes:coats,accessories:groups.slice(1).flatMap(([group,,items])=>items.filter(([id])=>id!=='none').map(([id,name])=>({group,id,name,get image(){return texture(TAILOR[id][1])}}))),companionFrame};
+  return {restore,frame,illustratedView,show,costumes:coats,accessories:groups.slice(1).flatMap(([group,,items])=>items.filter(([id])=>id!=='none').map(([id,name])=>({group,id,name,get image(){return accessoryIcon(id)}}))),companionFrame};
 })();

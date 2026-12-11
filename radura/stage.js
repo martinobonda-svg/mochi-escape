@@ -1,5 +1,10 @@
 'use strict';
 const $=id=>document.getElementById(id);
+if (typeof window.MochiPlayers?.sessionHandle === 'function') {
+  const restored = window.MochiPlayers.sessionHandle();
+  if (restored) sessionStorage.setItem('mochi-player-session', restored);
+  else if (sessionStorage.getItem('mochi-player-session')?.startsWith('device.')) sessionStorage.removeItem('mochi-player-session');
+}
 const playerCalls=new Map();
 let playerRequestId=0;
 window.playerReply=(id,status,body)=>{
@@ -56,6 +61,12 @@ const prices={classic:0,honey:4,moon:8,copper:12,silver:16,umber:20,dawn:24,auro
 const coats=Wardrobe.costumes.map(([id,name])=>({id,name,price:prices[id]}));
 let gems=0,freeHints=3,levelStars={};
 function amberButtons(amount){return amount+(amount===1?' bottone':' bottoni')+' d’ambra'}
+function amberAmount(amount,reward=false){
+  const label=document.createElement('span');
+  label.className=reward?'amber-amount amber-reward':'amber-amount';
+  label.textContent=(reward?'+':'')+amberButtons(amount);
+  return label;
+}
 function starCount(){
   const [gold,silver]=level().starLimits;
   return moves<=gold?3:moves<=silver?2:1;
@@ -68,7 +79,7 @@ function starBadge(count){
   return badge;
 }
 let trinkets=[];
-const trinketPrices={leaf:2,flower:3,lagoon:3,rose:4,knit:5,star:3,clover:3};
+const trinketPrices={leaf:2,flower:3,lagoon:3,rose:4,knit:5,moss:5,star:3,clover:3};
 function ownsItem(id){return id==='none'||owned.includes(id)||trinkets.includes(id)}
 try{const current=localStorage.getItem(saveKey);let data;
 if(current){data=JSON.parse(current)}else{
@@ -203,7 +214,7 @@ async function passagePoses(outfit,reduced){
   await Promise.all(Array.from(individual.values(),waitForSceneImage));
   // At the overlook the cream tuft sits in front of the collar. Recover its
   // actual painted silhouette from the same unadorned illustration.
-  if(!sheet&&['lagoon','rose','knit'].includes(outfit.neck)){
+  if(!sheet&&['lagoon','rose','knit','moss'].includes(outfit.neck)){
     const rear=frames[2][0], plain=new Image();
     plain.src=Wardrobe.frame({...outfit,neck:'none'},4,0,384);
     await waitForSceneImage(plain);
@@ -311,22 +322,30 @@ function guestEnergy(lossId=null){
   localStorage.setItem(key,JSON.stringify(state));
   return state;
 }
+let lifeAccount=null;
+async function spendAccountLife(token,requestId){
+  const response=await playerFetch('/lives/mochi/spend',{method:'POST',
+    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+    body:JSON.stringify({requestId})});
+  if(response.status===409)return null;
+  if(!response.ok)throw Error('Vite non aggiornate');
+  return response.json();
+}
 async function showLossBalance(panel){
   const token=sessionStorage.getItem('mochi-player-session');
   if(previewMode!=='real'||!attemptId)return;
   if(!token){const status=document.createElement('p');status.textContent='Vite rimaste: '+guestEnergy(attemptId).lives+' / 5';panel.append(status);return}
-  const requestId=attemptId;
+  const requestId=attemptId, owner=lifeAccount;
   const status=document.createElement('p');
   status.setAttribute('role','status');panel.append(status);
   async function record(){
     status.textContent='Aggiornamento delle vite…';
     try{
-      const response=await playerFetch('/lives/mochi/spend',{method:'POST',
-        headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-        body:JSON.stringify({requestId})});
-      if(response.status===409){status.textContent='Vite esaurite.';return}
-      if(!response.ok)throw Error();
-      const energy=await response.json();
+      const key='mochi-pending-loss/'+owner+'/'+requestId;
+      localStorage.setItem(key,'1');
+      const energy=await spendAccountLife(token,requestId);
+      localStorage.removeItem(key);
+      if(!energy){status.textContent='Vite esaurite.';return}
       status.textContent='Vite rimaste: '+energy.lives+' / '+energy.capacity;
     }catch{
       status.textContent='Aggiornamento delle vite non riuscito. ';
@@ -541,12 +560,13 @@ async function resolveMove(serial){
     $('panel').dataset.crossing=nextRegion;
     $('panelBody').textContent=['Lea scorge il prossimo sentiero.','Una luce filtra dalle pietre.','Le rune tornano a brillare.'][n]+' '+region.name+' ti aspetta.';
     $('panelBody').prepend(starBadge(stars));
+    if(reward)$('panelBody').append(amberAmount(reward,true));
     action('Esplora la mappa',()=>{closePanel();travelRegion(nextRegion)});
     action('Attraversa il portale',()=>{closePanel();travelRegion(nextRegion,true)});return;
   }
   dialog(index===Radura.levels.length-1?'Il viaggio è completo!':level().friend?friends[level().friend].name+' è al sicuro!':'Via libera!', 'win');
   $('panel').dataset.outcome=$('stage').dataset.biome;
-  const recap=document.createElement('p');recap.textContent='Percorso aperto in '+moves+(moves===1?' mossa.':' mosse.')+' · +'+amberButtons(reward);$('panelBody').append(starBadge(stars),recap);
+  const recap=document.createElement('p');recap.textContent='Percorso aperto in '+moves+(moves===1?' mossa.':' mosse.');if(reward)recap.append(amberAmount(reward,true));$('panelBody').append(starBadge(stars),recap);
   if(level().friend){
     const pal=friends[level().friend],gift=document.createElement('p');gift.className='rescue-gift';
     gift.textContent=pal.ability+' · '+pal.description;$('panelBody').prepend(gift)
@@ -671,8 +691,21 @@ async function withAvailableLife(start){
     const response=await playerFetch('/lives/mochi',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
     if(currentSequence!==sequence||sessionStorage.getItem('mochi-player-session')!==token)return;
     if(!response.ok)throw Error();
-    const energy=await response.json();
-    if(currentSequence!==sequence)return;
+    let energy=await response.json();
+    if(!/^[a-f0-9]{64}$/.test(energy.accountId))throw Error('Profilo non disponibile');
+    lifeAccount=energy.accountId;
+    const prefix='mochi-pending-loss/'+lifeAccount+'/';
+    for(const key of Object.keys(localStorage).filter(key=>key.startsWith(prefix))){
+      const updated=await spendAccountLife(token,key.slice(prefix.length));
+      localStorage.removeItem(key);
+      if(updated)energy=updated;
+      else{
+        const balance=await playerFetch('/lives/mochi',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+        if(!balance.ok)throw Error('Vite non disponibili');
+        energy=await balance.json();
+      }
+    }
+    if(currentSequence!==sequence||sessionStorage.getItem('mochi-player-session')!==token)return;
     if(energy.lives>0){start();return}
     dialog('Vite esaurite');
     const minutes=Math.max(1,Math.ceil((energy.nextAt-Date.now())/60000));
@@ -789,17 +822,28 @@ function openPlayerAccount(){
       const backup=document.createElement('p');
       backup.textContent=cloud.progress?'Copia online · livelli completati: '+cloud.progress.complete:'Nessuna copia online del viaggio.';
       box.append(backup);
-      button('Salva viaggio online',async()=>{
-        if(cloud.progress&&!window.confirm('Sostituire la copia online con il viaggio su questo dispositivo?'))return;
+      function reviewCopy(label, description, apply){
+        box.replaceChildren();
+        for(const text of [description,
+          'Su questo telefono · '+complete+' livelli completati · '+amberButtons(gems),
+          'Copia online · '+cloud.progress.complete+' livelli completati · '+amberButtons(cloud.progress.gems??0)]){
+          const line=document.createElement('p');line.textContent=text;box.append(line);
+        }
+        button('Annulla',account);button(label,apply);box.append(notice);
+      }
+      async function upload(){
         const progress={journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,freeHints,levelStars,owned,trinkets,look,hat,neck,baseAccessories};
         await request('/progress/mochi',{version:cloud.version,progress},'PUT');
         await account();notice.textContent='Viaggio salvato online.';
-      });
-      if(cloud.progress)button('Ripristina viaggio online',()=>{
-        if(!window.confirm('Sostituire i progressi su questo dispositivo con la copia online e ripartire dalla mappa?'))return;
-        localStorage.setItem(realSave,JSON.stringify(cloud.progress));
-        discardAttempt();location.reload();
-      });
+      }
+      button('Salva viaggio online',()=>cloud.progress
+        ? reviewCopy('Sostituisci copia online','Il viaggio su questo telefono sostituirà la copia online.',upload)
+        : upload());
+      if(cloud.progress)button('Ripristina viaggio online',()=>reviewCopy('Usa il viaggio online',
+        'La copia online sostituirà il viaggio e il tentativo in corso su questo telefono.',()=>{
+          localStorage.setItem(realSave,JSON.stringify(cloud.progress));
+          discardAttempt();location.reload();
+        }));
     }
     const name=input('Nome dell’amico');
     button('Invita',async()=>{await request('/friends/mochi/invite',{name:name.value});await account()});
@@ -925,7 +969,10 @@ function emporium(){
       card.onclick=()=>{
         dialog(item.name);const preview=portrait.cloneNode();preview.className='amber-preview';
         const enough=gems>=price;
-        $('panelBody').append(preview,document.createTextNode(enough?'Costo: '+amberButtons(price)+' · Dopo l’acquisto: '+amberButtons(gems-price):'Ti mancano '+amberButtons(price-gems)));
+        const details=document.createElement('p');
+        if(enough)details.append('Costo: ',amberAmount(price),document.createElement('br'),'Dopo l’acquisto: ',amberAmount(gems-price));
+        else details.append('Ti mancano ',amberAmount(price-gems));
+        $('panelBody').append(preview,details);
         action('Indietro',closePanel);
         if(enough)action('Acquista',()=>{if(ownsItem(item.id)||gems<price)return;gems-=price;(group==='look'?owned:trinkets).push(item.id);save();closePanel();tab('shop')});
       };
