@@ -123,7 +123,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "mochi-update-0.0.66-${{ github.run_id }}" "build/MOCHI-ESCAPE-0.0.66.apk" --target "${{ github.sha }}" --title "MOCHI-ESCAPE 0.0.66 Android test" --notes "Sartoria illustrata: otto viste per completo, con il pulsante Gira. Persistent signing certificate checked. Not a Google Play release." --prerelease
+          gh release create "mochi-update-0.0.66-${{ github.run_id }}" "build/MOCHI-ESCAPE-0.0.66.apk" --target "${{ github.sha }}" --title "MOCHI-ESCAPE 0.0.66 Android test" --notes "Sartoria illustrata: otto viste per completo, con il pulsante Gira. Aggiornamento installabile sopra la 0.0.65. Versione di prova per Android." --prerelease
 
 
 
