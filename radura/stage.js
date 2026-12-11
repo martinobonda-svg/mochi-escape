@@ -583,6 +583,67 @@ function enterPreviewLevel(mode){
   if(mode==='start')learned.delete('first-piece');
   enter(mode==='end'?Radura.levels.length-1:0);
 }
+function openPlayerAccount(){
+  dialog('Account e amici');
+  const box=document.createElement('section');
+  $('panelBody').append(box);
+  const api='/player-api';
+  const sessionKey='mochi-player-session';
+  let token=sessionStorage.getItem(sessionKey);
+  const notice=document.createElement('p');notice.setAttribute('role','status');
+  function input(label,type='text'){
+    const el=document.createElement('input');el.type=type;el.placeholder=label;
+    el.setAttribute('aria-label',label);box.append(el);return el;
+  }
+  function button(label,fn){
+    const el=document.createElement('button');el.className='wood';el.textContent=label;
+    el.onclick=async()=>{el.disabled=true;notice.textContent='';
+      try{await fn()}catch(err){notice.textContent=err.message}finally{el.disabled=false}
+    };box.append(el);
+  }
+  async function request(path,data){
+    const headers={};if(token)headers.Authorization='Bearer '+token;
+    if(data)headers['Content-Type']='application/json';
+    const response=await fetch(api+path,{method:data?'POST':'GET',headers,body:data?JSON.stringify(data):undefined});
+    if(!response.ok){
+      const messages={400:'Controlla i dati inseriti.',401:'Accesso scaduto o credenziali errate.',403:'Operazione riservata agli amici.',404:'Giocatore o invito non trovato.',409:'Operazione già eseguita o non disponibile.',429:'Riprova tra poco.'};
+      if(response.status===401&&token){sessionStorage.removeItem(sessionKey);token=null;login()}
+      throw Error(messages[response.status]||'Servizio account non disponibile.');
+    }
+    return response.json();
+  }
+  function login(){
+    box.replaceChildren();const name=input('Nome giocatore'),password=input('Password (almeno 12 caratteri)','password');
+    for(const [label,path] of [['Accedi','/login'],['Registrati','/register']]){
+      button(label,async()=>{const result=await request(path,{name:name.value,password:password.value});
+        token=result.token;sessionStorage.setItem(sessionKey,token);password.value='';await account()});
+    }
+    box.append(notice);
+  }
+  async function account(){
+    const [list,energy]=await Promise.all([request('/friends/mochi'),request('/lives/mochi')]);
+    if(!box.isConnected)return;
+    box.replaceChildren();const balance=document.createElement('p');balance.textContent='Vite: '+energy.lives+' / '+energy.capacity;box.append(balance);
+    const name=input('Nome dell’amico');
+    button('Invita',async()=>{await request('/friends/mochi/invite',{name:name.value});await account()});
+    for(const peer of list.players){
+      const row=document.createElement('p');row.textContent=peer.name+' · '+({incoming:'Ti ha invitato',outgoing:'Invito inviato',friend:'Amico'}[peer.status]);box.append(row);
+      if(peer.status==='incoming')button('Accetta '+peer.name,async()=>{await request('/friends/mochi/accept',{name:peer.name});await account()});
+      if(peer.status==='friend' && energy.lives>0){
+        const requestId=crypto.randomUUID();
+        button('Dona una vita a '+peer.name,async()=>{
+          await request('/lives/mochi/give',{name:peer.name,requestId});
+          await account();
+          notice.textContent='Vita donata a '+peer.name+'.';
+        });
+      }
+    }
+    button('Aggiorna',account);
+    button('Esci dall’account',async()=>{await request('/logout',{});token=null;sessionStorage.removeItem(sessionKey);login()});
+    box.append(notice);
+  }
+  action('Chiudi',closePanel);login();if(token)account().catch(error=>{notice.textContent=error.message});
+}
 function showProfile(){
   const current=Math.min(complete+1,Radura.levels.length);
   $('roomTitle').textContent='Il passaporto di Lea';
@@ -607,6 +668,9 @@ function showProfile(){
   if(mate){const img=new Image();img.src='assets/'+equipped+'.webp';img.alt='';companion.prepend(img)}
   companion.onclick=()=>{const cast=Object.keys(friends).sort((a,b)=>friends[a].at-friends[b].at);albumPage=Math.max(0,Math.floor(cast.indexOf(equipped)/4));tab('mochi')};
   card.append(portrait,name,stats,companion,note);
+  if(location.protocol==='https:'||(['localhost','127.0.0.1'].includes(location.hostname)&&location.protocol==='http:')){
+    const accountButton=document.createElement('button');accountButton.className='wood';accountButton.textContent='Account e amici';accountButton.onclick=openPlayerAccount;card.append(accountButton);
+  }
   note.textContent=previewMode==='real'?'Il tuo viaggio salvato':'Profilo di prova · Salvataggio personale separato';
   for(const [mode,label] of [['start','Prova il livello 1'],['end','Prova il livello 75'],['real','Apri il mio viaggio']]){
     const b=document.createElement('button');b.className='wood';b.textContent=label;
