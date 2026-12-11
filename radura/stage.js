@@ -56,13 +56,20 @@ const prices={classic:0,honey:4,moon:8,copper:12,silver:16,umber:20,dawn:24,auro
 const coats=Wardrobe.costumes.map(([id,name])=>({id,name,price:prices[id]}));
 let gems=0,freeHints=3,levelStars={};
 function amberButtons(amount){return amount+(amount===1?' bottone':' bottoni')+' d’ambra'}
-function useCostume(id){
-  if(owned.includes(id))return true;
-  const price=prices[id];
-  if(gems<price){window.alert('Servono '+amberButtons(price)+'. Ne hai '+gems+'.');return false}
-  if(!window.confirm('Sbloccare '+coats.find(c=>c.id===id).name+' per '+amberButtons(price)+'?'))return false;
-  gems-=price;owned.push(id);save();return true;
+function starCount(){
+  const [gold,silver]=level().starLimits;
+  return moves<=gold?3:moves<=silver?2:1;
 }
+function bestStars(i){return Number(levelStars[i])||(i<complete?1:0)}
+function starBadge(count){
+  const badge=document.createElement('span');badge.className='star-award';
+  badge.setAttribute('role','img');badge.setAttribute('aria-label',count+' stelle su 3');
+  for(let i=0;i<3;i++){const star=document.createElement('i');star.textContent='★';star.dataset.lit=i<count;badge.append(star)}
+  return badge;
+}
+let trinkets=[];
+const trinketPrices={leaf:2,flower:3,lagoon:3,rose:4,knit:5,star:3,clover:3};
+function ownsItem(id){return id==='none'||owned.includes(id)||trinkets.includes(id)}
 try{const current=localStorage.getItem(saveKey);let data;
 if(current){data=JSON.parse(current)}else{
   const previous=JSON.parse(localStorage.getItem('mochi-staircase-v1')||'null');
@@ -74,11 +81,12 @@ if(current){data=JSON.parse(current)}else{
   }
 }complete=Math.max(0,Math.min(Radura.levels.length,parseInt(data.complete)||0));owned=coats.filter(c=>!c.price||data.owned?.includes(c.id)).map(c=>c.id);gems=Number.isSafeInteger(data.gems)?Math.max(0,data.gems):Math.max(0,complete-(owned.includes('honey')?2:0)-(owned.includes('moon')?4:0));freeHints=Number.isSafeInteger(data.freeHints)?Math.max(0,data.freeHints):3;levelStars=data.levelStars||{};if(coats.some(c=>c.id===data.look)&&!owned.includes(data.look))owned.push(data.look);const base=Wardrobe.restore({...data,...data.baseAccessories,look:'classic'});
 baseAccessories={hat:base.hat,neck:base.neck};
+trinkets=Object.keys(trinketPrices).filter(id=>data.trinkets?.includes(id)||Object.values(baseAccessories).includes(id));
 ({look,hat,neck}=Wardrobe.restore({...baseAccessories,look:data.look}));for(const f of Object.values(friends)){
   if((!data.journey45&&Array.isArray(data.legacyFriends)&&5+Object.values(friends).indexOf(f)*10<=complete)||data.legacyFriends?.includes(f.name)||(!Array.isArray(data.legacyFriends)&&f.legacyAt<=complete))legacyFriends.add(f.name);
 }
 if(isSaved(friends[data.friend]))equipped=data.friend}catch{}
-function save(){try{localStorage.setItem(saveKey,JSON.stringify({journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,freeHints,levelStars,owned,look,hat,neck,baseAccessories}))}catch{}}
+function save(){try{localStorage.setItem(saveKey,JSON.stringify({journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,freeHints,levelStars,owned,trinkets,look,hat,neck,baseAccessories}))}catch{}}
 let journeyFrom=null,mapRegion=Archipelago.at(Math.min(complete,Radura.levels.length-1)),travelling=false;
 // Opening bounds and foot contacts, measured on the six painted staircases.
 const gatePaths=[
@@ -136,7 +144,7 @@ function portalWalk(canvas,poses,scene,approach,arrival){
       lift=(1-settle)*2.5;
       pose=poses.back[0];
     }
-    if(!pose.image.naturalWidth)return;
+    if(!(pose.image.naturalWidth||pose.image.width))return;
     ctx.save();
     // Foot shadows belong to horizontal surfaces even while the body is in flight.
     const shadow=(sx,sy,weight)=>{if(weight<=0)return;ctx.fillStyle='rgba(46,37,29,'+(.28*weight)+')';ctx.beginPath();ctx.ellipse(sx,sy,size*.18,size*.027,0,0,Math.PI*2);ctx.fill()};
@@ -185,7 +193,7 @@ async function passagePoses(outfit,reduced){
   const individual=new Map();
   const frames=rows.map((angles,row)=>angles.map((angle,col)=>{
     if(sheet)return {image:sheet,x:col*320,y:row*320,side:320};
-    const gait=row===0||reduced?0:col,key=angle+'-'+gait;
+    const gait=0,key=angle+'-'+gait;
     if(!individual.has(key)){
       const img=new Image();img.src=Wardrobe.frame(outfit,angle,gait,384);
       individual.set(key,img);
@@ -193,6 +201,31 @@ async function passagePoses(outfit,reduced){
     return {image:individual.get(key),x:0,y:0,side:384};
   }));
   await Promise.all(Array.from(individual.values(),waitForSceneImage));
+  // At the overlook the cream tuft sits in front of the collar. Recover its
+  // actual painted silhouette from the same unadorned illustration.
+  if(!sheet&&['lagoon','rose','knit'].includes(outfit.neck)){
+    const rear=frames[2][0], plain=new Image();
+    plain.src=Wardrobe.frame({...outfit,neck:'none'},4,0,384);
+    await waitForSceneImage(plain);
+    if(plain.naturalWidth&&rear.image.naturalWidth){
+      const size=rear.side, surface=document.createElement('canvas');
+      surface.width=surface.height=size;
+      const paint=surface.getContext('2d',{willReadFrequently:true});
+      paint.drawImage(plain,0,0,size,size);
+      const original=paint.getImageData(0,0,size,size);
+      paint.clearRect(0,0,size,size);paint.drawImage(rear.image,0,0,size,size);
+      const dressed=paint.getImageData(0,0,size,size);
+      for(let y=Math.floor(size*.56);y<size;y++)for(let x=Math.floor(size*.33);x<size*.69;x++){
+        const i=(y*size+x)*4,rgba=original.data;
+        if(!rgba[i+3])continue;
+        const warmth=rgba[i]-rgba[i+2];
+        const weight=Math.max(0,Math.min(1,(rgba[i+1]-135)/28,(100-warmth)/25));
+        for(let c=0;c<3;c++)dressed.data[i+c]+=weight*(rgba[i+c]-dressed.data[i+c]);
+      }
+      paint.putImageData(dressed,0,0);
+      for(const pose of frames[2])pose.image=surface;
+    }
+  }
   const [turn,diagonal,back]=frames;
   return {turn,diagonal,back};
 }
@@ -391,6 +424,7 @@ function render(){
   buttons.forEach((b,i)=>{b.disabled=spent.has(i)||phase!=='ready';b.setAttribute('aria-pressed',String(i===chosen))});
   rememberAttempt();
   $('counter').textContent='Livello '+(index+1)+' · '+(6+bonus-moves)+(6+bonus-moves===1?' mossa':' mosse');
+  $('counter').append(starBadge(starCount()));
   $('support').dataset.active=equipped?'yes':'no';$('support').innerHTML=equipped?'<img src="assets/'+equipped+'.webp" alt="'+friends[equipped].name+'">':'♧';
   $('support').disabled=phase!=='ready';
   $('leave').disabled=phase==='moving'||phase==='walking';
@@ -470,7 +504,7 @@ async function resolveMove(serial){
   const route=Radura.path(board);
   if(moves===0||!route.length){
     if(moves>=6+bonus||!buttons.some((_,j)=>!spent.has(j)&&board.some((_,k)=>Radura.fit(board,j,k)))){
-      discardAttempt();Feedback.play('lost');phase='lost';$('leave').disabled=false;$('again').textContent='Riprova';$('pieces').hidden=true;$('again').hidden=false;$('hint').hidden=true;$('restart').hidden=true;$('message').textContent='La strada è ancora chiusa.';dialog('Sentiero chiuso', 'lost');$('panelBody').textContent=moves>=6+bonus?'Hai esaurito le mosse.':'Nessun pezzo disponibile entra nel tavoliere.';pendingLoss=showLossBalance(document.getElementById("panelBody"));action('Al viaggio',()=>{closePanel();home()});action('Riprova',()=>{closePanel();retryLevel()});
+      discardAttempt();Feedback.play('lost');phase='lost';$('leave').disabled=false;$('again').textContent='Riprova';$('pieces').hidden=true;$('again').hidden=false;$('hint').hidden=true;$('restart').hidden=true;$('message').textContent='La strada è ancora chiusa.';dialog('Sentiero chiuso', 'lost');$('panelBody').textContent=moves>=6+bonus?'Hai esaurito le mosse.':'Nessun pezzo disponibile entra nel tavoliere.';$('panelBody').prepend(starBadge(0));pendingLoss=showLossBalance(document.getElementById("panelBody"));action('Al viaggio',()=>{closePanel();home()});action('Riprova',()=>{closePanel();retryLevel()});
     }else{phase='ready';render();$('message').textContent=''}
     return;
   }
@@ -493,9 +527,8 @@ async function resolveMove(serial){
   cells[level().exit].classList.add('arriving');hero.classList.add('enterPortal');
   if(together){placeGuest(level().exit);await pause(250);if(sequence!==serial)return;guest.classList.add('enterPortal')}
   await pause(350);if(sequence!==serial)return;
-  const [gold,silver]=level().starLimits;
-  const stars=moves<=gold?3:moves<=silver?2:1;
-  const previousStars=Number(levelStars[index])||(index<complete?1:0);
+  const stars=starCount();
+  const previousStars=bestStars(index);
   const reward=Math.max(0,stars-previousStars);
   levelStars[index]=Math.max(previousStars,stars);gems+=reward;
   const earned=complete===index;if(earned&&level().friend){rescued.add(level().friend);storeList('mochi-book-reveals',rescued)}if(earned){journeyFrom=index;newIsland=index+1;}complete=Math.max(complete,index+1);save();
@@ -507,12 +540,13 @@ async function resolveMove(serial){
     dialog(['Oltre la soglia','Un nuovo sentiero','La porta si risveglia'][n],'win',{region:nextRegion,variant:n});
     $('panel').dataset.crossing=nextRegion;
     $('panelBody').textContent=['Lea scorge il prossimo sentiero.','Una luce filtra dalle pietre.','Le rune tornano a brillare.'][n]+' '+region.name+' ti aspetta.';
+    $('panelBody').prepend(starBadge(stars));
     action('Esplora la mappa',()=>{closePanel();travelRegion(nextRegion)});
     action('Attraversa il portale',()=>{closePanel();travelRegion(nextRegion,true)});return;
   }
   dialog(index===Radura.levels.length-1?'Il viaggio è completo!':level().friend?friends[level().friend].name+' è al sicuro!':'Via libera!', 'win');
   $('panel').dataset.outcome=$('stage').dataset.biome;
-  const recap=document.createElement('p');recap.textContent='Percorso aperto in '+moves+(moves===1?' mossa.':' mosse.')+ ' '+ '★'.repeat(stars)+' · +'+amberButtons(reward);$('panelBody').append(recap);
+  const recap=document.createElement('p');recap.textContent='Percorso aperto in '+moves+(moves===1?' mossa.':' mosse.')+' · +'+amberButtons(reward);$('panelBody').append(starBadge(stars),recap);
   if(level().friend){
     const pal=friends[level().friend],gift=document.createElement('p');gift.className='rescue-gift';
     gift.textContent=pal.ability+' · '+pal.description;$('panelBody').prepend(gift)
@@ -671,7 +705,7 @@ function tab(name){
   if($('home').dataset.tab==='home'&&name!=='home')mapBookmark={region:mapRegion,top:$('scrollMap').scrollTop};
   $('home').dataset.tab=name;$('scrollMap').hidden=name!=='home';$('room').hidden=name==='home';
   if(name==='home')$('profileButton').firstChild.src=outfitFrame(1,0);
-  const title=name==='account'?'Il tuo profilo':name==='home'?'Mochi Escape':name==='mochi'?'Gli amici di Lea':name==='shop'?'Bazar · '+amberButtons(gems):'La sartoria di Lea';
+  const title=name==='account'?'Il tuo profilo':name==='home'?'Mochi Escape':name==='mochi'?'Gli amici di Lea':name==='shop'?'Il Bazar di Lea':'La sartoria di Lea';
   $('home').querySelector('h1').textContent=title;
   for(const [id,t] of [['album','mochi'],['shopTab','shop'],['tailorTab','tailor'],['homeTab','home']])$(id).setAttribute('aria-current',t===name?'page':'false');
   $('roomContent').replaceChildren();
@@ -685,7 +719,7 @@ function tab(name){
   $('trail').replaceChildren();const current=Math.min(Radura.levels.length-1,complete);
   const region=Archipelago.regions[mapRegion],focus=arrivalFocus??Math.max(region.first,Math.min(current,region.last));arrivalFocus=null;$('trail').dataset.region=mapRegion;
   Radura.levels.forEach((l,i)=>{if(i<region.first||i>region.last)return;
-    const btn=document.createElement('button');btn.className='stop';btn.textContent=(i+1)+(levelStars[i]?' '+ '★'.repeat(levelStars[i]):'');btn.disabled=i>complete;
+    const btn=document.createElement('button');btn.className='stop';btn.textContent=i+1;if(i<complete)btn.append(starBadge(bestStars(i)));btn.disabled=i>complete;
     btn.setAttribute('aria-label','Livello '+(i+1)+(btn.disabled?' · Isola da scoprire':' · '+l.title));
     if(i<complete)btn.classList.add('cleared');if(Radura.levels[i+1]?.region!==l.region)btn.classList.add('crossing');
     if(i===focus){btn.classList.add('current');const pip=new Image();pip.src=outfitFrame(1,0);pip.alt='Lea';btn.append(pip)}
@@ -757,7 +791,7 @@ function openPlayerAccount(){
       box.append(backup);
       button('Salva viaggio online',async()=>{
         if(cloud.progress&&!window.confirm('Sostituire la copia online con il viaggio su questo dispositivo?'))return;
-        const progress={journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,freeHints,levelStars,owned,look,hat,neck,baseAccessories};
+        const progress={journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,freeHints,levelStars,owned,trinkets,look,hat,neck,baseAccessories};
         await request('/progress/mochi',{version:cloud.version,progress},'PUT');
         await account();notice.textContent='Viaggio salvato online.';
       });
@@ -861,26 +895,47 @@ function showProfile(){
   if(previewMode==='real')card.append(reset);$('roomContent').append(card);
 }
 $('profileButton').onclick=()=>tab('account');
+let marketCategory='look';
 function emporium(){
   $('roomTitle').textContent='Il bazar del viaggio';
   const scene=document.createElement('article');scene.className='emporium';
-  const offers=coats.filter(c=>c.price).map(c=>[c.name,'Costume',c.id,null,null]);
-  $('roomTitle').textContent='Bazar · '+amberButtons(gems);
-  scene.classList.add('market-offers');
-  for(const [name,category,costume,cap,collar] of offers){
-    const outfit=Wardrobe.restore({look:costume,hat:cap,neck:collar});
-    const card=document.createElement('button');card.type='button';
-    const portrait=new Image();portrait.alt='';portrait.src=Wardrobe.frame(outfit,1,0,640);
-    const label=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('small');
-    title.textContent=name;detail.textContent=owned.includes(costume)?'Già tuo':amberButtons(prices[costume]);
-    label.append(title,detail);card.append(portrait,label);
-    card.onclick=()=>{if(!useCostume(costume))return;({look,hat,neck}=outfit);if(look==='classic')baseAccessories={hat,neck};document.body.dataset.look=look;save();tab('tailor')};
-    scene.append(card);
+  const wallet=document.createElement('p');wallet.className='amber-wallet';wallet.textContent=amberButtons(gems);scene.append(wallet);
+  const items=[...coats.filter(c=>c.price).map(c=>({...c,group:'look'})),...Wardrobe.accessories];
+  const categories=document.createElement('nav');categories.className='market-categories';categories.setAttribute('aria-label','Reparti del Bazar');
+  scene.append(categories);
+  for(const [key,name] of [['look','Costumi'],['accessories','Accessori']]){
+    const button=document.createElement('button');button.className='wood';button.textContent=name;button.setAttribute('aria-pressed',String(marketCategory===key));
+    button.onclick=()=>{marketCategory=key;tab('shop');document.querySelector('.market-categories [aria-pressed="true"]').focus({preventScroll:true})};
+    categories.append(button);
   }
+  const inCategory=item=>(item.group==='look')===(marketCategory==='look');
+  for(const [group,heading] of [['look','Costumi'],['hat','Copricapi'],['neck','Sciarpe e spille']]){
+    if(!inCategory({group}))continue;
+    const available=items.filter(item=>item.group===group&&!ownsItem(item.id));
+    if(!available.length)continue;
+    const title=document.createElement('h3');title.textContent=heading;if(group!=='look')scene.append(title);
+    const grid=document.createElement('div');grid.className='amber-grid';scene.append(grid);
+    for(const item of available){
+      const price=item.price||trinketPrices[item.id];
+      const card=document.createElement('button');card.className='wood';
+      const portrait=new Image();portrait.alt='';portrait.src=item.image||Wardrobe.frame({look:item.id,hat:'none',neck:'none'},1,0,640);
+      const label=document.createElement('strong');label.textContent=item.name;
+      const cost=document.createElement('span');cost.className='amber-price';cost.textContent=amberButtons(price);
+      card.append(portrait,label,cost);grid.append(card);
+      card.onclick=()=>{
+        dialog(item.name);const preview=portrait.cloneNode();preview.className='amber-preview';
+        const enough=gems>=price;
+        $('panelBody').append(preview,document.createTextNode(enough?'Costo: '+amberButtons(price)+' · Dopo l’acquisto: '+amberButtons(gems-price):'Ti mancano '+amberButtons(price-gems)));
+        action('Indietro',closePanel);
+        if(enough)action('Acquista',()=>{if(ownsItem(item.id)||gems<price)return;gems-=price;(group==='look'?owned:trinkets).push(item.id);save();closePanel();tab('shop')});
+      };
+    }
+  }
+  if(items.filter(inCategory).every(item=>ownsItem(item.id)))scene.append('Hai già tutto in questo reparto. Trovi i tuoi acquisti in sartoria.');
   $('roomContent').append(scene);
 }
 function tailor(){
-  Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save()},baseAccessories,useCostume);
+  Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save()},baseAccessories,ownsItem);
 }
 const outcomeTurn={win:0,lost:0};
 for(const kind of Object.keys(outcomeTurn)){

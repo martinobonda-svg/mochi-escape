@@ -23,3 +23,14 @@ dialog{width:min(90vw,375px);max-height:82dvh;overflow:auto;border:2px solid #af
 .spell-layer img{height:auto;filter:drop-shadow(0 2px 3px #3b233b70);transform:translate(-50%,-80%)}
 .spell-layer span{font:bold clamp(24px,8vw,48px)/1 Georgia,serif;color:var(--magic);text-shadow:0 1px 2px #553649,0 0 8px white;transform:translate(-50%,-50%)}
 .spell-layer i{position:absolute;font:bold 17px Georgia;color:var(--magic);text-shadow:0 1px 2px #543754;pointer-events:none}
+
+.star-award{display:inline-flex;align-items:center;gap:.12em;border-radius:1em;background:#513b27;padding:.13em .45em;line-height:1;color:#ffcc58;white-space:nowrap}.star-award i{font-style:normal;text-shadow:0 1px 1px #784514}.star-award i[data-lit=false]{color:#897561}
+#counter .star-award{margin-left:.45em}.stop.cleared::after{display:none}.stop .star-award{position:absolute;top:88%;left:50%;transform:translateX(-50%);font-size:clamp(10px,2.7vw,15px)}
+#panelBody>.star-award{display:flex;width:max-content;margin:.25em auto;font-size:1.55em}
+.emporium:has(.amber-wallet){display:block;overflow-y:auto;padding:.6rem}.amber-wallet,.amber-price{color:#51351d;background:#f8dfac;border-radius:1em;padding:.2em .6em}.amber-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}.amber-grid button{display:grid;justify-items:center;align-content:center;gap:.25rem;padding:.5rem}.amber-grid img,.amber-preview{width:5rem;height:5rem;object-fit:contain}.amber-preview{display:block;margin:auto}.amber-price{font-size:.85em}
+
+.amber-price::before,.amber-wallet::before{content:'';display:inline-block;width:1.35em;height:1.35em;vertical-align:-.31em;margin-right:.35em;border-radius:50%;border:1px solid #995615;box-shadow:inset 0 0 0 2px #efb455,inset 0 0 0 3px #be7935,0 1px 2px #684821;background:radial-gradient(circle at 38% 38%,#684022 0 7%,transparent 9%),radial-gradient(circle at 62% 38%,#684022 0 7%,transparent 9%),radial-gradient(circle at 38% 62%,#684022 0 7%,transparent 9%),radial-gradient(circle at 62% 62%,#684022 0 7%,transparent 9%),linear-gradient(135deg,#fff1a7,#e9a23e 62%,#bb742d)}
+.amber-wallet{width:max-content;margin:.25rem auto}.emporium:has(.amber-wallet) h3{color:#fff3dc;background:#34483be8;border-radius:.5em;padding:.2em .5em;margin:.7em 0 .4em}
+
+.market-categories{position:sticky;top:0;z-index:1;display:grid;grid-template-columns:1fr 1fr;gap:.35rem;padding:.3rem;background:#3e4938;border-radius:.75rem;margin-bottom:.6rem}.market-categories button{min-height:44px}.market-categories [aria-pressed=true]{background:#365c50;color:#fff4d8;border-color:#e4b770}
+#counter .star-award{font-size:1.16em;padding:.16em .5em}

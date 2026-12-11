@@ -255,6 +255,7 @@ const Wardrobe=(()=>{
       tabs.style.gridTemplateColumns=outfit.look==='classic'?'':'1fr';
       items.setAttribute('aria-label',label);items.replaceChildren();
       for(const [id,name] of options){
+        if(!allowCostume(id))continue;
         const b=document.createElement('button');b.type='button';b.className='swatch';b.setAttribute('aria-pressed',String(outfit[active]===id));
         const art=new Image();art.alt='';art.src=active==='look'?frame({look:id,hat:'none',neck:'none'},1,0):id==='none'?frame({look:outfit.look,hat:'none',neck:'none'},1,0):texture(TAILOR[id][1]);
         const caption=document.createElement('span');caption.textContent=name;b.append(art,caption);
@@ -266,5 +267,5 @@ const Wardrobe=(()=>{
     for(const [key,label] of groups){const b=document.createElement('button');b.type='button';b.dataset.group=key;b.textContent=label;b.onclick=()=>{active=key;refresh()};tabs.append(b)}
     refresh();
   }
-  return {restore,frame,illustratedView,show,costumes:coats,companionFrame};
+  return {restore,frame,illustratedView,show,costumes:coats,accessories:groups.slice(1).flatMap(([group,,items])=>items.filter(([id])=>id!=='none').map(([id,name])=>({group,id,name,get image(){return texture(TAILOR[id][1])}}))),companionFrame};
 })();
