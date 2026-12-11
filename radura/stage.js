@@ -59,7 +59,7 @@ let baseAccessories={hat:'none',neck:'none'};
 let complete=0,equipped=null,owned=['classic'],look='classic',hat='none',neck='none',lastMove=null,breaking=false;
 const prices={classic:0,honey:4,moon:8,copper:12,silver:16,umber:20,dawn:24,aurora:28};
 const coats=Wardrobe.costumes.map(([id,name])=>({id,name,price:prices[id]}));
-let gems=0,freeHints=3,levelStars={};
+let gems=0,hintsByRoom={},levelStars={},hintReceipt=null;
 function amberButtons(amount){return amount+(amount===1?' bottone':' bottoni')+' d’ambra'}
 function amberAmount(amount,reward=false){
   const label=document.createElement('span');
@@ -73,7 +73,7 @@ function starCount(){
 }
 function bestStars(i){return Number(levelStars[i])||(i<complete?1:0)}
 function starBadge(count){
-  const badge=document.createElement('span');badge.className='star-award';
+  const badge=document.createElement('span');badge.className='star-award';badge.style.setProperty('--fill',(100*count/3)+'%');
   badge.setAttribute('role','img');badge.setAttribute('aria-label',count+' stelle su 3');
   for(let i=0;i<3;i++){const star=document.createElement('i');star.setAttribute('aria-hidden','true');star.dataset.lit=i<count;badge.append(star)}
   return badge;
@@ -90,14 +90,18 @@ if(current){data=JSON.parse(current)}else{
     const end=localStorage.getItem('mochi-complete-v03')==='1'?30:old===19&&localStorage.getItem('mochi-complete-v02')==='1'?20:old;
     data={complete:[0,1,2,3,4,10,11,12,13,19,20,21,23,26,29].filter(i=>i<end).length};
   }
-}complete=Math.max(0,Math.min(Radura.levels.length,parseInt(data.complete)||0));owned=coats.filter(c=>!c.price||data.owned?.includes(c.id)).map(c=>c.id);gems=Number.isSafeInteger(data.gems)?Math.max(0,data.gems):Math.max(0,complete-(owned.includes('honey')?2:0)-(owned.includes('moon')?4:0));freeHints=Number.isSafeInteger(data.freeHints)?Math.max(0,data.freeHints):3;levelStars=data.levelStars||{};if(coats.some(c=>c.id===data.look)&&!owned.includes(data.look))owned.push(data.look);const base=Wardrobe.restore({...data,...data.baseAccessories,look:'classic'});
+}hintReceipt=typeof data.hintReceipt==='string'?data.hintReceipt:null;complete=Math.max(0,Math.min(Radura.levels.length,parseInt(data.complete)||0));owned=coats.filter(c=>!c.price||data.owned?.includes(c.id)).map(c=>c.id);gems=Number.isSafeInteger(data.gems)?Math.max(0,data.gems):Math.max(0,complete-(owned.includes('honey')?2:0)-(owned.includes('moon')?4:0));if(data.hintsByRoom&&typeof data.hintsByRoom==='object'){
+  for(const room of Radura.levels){const n=data.hintsByRoom[room.originalIndex];if(Number.isInteger(n)&&n>=0&&n<=3)hintsByRoom[room.originalIndex]=n}
+}else if(Number.isInteger(data.freeHints)&&Radura.levels[complete]){
+  hintsByRoom[Radura.levels[complete].originalIndex]=Math.max(0,Math.min(3,data.freeHints));
+};levelStars=data.levelStars||{};if(coats.some(c=>c.id===data.look)&&!owned.includes(data.look))owned.push(data.look);const base=Wardrobe.restore({...data,...data.baseAccessories,look:'classic'});
 baseAccessories={hat:base.hat,neck:base.neck};
 trinkets=Object.keys(trinketPrices).filter(id=>data.trinkets?.includes(id)||Object.values(baseAccessories).includes(id));
 ({look,hat,neck}=Wardrobe.restore({...baseAccessories,look:data.look}));for(const f of Object.values(friends)){
   if((!data.journey45&&Array.isArray(data.legacyFriends)&&5+Object.values(friends).indexOf(f)*10<=complete)||data.legacyFriends?.includes(f.name)||(!Array.isArray(data.legacyFriends)&&f.legacyAt<=complete))legacyFriends.add(f.name);
 }
 if(isSaved(friends[data.friend]))equipped=data.friend}catch{}
-function save(){try{localStorage.setItem(saveKey,JSON.stringify({journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,freeHints,levelStars,owned,trinkets,look,hat,neck,baseAccessories}))}catch{}}
+function save(){try{localStorage.setItem(saveKey,JSON.stringify({journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,hintsByRoom,hintReceipt,levelStars,owned,trinkets,look,hat,neck,baseAccessories}))}catch{}}
 let journeyFrom=null,mapRegion=Archipelago.at(Math.min(complete,Radura.levels.length-1)),travelling=false;
 // Opening bounds and foot contacts, measured on the six painted staircases.
 const gatePaths=[
@@ -442,8 +446,21 @@ function render(){
   });
   buttons.forEach((b,i)=>{b.disabled=spent.has(i)||phase!=='ready';b.setAttribute('aria-pressed',String(i===chosen))});
   rememberAttempt();
-  $('counter').textContent='Livello '+(index+1)+' · '+(6+bonus-moves)+(6+bonus-moves===1?' mossa':' mosse');
-  $('counter').append(starBadge(starCount()));
+  let meter=$('counter').querySelector('.move-meter');
+  if(!meter){
+    meter=starBadge(3);meter.classList.add('move-meter');
+    $('counter').replaceChildren(document.createElement('span'),meter);
+  }
+  const remaining=6+bonus-moves;
+  $('counter').firstChild.textContent='Livello '+(index+1)+' · '+remaining+(remaining===1?' mossa':' mosse');
+  const stars=phase==='lost'?0:starCount();
+  const [gold,silver]=level().starLimits;
+  const start=[0,silver+1,gold+1,0][stars];
+  const end=[0,6+bonus+1,silver+1,gold+1][stars];
+  const fill=stars===0?0:(stars-Math.min(1,(moves-start)/Math.max(1,end-start)))/3;
+  meter.style.setProperty('--fill',(100*fill)+'%');
+  meter.setAttribute('aria-label',stars+' stelle su 3');
+  [...meter.children].forEach((icon,i)=>icon.dataset.lit=i<stars);
   $('support').dataset.active=equipped?'yes':'no';$('support').innerHTML=equipped?'<img src="assets/'+equipped+'.webp" alt="'+friends[equipped].name+'">':'♧';
   $('support').disabled=phase!=='ready';
   $('leave').disabled=phase==='moving'||phase==='walking';
@@ -463,7 +480,7 @@ function arrangeTray(resume){
   for(const id of trayOrder)$('pieces').append(buttons[id]);
 }
 function reset(resume=null){
-  attemptId=resume?.attemptId || (previewMode==='real' ? crypto.randomUUID() : null);
+  attemptId=resume?.attemptId || crypto.randomUUID();
   arrangeTray(resume);
   sequence++;endDrag();cells.forEach(c=>c.classList.remove('arriving'));lastMove=null;breaking=false;bonus=0;powerUsed=false;guestPosition=level().friendCell??null;
   hero.classList.remove('enterPortal');guest.classList.remove('enterPortal');
@@ -599,17 +616,37 @@ function findHint(){
   for(let d=1;d<=Math.min(2,6+bonus-moves);d++){const result=search(board,spent,d);if(result)return result}
   return null;
 }
+function hintPosition(){
+  return JSON.stringify([attemptId,index,moves,bonus,[...spent].sort(),board]);
+}
 $('hint').onclick=()=>{
-  if(phase!=='ready')return;Feedback.play('hint');const move=findHint();
+  if(phase!=='ready'||breaking||$('panel').open)return;
+  const move=findHint();
   if(!move){$('message').textContent='Prova a liberare una linea vicino al portale.';return}
-  if(freeHints>0)freeHints--;
-  else{
-    if(gems<1){$('message').textContent='Per un altro indizio serve un bottone d’ambra.';return}
-    if(!window.confirm('Usare 1 bottone d’ambra per questo indizio? Saldo: '+gems+'.'))return;
-    gems--;
+  const position=hintPosition();
+  function reveal(){
+    Feedback.play('hint');showHintMove(move);
   }
-  save();
-  showHintMove(move);
+  if(position===hintReceipt){reveal();return}
+  const room=level().originalIndex;
+  const freeHints=hintsByRoom[room]??3;
+  if(freeHints>0){
+    hintsByRoom[room]=freeHints-1;hintReceipt=position;save();reveal();
+    $('message').textContent+=' Indizi gratuiti rimasti in questo livello: '+hintsByRoom[room]+'.';
+    return;
+  }
+  dialog('Un indizio per Lea');
+  const body=$('panelBody');
+  if(gems<1){
+    body.append('Serve ',amberAmount(1),'. Puoi guadagnarlo migliorando le stelle di un livello.');
+    action('Torna al livello',closePanel);return;
+  }
+  body.append('Costo: ',amberAmount(1),document.createElement('br'),'Dopo l’indizio: ',amberAmount(gems-1));
+  action('Annulla',closePanel);
+  action('Usa un bottone',()=>{
+    if(!$('panel').open||phase!=='ready'||position!==hintPosition()||hintReceipt===position||gems<1)return;
+    gems--;hintReceipt=position;save();closePanel();reveal();
+  });
 };
 function showHintMove(move){
   choose(move[0]);
@@ -776,6 +813,22 @@ function enterPreviewLevel(mode){
   if(mode==='start')learned.delete('first-piece');
   enter(mode==='end'?Radura.levels.length-1:0);
 }
+function readableJourney(data){
+  const count=n=>Number.isSafeInteger(n)&&n>=0;
+  const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+  if(!record(data)||!count(data.complete)||data.complete>Radura.levels.length)return false;
+  if(['gems','freeHints'].some(k=>k in data&&!count(data[k])))return false;
+  if(['owned','trinkets','legacyFriends'].some(k=>k in data&&
+    !(Array.isArray(data[k])&&data[k].every(v=>typeof v==='string'))))return false;
+  if('hintsByRoom' in data&&(!record(data.hintsByRoom)||!Object.entries(data.hintsByRoom).every(
+    ([key,n])=>Radura.levels.some(room=>String(room.originalIndex)===key)&&count(n)&&n<=3)))return false;
+  if('levelStars' in data&&(!record(data.levelStars)||!Object.entries(data.levelStars).every(
+    ([id,n])=>/^(0|[1-9][0-9]*)$/.test(id)&&Number(id)<Radura.levels.length&&count(n)&&n<=3)))return false;
+  if('baseAccessories' in data&&(!record(data.baseAccessories)||
+    ['neck','hat'].some(k=>k in data.baseAccessories&&typeof data.baseAccessories[k]!=='string')))return false;
+  return ['look','hat','neck'].every(k=>!(k in data)||typeof data[k]==='string')&&
+    (data.friend==null||typeof data.friend==='string');
+}
 function openPlayerAccount(){
   dialog('Account e amici');
   const box=document.createElement('section');
@@ -820,26 +873,27 @@ function openPlayerAccount(){
     box.replaceChildren();const balance=document.createElement('p');balance.textContent='Vite: '+energy.lives+' / '+energy.capacity;box.append(balance);
     if(cloud){
       const backup=document.createElement('p');
-      backup.textContent=cloud.progress?'Copia online · livelli completati: '+cloud.progress.complete:'Nessuna copia online del viaggio.';
+      const readable=readableJourney(cloud.progress);
+      backup.textContent=cloud.progress&&!readable?'Copia online incompatibile. Puoi sostituirla con il viaggio su questo telefono.':cloud.progress?'Copia online · livelli completati: '+cloud.progress.complete:'Nessuna copia online del viaggio.';
       box.append(backup);
       function reviewCopy(label, description, apply){
         box.replaceChildren();
         for(const text of [description,
           'Su questo telefono · '+complete+' livelli completati · '+amberButtons(gems),
-          'Copia online · '+cloud.progress.complete+' livelli completati · '+amberButtons(cloud.progress.gems??0)]){
+          readable?'Copia online · '+cloud.progress.complete+' livelli completati · '+amberButtons(cloud.progress.gems??0):'Copia online incompatibile']){
           const line=document.createElement('p');line.textContent=text;box.append(line);
         }
         button('Annulla',account);button(label,apply);box.append(notice);
       }
       async function upload(){
-        const progress={journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,freeHints,levelStars,owned,trinkets,look,hat,neck,baseAccessories};
+        const progress={journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,hintsByRoom,levelStars,owned,trinkets,look,hat,neck,baseAccessories};
         await request('/progress/mochi',{version:cloud.version,progress},'PUT');
         await account();notice.textContent='Viaggio salvato online.';
       }
       button('Salva viaggio online',()=>cloud.progress
         ? reviewCopy('Sostituisci copia online','Il viaggio su questo telefono sostituirà la copia online.',upload)
         : upload());
-      if(cloud.progress)button('Ripristina viaggio online',()=>reviewCopy('Usa il viaggio online',
+      if(readable)button('Ripristina viaggio online',()=>reviewCopy('Usa il viaggio online',
         'La copia online sostituirà il viaggio e il tentativo in corso su questo telefono.',()=>{
           localStorage.setItem(realSave,JSON.stringify(cloud.progress));
           discardAttempt();location.reload();
@@ -970,15 +1024,15 @@ function emporium(){
     if(!inCategory({group}))continue;
     const available=items.filter(item=>item.group===group&&!ownsItem(item.id));
     if(!available.length)continue;
-    const title=document.createElement('h3');title.textContent=heading;if(group!=='look')scene.append(title);
+    const title=document.createElement('h3');title.textContent=heading;scene.append(title);
     const grid=document.createElement('div');grid.className='amber-grid';scene.append(grid);
     for(const item of available){
       const price=item.price||trinketPrices[item.id];
       const card=document.createElement('button');card.className='wood';
       const portrait=new Image();portrait.alt='';portrait.src=item.image||Wardrobe.frame({look:item.id,hat:'none',neck:'none'},1,0,640);
       const label=document.createElement('strong');label.textContent=item.name;
-      const cost=document.createElement('span');cost.className='amber-price';cost.textContent=amberButtons(price);
-      card.append(portrait,label,cost);grid.append(card);
+      const cost=document.createElement('span');cost.className='amber-price';cost.textContent=String(price);cost.setAttribute('aria-label',amberButtons(price));
+      card.setAttribute('aria-label',item.name+', '+amberButtons(price));card.append(label,portrait,cost);grid.append(card);
       card.onclick=()=>{
         dialog(item.name);const preview=portrait.cloneNode();preview.className='amber-preview';
         const enough=gems>=price;

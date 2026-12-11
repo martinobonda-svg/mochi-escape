@@ -66,8 +66,8 @@ const Feedback=(()=>{
   function fade(el,to,ms,after){
     cancelAnimationFrame(fading.get(el));const from=el.volume,start=performance.now();
     function step(now){
-      const t=Math.min(1,(now-start)/ms);
-      el.volume=from+(to-from)*t*t*(3-2*t);
+      const t=Math.max(0,Math.min(1,(now-start)/ms));
+      el.volume=Math.max(0,Math.min(1,from+(to-from)*t*t*(3-2*t)));
       if(t<1)fading.set(el,requestAnimationFrame(step));else after?.();
     }
     fading.set(el,requestAnimationFrame(step));
