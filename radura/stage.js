@@ -72,9 +72,10 @@ function starCount(){
   return moves<=gold?3:moves<=silver?2:1;
 }
 function bestStars(i){return Number(levelStars[i])||(i<complete?1:0)}
+function starLabel(count){return count+(count===1?' stella':' stelle')+' su 3'}
 function starBadge(count){
   const badge=document.createElement('span');badge.className='star-award';badge.style.setProperty('--fill',(100*count/3)+'%');
-  badge.setAttribute('role','img');badge.setAttribute('aria-label',count+' stelle su 3');
+  badge.setAttribute('role','img');badge.setAttribute('aria-label',starLabel(count));
   for(let i=0;i<3;i++){const star=document.createElement('i');star.setAttribute('aria-hidden','true');star.dataset.lit=i<count;badge.append(star)}
   return badge;
 }
@@ -459,7 +460,7 @@ function render(){
   const end=[0,6+bonus+1,silver+1,gold+1][stars];
   const fill=stars===0?0:(stars-Math.min(1,(moves-start)/Math.max(1,end-start)))/3;
   meter.style.setProperty('--fill',(100*fill)+'%');
-  meter.setAttribute('aria-label',stars+' stelle su 3');
+  meter.setAttribute('aria-label',starLabel(stars));
   [...meter.children].forEach((icon,i)=>icon.dataset.lit=i<stars);
   $('support').dataset.active=equipped?'yes':'no';$('support').innerHTML=equipped?'<img src="assets/'+equipped+'.webp" alt="'+friends[equipped].name+'">': '<img src="islands/charm-friends.webp" alt="">' ;
   $('support').disabled=phase!=='ready';
@@ -540,7 +541,7 @@ async function resolveMove(serial){
   const route=Radura.path(board);
   if(moves===0||!route.length){
     if(moves>=6+bonus||!buttons.some((_,j)=>!spent.has(j)&&board.some((_,k)=>Radura.fit(board,j,k)))){
-      discardAttempt();Feedback.play('lost');phase='lost';$('leave').disabled=false;$('again').textContent='Riprova';$('pieces').hidden=true;$('again').hidden=false;$('hint').hidden=true;$('restart').hidden=true;$('message').textContent='La strada è ancora chiusa.';dialog('Sentiero chiuso', 'lost');$('panelBody').textContent=moves>=6+bonus?'Hai esaurito le mosse.':'Nessun pezzo disponibile entra nel tavoliere.';$('panelBody').prepend(starBadge(0));pendingLoss=showLossBalance(document.getElementById("panelBody"));action('Al viaggio',()=>{closePanel();home()});action('Riprova',()=>{closePanel();retryLevel()});
+      discardAttempt();Feedback.play('lost');phase='lost';render();$('leave').disabled=false;$('again').textContent='Riprova';$('pieces').hidden=true;$('again').hidden=false;$('hint').hidden=true;$('restart').hidden=true;$('message').textContent='La strada è ancora chiusa.';dialog('Sentiero chiuso', 'lost');$('panelBody').textContent=moves>=6+bonus?'Hai esaurito le mosse.':'Nessun pezzo disponibile entra nel tavoliere.';$('panelBody').prepend(starBadge(0));pendingLoss=showLossBalance(document.getElementById("panelBody"));action('Al viaggio',()=>{closePanel();home()});action('Riprova',()=>{closePanel();retryLevel()});
     }else{phase='ready';render();$('message').textContent=''}
     return;
   }
@@ -854,7 +855,7 @@ function openPlayerAccount(){
     if(!response.ok){
       const messages={400:'Controlla i dati inseriti.',401:'Accesso scaduto o credenziali errate.',403:'Operazione riservata agli amici.',404:'Giocatore o invito non trovato.',409:'Operazione già eseguita o non disponibile.',429:'Riprova tra poco.'};
       if(response.status===401&&token){sessionStorage.removeItem(sessionKey);token=null;login()}
-      if(path==='/account/delete' && response.status===403)throw Error('Password errata.');
+      if(path.startsWith('/account/') && response.status===403)throw Error('Password errata.');
       throw Error(messages[response.status]||'Servizio account non disponibile.');
     }
     return response.json();
@@ -894,7 +895,11 @@ function openPlayerAccount(){
         ? reviewCopy('Sostituisci copia online','Il viaggio su questo telefono sostituirà la copia online.',upload)
         : upload());
       if(readable)button('Ripristina viaggio online',()=>reviewCopy('Usa il viaggio online',
-        'La copia online sostituirà il viaggio e il tentativo in corso su questo telefono.',()=>{
+        'La copia online sostituirà il viaggio e il tentativo in corso su questo telefono.',async()=>{
+          const latest=await request('/progress/mochi');
+          if(latest.version!==cloud.version){
+            await account();notice.textContent='La copia online è cambiata. Confronta di nuovo i progressi.';return;
+          }
           localStorage.setItem(realSave,JSON.stringify(cloud.progress));
           discardAttempt();location.reload();
         }));
@@ -948,6 +953,18 @@ function openPlayerAccount(){
       });
     }
     button('Aggiorna',account);
+    button('Cambia password',()=>{
+      box.replaceChildren();
+      const old=input('Password attuale','password'),next=input('Nuova password (12–128 caratteri)','password');
+      old.autocomplete='current-password';next.autocomplete='new-password';
+      notice.textContent='Gli altri dispositivi dovranno accedere di nuovo.';
+      button('Annulla',account);
+      button('Salva password',async()=>{
+        await request('/account/password',{password:old.value,newPassword:next.value});
+        await account();notice.textContent='Password aggiornata.';
+      });
+      box.append(notice);
+    });
     button('Elimina account',()=>{
       box.replaceChildren();
       const explanation=document.createElement('p');

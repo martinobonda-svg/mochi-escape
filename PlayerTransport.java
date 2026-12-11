@@ -93,7 +93,7 @@ public final class PlayerTransport {
 
     @JavascriptInterface
     public void request(int id, String path, String method, String token, String body) {
-        if (!path.matches("/(register|login|logout|account/delete|store/mochi|progress/mochi|friends/mochi(/(invite|accept|remove|search))?|lives/mochi(/(spend|give))?)")
+        if (!path.matches("/(register|login|logout|account/(delete|password)|store/mochi|progress/mochi|friends/mochi(/(invite|accept|remove|search))?|lives/mochi(/(spend|give))?)")
                 || !method.matches("GET|POST|PUT") || !token.matches("((device[.])?[A-Za-z0-9_-]{43})?") || body.length() > 65536) {
             respond(id, 400, "{}");
             return;

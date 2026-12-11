@@ -54,7 +54,7 @@ jobs:
           </adaptive-icon>
           EOF
           cat > build/AndroidManifest.xml <<'EOF'
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mochiescape.puzzle" android:versionCode="95" android:versionName="0.0.74">
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.mochiescape.puzzle" android:versionCode="96" android:versionName="0.0.75">
             <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35"/>
             <uses-permission android:name="android.permission.INTERNET"/>
             <uses-permission android:name="android.permission.VIBRATE"/>
@@ -139,7 +139,7 @@ jobs:
           mv build/module/AndroidManifest.xml build/module/manifest/
           cp build/dex/classes.dex build/module/dex/
           (cd build/module && zip -q -r ../base.zip .)
-          java -jar build/bundletool.jar build-bundle --modules=build/base.zip --output=build/MOCHI-ESCAPE-0.0.74.aab
+          java -jar build/bundletool.jar build-bundle --modules=build/base.zip --output=build/MOCHI-ESCAPE-0.0.75.aab
           umask 077
           trap 'rm -f build/signing.p12' EXIT
           python3 - <<'PY'
@@ -151,27 +151,27 @@ jobs:
           export KS_PASS="$(python3 -c 'import json, os; print(json.loads(os.environ["SIGNING_CONFIG"])["password"])')"
           echo "::add-mask::$KS_PASS"
           unset SIGNING_CONFIG
-          "$BT/apksigner" sign --ks build/signing.p12 --ks-key-alias game-release --ks-pass env:KS_PASS --key-pass env:KS_PASS --out build/MOCHI-ESCAPE-0.0.74.apk build/aligned.apk
-          jarsigner -keystore build/signing.p12 -storepass:env KS_PASS -keypass:env KS_PASS build/MOCHI-ESCAPE-0.0.74.aab game-release
-          jarsigner -verify build/MOCHI-ESCAPE-0.0.74.aab
-          java -jar build/bundletool.jar validate --bundle=build/MOCHI-ESCAPE-0.0.74.aab
+          "$BT/apksigner" sign --ks build/signing.p12 --ks-key-alias game-release --ks-pass env:KS_PASS --key-pass env:KS_PASS --out build/MOCHI-ESCAPE-0.0.75.apk build/aligned.apk
+          jarsigner -keystore build/signing.p12 -storepass:env KS_PASS -keypass:env KS_PASS build/MOCHI-ESCAPE-0.0.75.aab game-release
+          jarsigner -verify build/MOCHI-ESCAPE-0.0.75.aab
+          java -jar build/bundletool.jar validate --bundle=build/MOCHI-ESCAPE-0.0.75.aab
           unset KS_PASS
-          "$BT/apksigner" verify --verbose --print-certs build/MOCHI-ESCAPE-0.0.74.apk | tee build/cert-check.txt
+          "$BT/apksigner" verify --verbose --print-certs build/MOCHI-ESCAPE-0.0.75.apk | tee build/cert-check.txt
           grep -Fqi 'certificate SHA-256 digest: 1664981479dbabd55fd7801fc1251d4c17d09eee20dd32176896f3910b7016a7' build/cert-check.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: MOCHI-ESCAPE-Android-VV-0.0.74
-          path: build/MOCHI-ESCAPE-0.0.74.apk
+          name: MOCHI-ESCAPE-Android-VV-0.0.75
+          path: build/MOCHI-ESCAPE-0.0.75.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: MOCHI-ESCAPE-0.0.74-Play
-          path: build/MOCHI-ESCAPE-0.0.74.aab
+          name: MOCHI-ESCAPE-0.0.75-Play
+          path: build/MOCHI-ESCAPE-0.0.75.aab
       - name: Publish direct APK for testing
-        if: github.ref == 'refs/heads/codex/mochi-0.0.74-update'
+        if: github.ref == 'refs/heads/codex/mochi-0.0.75-update'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "mochi-update-0.0.74-${{ github.run_id }}" "build/MOCHI-ESCAPE-0.0.74.apk" --target "${{ github.sha }}" --title "MOCHI-ESCAPE 0.0.74 Android test" --notes "Comandi in feltro, scene illustrate per acquisti e indizi, crosta di brace e fiore in sartoria e tre indizi gratuiti per livello. Beta con progressi locali." --prerelease
+          gh release create "mochi-update-0.0.75-${{ github.run_id }}" "build/MOCHI-ESCAPE-0.0.75.apk" --target "${{ github.sha }}" --title "MOCHI-ESCAPE 0.0.75 Android test" --notes "Stelle coerenti tra griglia e sconfitta. Beta con progressi locali. Preparati il cambio password e la verifica della copia online prima del ripristino." --prerelease
 
 
 
