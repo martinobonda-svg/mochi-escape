@@ -106,13 +106,14 @@ const Wardrobe=(()=>{
     const look=valid(coats,data.look)?data.look:'classic';
     return {look,hat:look==='classic'&&valid(hats,data.hat)?data.hat:'none',neck:look==='classic'&&valid(necks,data.neck)?data.neck:'none'};
   }
-  // The ornament is fastened to one ear. Project that same ear through
-  // both profiles, hiding the ornament when it turns behind the head.
+  // Horizontal centres measured on the eight illustrated ear bases, before mirroring.
   function earClip(a,angle,reverse){
-    const yaw=angle*Math.PI/4*(reverse?-1:1),azimuth=yaw+.80;
-    const facing=Math.cos(azimuth);
-    const x=a.neckX+(reverse?-1:1)*a.w*(.25*Math.cos(yaw)+.075*Math.sin(yaw));
-    return {x,y:a.y+a.h*(.087+.019*(1-facing)),w:a.w*.16*(.48+.52*Math.abs(facing)),h:a.h*.105};
+    const centres=reverse?[-.25,-.17,.025,.08,.25]:[.25,.19,-.015,-.14,-.25];
+    const lo=Math.floor(angle),hi=Math.ceil(angle);
+    const offset=inter(centres[lo],centres[hi],angle-lo);
+    const facing=Math.cos(angle*Math.PI/4*(reverse?-1:1)+.80);
+    return {x:a.neckX+a.w*offset,y:a.y+a.h*(.087+.019*(1-facing)),
+      w:a.w*.16*(.72+.28*Math.abs(facing)),h:a.h*.105};
   }
   function lapel(a,angle,reverse,cx,cy,collarWidth){
     const yaw=angle*Math.PI/4*(reverse?-1:1),bearing=yaw+.65;

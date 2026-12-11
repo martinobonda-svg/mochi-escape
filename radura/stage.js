@@ -736,8 +736,8 @@ async function withAvailableLife(start){
     const energy=guestEnergy();
     if(energy.lives>0){start();return}
     dialog('Vite esaurite');
-    const minutes=Math.max(1,Math.ceil((energy.nextAt-Date.now())/60000));
-    document.getElementById('panelBody').textContent='La prossima vita arriva tra '+minutes+' min.';
+    const at=new Date(energy.nextAt).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('panelBody').textContent='La prossima vita torna alle '+at+'.';
     action('Al viaggio',()=>{closePanel();home()});
     action('Ricontrolla',()=>{closePanel();withAvailableLife(start)});
     return;
@@ -776,8 +776,8 @@ async function withAvailableLife(start){
     if(currentSequence!==sequence||sessionStorage.getItem('mochi-player-session')!==token)return;
     if(energy.lives>0){start();return}
     dialog('Vite esaurite');
-    const minutes=Math.max(1,Math.ceil((energy.nextAt-Date.now())/60000));
-    document.getElementById('panelBody').textContent='La prossima vita arriva tra '+minutes+' min. Puoi anche riceverne una da un amico.';
+    const at=new Date(energy.nextAt).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('panelBody').textContent='La prossima vita torna alle '+at+'. Puoi anche riceverne una da un amico.';
   }catch{
     if(currentSequence!==sequence)return;
     dialog('Connessione al viaggio');
