@@ -39,3 +39,15 @@ for (const [look] of wardrobe.costumes) {
   }
 }
 console.log(total + ' viste illustrate verificate');
+const [w,h]=TAILOR.turnSizes.classic[2];
+TAILOR.classic[2.5]={w,h,texture:fs.readFileSync(path.join(__dirname,'islands','turn-classic-2.webp')).toString('base64')};
+for(const neck of ['knit','lagoon','rose','moss']){
+  for(const angle of [2,2.25,2.5,2.75,3,4]){
+    const image=decodeURIComponent(wardrobe.frame({look:'classic',hat:'none',neck},angle,0,384));
+    const key=Math.floor(angle*2)/2;
+    const pose=key===2.5?TAILOR.dressedScarves.passageHalf[neck]:TAILOR.dressedScarves[neck][key];
+    assert.ok(image.includes(pose.texture),neck+' nel portale a '+angle);
+    assert.ok(!image.includes('id="neckCloth"'));
+  }
+}
+console.log('24 pose del portale verificate');

@@ -209,39 +209,16 @@ async function passagePoses(outfit,reduced){
   const individual=new Map();
   const frames=rows.map((angles,row)=>angles.map((angle,col)=>{
     if(sheet)return {image:sheet,x:col*320,y:row*320,side:320};
-    const gait=0,key=angle+'-'+gait;
+    // Hold each illustrated half-step during the turn to preserve the plush silhouette.
+    const heading=row===0?Math.round(angle*2)/2:angle;
+    const gait=0,key=heading+'-'+gait;
     if(!individual.has(key)){
-      const img=new Image();img.src=Wardrobe.frame(outfit,angle,gait,384);
+      const img=new Image();img.src=Wardrobe.frame(outfit,heading,gait,384);
       individual.set(key,img);
     }
     return {image:individual.get(key),x:0,y:0,side:384};
   }));
   await Promise.all(Array.from(individual.values(),waitForSceneImage));
-  // At the overlook the cream tuft sits in front of the collar. Recover its
-  // actual painted silhouette from the same unadorned illustration.
-  if(!sheet&&['lagoon','rose','knit','moss'].includes(outfit.neck)){
-    const rear=frames[2][0], plain=new Image();
-    plain.src=Wardrobe.frame({...outfit,neck:'none'},4,0,384);
-    await waitForSceneImage(plain);
-    if(plain.naturalWidth&&rear.image.naturalWidth){
-      const size=rear.side, surface=document.createElement('canvas');
-      surface.width=surface.height=size;
-      const paint=surface.getContext('2d',{willReadFrequently:true});
-      paint.drawImage(plain,0,0,size,size);
-      const original=paint.getImageData(0,0,size,size);
-      paint.clearRect(0,0,size,size);paint.drawImage(rear.image,0,0,size,size);
-      const dressed=paint.getImageData(0,0,size,size);
-      for(let y=Math.floor(size*.56);y<size;y++)for(let x=Math.floor(size*.33);x<size*.69;x++){
-        const i=(y*size+x)*4,rgba=original.data;
-        if(!rgba[i+3])continue;
-        const warmth=rgba[i]-rgba[i+2];
-        const weight=Math.max(0,Math.min(1,(rgba[i+1]-135)/28,(100-warmth)/25));
-        for(let c=0;c<3;c++)dressed.data[i+c]+=weight*(rgba[i+c]-dressed.data[i+c]);
-      }
-      paint.putImageData(dressed,0,0);
-      for(const pose of frames[2])pose.image=surface;
-    }
-  }
   const [turn,diagonal,back]=frames;
   return {turn,diagonal,back};
 }

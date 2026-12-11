@@ -165,13 +165,19 @@ const Wardrobe=(()=>{
   }
   function frame(outfit,angle,gait,pixels=640,reverse=false){
     const token=[outfit.look,outfit.hat,outfit.neck,angle,gait,pixels,reverse].join('-');if(cache.has(token))return cache.get(token);
-    // At the eight illustrated angles the garment, contact shadows and body share one portrait.
-    const poseIndex=reverse?(8-angle)%8:angle;
-    const dressedPose=outfit.look==='classic' && Number.isInteger(poseIndex)
-      ? TAILOR.dressedScarves[outfit.neck]?.[poseIndex] : null;
+    const left=Math.floor(angle*2)/2,right=Math.min(4,left+.5),frac=(angle-left)*2;
+    const scarves=outfit.look==='classic' && TAILOR.dressedScarves;
+    const garment=outfit.neck;
+    const dressedAt=value=>{
+      if(!scarves)return null;
+      if(Number.isInteger(value))return scarves[garment]?.[reverse?(8-value)%8:value];
+      if(!reverse && value===2.5)return scarves.passageHalf?.[garment];
+      return null;
+    };
+    const nextDressed=dressedAt(right);
+    const dressedPose=(!frac || nextDressed) && dressedAt(left);
     const moss=outfit.neck==='moss';
     if(moss)outfit={...outfit,neck:'knit'};
-    const left=Math.floor(angle*2)/2,right=Math.min(4,left+.5),frac=(angle-left)*2;
     const views=TAILOR[outfit.look],leftRow=reverse?TAILOR.leftKeys[outfit.look]:{},r=dressedPose||leftRow[left*2]||views[left],a=anchor(outfit,angle,reverse),tilt=Math.sin(gait*Math.PI/4)*.72;
     // Attachment dimensions are expressed in the local portrait, like the costume seams.
     const pick=values=>inter(values[Math.floor(angle)],values[Math.ceil(angle)],angle%1);
@@ -217,7 +223,7 @@ const Wardrobe=(()=>{
     }
     const y=a.neckY,x=a.neckX;
     const turn=0;
-    const body='<g transform="translate('+a.neckX+' 0) skewY('+turn+') translate('+(-a.neckX)+' 0)">'+surface(r,leftRow[right*2]||views[right],frac,TAILOR.motion[outfit.look+(reverse?'Left':'')][left*2],a.x,a.y,a.w,a.h)+'</g>';
+    const body='<g transform="translate('+a.neckX+' 0) skewY('+turn+') translate('+(-a.neckX)+' 0)">'+surface(r,(dressedPose && nextDressed)||leftRow[right*2]||views[right],frac,TAILOR.motion[outfit.look+(reverse?'Left':'')][left*2],a.x,a.y,a.w,a.h)+'</g>';
     // A four-phase foot cycle uses the actual illustrated boots instead of
     // translating the entire portrait. Face and garments share a body pivot.
     const leg=Math.sin(gait*Math.PI/4)*1.45,lift=-Math.abs(leg)*.45;

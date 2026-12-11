@@ -13,7 +13,7 @@ body=load('classic')
 left=load('leftKeys')['classic']
 collars=load('collars')['classic']
 def dress(record,cloth,step,seat,name):
-    fox=bitmap(record);w,h=fox.size
+    fox=record if isinstance(record,Image.Image) else bitmap(record);w,h=fox.size
     rgb=np.asarray(fox).astype(float);r,g,b,alpha=rgb.transpose(2,0,1)
     x,y=np.meshgrid(np.arange(w),np.arange(h))
     cx,cy,span=seat[0]*w,seat[1]*h,seat[2]*w
@@ -23,7 +23,7 @@ def dress(record,cloth,step,seat,name):
     columns=np.where((abs(u[0])<.85)&(vest.sum(axis=0)>4))[0]
     seam=np.polyfit(u[0,columns],vest[:,columns].argmax(axis=0),2) if len(columns)>8 else [0,0,cy]
     neckline=np.clip(np.polyval(seam,np.clip(u,-1,1)),cy-h*.035,cy+h*.035)
-    depth=[1,.94,.82,.68,.65,.68,.82,.94][step]
+    depth=np.interp(step,range(8),[1,.94,.82,.68,.65,.68,.82,.94])
     drop=h*({'knit':.15,'moss':.15,'rose':.24,'lagoon':.22}[name])*depth
     # The band widens over the shoulders, with a deeper fold on the breast.
     width=span*(1.025+.075*np.clip((y-neckline)/drop,0,1))
@@ -57,13 +57,18 @@ def dress(record,cloth,step,seat,name):
     base=Image.fromarray(np.uint8(rgb[:,:,:3]*(1-darkness[:,:,None]))).convert('RGBA');base.putalpha(fox.getchannel('A'))
     base.alpha_composite(layer)
     return base
-out={}
+def encode(im):
+    stream=io.BytesIO()
+    im.save(stream,'WEBP',quality=92,method=4)
+    return dict(w=im.width,h=im.height,texture=base64.b64encode(stream.getvalue()).decode())
+mid=Image.open(root.parent/'islands'/'turn-classic-2.webp').convert('RGBA')
+out={'passageHalf':{}}
 for name in ['knit','lagoon','rose','moss']:
     fabric=load('knit' if name=='moss' else name);out[name]=[]
     for step in range(8):
         angle=min(step,8-step);rev=step>4
         record=left.get(str(angle*2),body[str(angle)]) if rev else body[str(angle)]
         im=dress(record,fabric[str(min(3,angle))],step,collars[int(rev)][angle*2],name)
-        b=io.BytesIO();im.save(b,'WEBP',quality=92,method=4)
-        out[name].append(dict(w=im.width,h=im.height,texture=base64.b64encode(b.getvalue()).decode()))
+        out[name].append(encode(im))
+    out['passageHalf'][name]=encode(dress(mid,fabric['2'],2.5,collars[0][5],name))
 (root/'dressedScarves.json').write_text(json.dumps(out,separators=(',',':')))
