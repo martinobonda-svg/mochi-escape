@@ -98,6 +98,8 @@ const Radura=(()=>{
   routes.forEach((route,chapter)=>{const titles=names[chapter].split('|');route.forEach((id,n)=>{
     levels.push(Object.assign(rooms[id-1],{region:chapters[chapter],biome:chapter%3,title:titles[n]}));
   })});
+  const mastery=[[1,4],[2,4],[1,2],[3,4],[3,4],[2,3],[2,5],[3,4],[3,4],[3,4],[3,4],[2,3],[1,2,28],[3,4],[3,4],[4,5],[3,5],[3,5],[2,5],[2,4],[4,5],[4,5],[3,4],[4,5],[4,5],[3,4],[3,5],[4,5],[2,3],[3,4],[2,5],[2,4],[4,5],[4,5],[4,5],[3,4],[4,5],[4,5],[2,4,15],[4,5,11],[4,5],[4,5],[4,5],[3,4],[4,5],[4,5],[4,5],[4,5],[4,5],[4,5],[3,4],[3,4],[2,3,13],[3,4],[3,4],[4,5],[4,5],[4,5,11],[3,4],[4,5,12],[4,5,1],[4,5],[4,5],[4,5],[1,4,7,20,25],[4,5],[4,5],[3,4],[4,5],[4,5],[3,4],[3,4,2,13],[3,5],[4,5,28],[4,5]];
+  levels.forEach((room,i)=>{const [gold,silver,...openCells]=mastery[i];room.starLimits=[gold,silver];for(const cell of openCells)room.initial[cell]=0});
   const lines=[];
   for(let n=0;n<6;n++){
     lines.push(Array.from({length:6},(_,i)=>6*n+i),Array.from({length:6},(_,i)=>6*i+n));

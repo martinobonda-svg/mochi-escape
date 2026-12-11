@@ -1,5 +1,20 @@
 'use strict';
 const $=id=>document.getElementById(id);
+const playerCalls=new Map();
+let playerRequestId=0;
+window.playerReply=(id,status,body)=>{
+  const finish=playerCalls.get(id);
+  if(finish){playerCalls.delete(id);finish({ok:status>=200&&status<300,status,json:async()=>JSON.parse(body)})}
+};
+function playerFetch(path,options={}){
+  if(!window.MochiPlayers)return fetch('/player-api'+path,options);
+  const id=++playerRequestId;
+  return new Promise((resolve,reject)=>{
+    playerCalls.set(id,resolve);
+    try{window.MochiPlayers.request(id,path,options.method||'GET',(options.headers?.Authorization||'').replace(/^Bearer /,''),options.body||'')}
+    catch(error){playerCalls.delete(id);reject(error)}
+  });
+}
 function paintTile(el,n){
  const palettes=[['#4e93bb','#dcb451','#9480b4','#d58da0','#86aa64'],['#74a6c3','#a4bccc','#90a4c3','#a4b4ce','#79abb7'],['#8678b8','#aa87b9','#776bab','#948ac2','#ad8cae']];
  el.style.setProperty('--pigment',n>=6?['#737381','#9bd1e6','#b7dceb','#987754','#9f84c8'][n-6]:palettes[level().biome][n-1]);el.dataset.mark=n;
@@ -15,7 +30,7 @@ const friends={
   luma:{name:'Oria',ability:'Seconda luce',description:'Rende disponibili i pezzi già usati.',at:4},
   neve:{name:'Nives',ability:'Passi leggeri',description:'Riporta il tavoliere a prima dell’ultima mossa.',at:7},
   bruma:{name:'Brugo',ability:'Soffio di drago',description:'Spezza un blocco a tua scelta, anche di pietra.',at:13},
-  lumi:{name:'Lumi',ability:'Stella cucita',description:'Regala una mossa e chiede un indizio sul tavoliere.',at:20},
+  lumi:{name:'Lumi',ability:'Stella cucita',description:'Regala una mossa e, se trova un passaggio, ti mostra dove posare un pezzo.',at:20},
   talpa:{name:'Dodo',ability:'Piccola galleria',description:'Scava attraverso due blocchi affiancati, da sinistra a destra.',at:35},
   riccio:{name:'Ago',ability:'Spine di rovo',description:'Libera tutte le radici della riga che tocchi.',at:50},
   lontra:{name:'Riva',ability:'Onda gentile',description:'Ripristina tutti i pezzi e aggiunge una mossa.',at:65}
@@ -28,7 +43,7 @@ for(const [id,f] of Object.entries(friends)){
 const isSaved=f=>f && (f.at<=complete||legacyFriends.has(f.name));
 let albumPage=0;
 const realSave='radura-viaggio-1';
-let previewMode=localStorage.getItem('mochi-playtest-mode')||'end';
+let previewMode=localStorage.getItem('mochi-playtest-mode')||'real';
 const saveKey=previewMode==='real'?realSave:'mochi-preview-'+previewMode;
 if(previewMode!=='real'&&!localStorage.getItem(saveKey)){
   let previous={};try{previous=JSON.parse(localStorage.getItem(realSave)||'{}')}catch{}
@@ -37,9 +52,17 @@ if(previewMode!=='real'&&!localStorage.getItem(saveKey)){
 function chooseJourney(mode){localStorage.setItem('mochi-playtest-mode',mode);location.reload()}
 let baseAccessories={hat:'none',neck:'none'};
 let complete=0,equipped=null,owned=['classic'],look='classic',hat='none',neck='none',lastMove=null,breaking=false;
-const coats=[{id:'classic',name:'Lea',price:0},{id:'honey',name:'Miele',price:2},{id:'moon',name:'Lunare',price:4}];
-function balance(){return complete-coats.reduce((sum,c)=>sum+(owned.includes(c.id)?c.price:0),0)}
-
+const prices={classic:0,honey:4,moon:8,copper:12,silver:16,umber:20,dawn:24,aurora:28};
+const coats=Wardrobe.costumes.map(([id,name])=>({id,name,price:prices[id]}));
+let gems=0,freeHints=3,levelStars={};
+function amberButtons(amount){return amount+(amount===1?' bottone':' bottoni')+' d’ambra'}
+function useCostume(id){
+  if(owned.includes(id))return true;
+  const price=prices[id];
+  if(gems<price){window.alert('Servono '+amberButtons(price)+'. Ne hai '+gems+'.');return false}
+  if(!window.confirm('Sbloccare '+coats.find(c=>c.id===id).name+' per '+amberButtons(price)+'?'))return false;
+  gems-=price;owned.push(id);save();return true;
+}
 try{const current=localStorage.getItem(saveKey);let data;
 if(current){data=JSON.parse(current)}else{
   const previous=JSON.parse(localStorage.getItem('mochi-staircase-v1')||'null');
@@ -49,13 +72,13 @@ if(current){data=JSON.parse(current)}else{
     const end=localStorage.getItem('mochi-complete-v03')==='1'?30:old===19&&localStorage.getItem('mochi-complete-v02')==='1'?20:old;
     data={complete:[0,1,2,3,4,10,11,12,13,19,20,21,23,26,29].filter(i=>i<end).length};
   }
-}complete=Math.max(0,Math.min(Radura.levels.length,parseInt(data.complete)||0));owned=coats.filter(c=>!c.price||data.owned?.includes(c.id)).map(c=>c.id);const base=Wardrobe.restore({...data,...data.baseAccessories,look:'classic'});
+}complete=Math.max(0,Math.min(Radura.levels.length,parseInt(data.complete)||0));owned=coats.filter(c=>!c.price||data.owned?.includes(c.id)).map(c=>c.id);gems=Number.isSafeInteger(data.gems)?Math.max(0,data.gems):Math.max(0,complete-(owned.includes('honey')?2:0)-(owned.includes('moon')?4:0));freeHints=Number.isSafeInteger(data.freeHints)?Math.max(0,data.freeHints):3;levelStars=data.levelStars||{};if(coats.some(c=>c.id===data.look)&&!owned.includes(data.look))owned.push(data.look);const base=Wardrobe.restore({...data,...data.baseAccessories,look:'classic'});
 baseAccessories={hat:base.hat,neck:base.neck};
 ({look,hat,neck}=Wardrobe.restore({...baseAccessories,look:data.look}));for(const f of Object.values(friends)){
   if((!data.journey45&&Array.isArray(data.legacyFriends)&&5+Object.values(friends).indexOf(f)*10<=complete)||data.legacyFriends?.includes(f.name)||(!Array.isArray(data.legacyFriends)&&f.legacyAt<=complete))legacyFriends.add(f.name);
 }
 if(isSaved(friends[data.friend]))equipped=data.friend}catch{}
-function save(){try{localStorage.setItem(saveKey,JSON.stringify({journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,owned,look,hat,neck,baseAccessories}))}catch{}}
+function save(){try{localStorage.setItem(saveKey,JSON.stringify({journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,freeHints,levelStars,owned,look,hat,neck,baseAccessories}))}catch{}}
 let journeyFrom=null,mapRegion=Archipelago.at(Math.min(complete,Radura.levels.length-1)),travelling=false;
 // Opening bounds and foot contacts, measured on the six painted staircases.
 const gatePaths=[
@@ -234,11 +257,36 @@ let arrivalFocus=null, mapBookmark=null;
 let index=0,bonus=0,powerUsed=false,guestPosition=null;
 const guest=document.createElement('img');guest.className='friend';guest.hidden=true;
 const attemptKey='mochi-attempt-24'+(previewMode==='real'?'':'-'+previewMode);
+let attemptId=null;
+async function showLossBalance(panel){
+  const token=sessionStorage.getItem('mochi-player-session');
+  if(previewMode!=='real'||!token||!attemptId)return;
+  const requestId=attemptId;
+  const status=document.createElement('p');
+  status.setAttribute('role','status');panel.append(status);
+  async function record(){
+    status.textContent='Aggiornamento delle vite…';
+    try{
+      const response=await playerFetch('/lives/mochi/spend',{method:'POST',
+        headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+        body:JSON.stringify({requestId})});
+      if(response.status===409){status.textContent='Vite esaurite.';return}
+      if(!response.ok)throw Error();
+      const energy=await response.json();
+      status.textContent='Vite rimaste: '+energy.lives+' / '+energy.capacity;
+    }catch{
+      status.textContent='Aggiornamento delle vite non riuscito. ';
+      const retry=document.createElement('button');retry.textContent='Riprova aggiornamento';
+      retry.className='wood';retry.onclick=record;status.append(retry);
+    }
+  }
+  await record();
+}
 function discardAttempt(){try{localStorage.removeItem(attemptKey)}catch{}}
 function rememberAttempt(){
   if(phase!=='ready')return;
   const previous=lastMove?{...lastMove,spent:[...lastMove.spent]}:null;
-  try{localStorage.setItem(attemptKey,JSON.stringify({roomId:level().originalIndex,index,complete,board,chosen,moves,trayOrder,spent:[...spent],bonus,powerUsed,lastMove:previous}))}catch{}
+  try{localStorage.setItem(attemptKey,JSON.stringify({roomId:level().originalIndex,attemptId,index,complete,board,chosen,moves,trayOrder,spent:[...spent],bonus,powerUsed,lastMove:previous}))}catch{}
 }
 function readAttempt(){
   try{
@@ -341,6 +389,7 @@ function arrangeTray(resume){
   for(const id of trayOrder)$('pieces').append(buttons[id]);
 }
 function reset(resume=null){
+  attemptId=resume?.attemptId || (previewMode==='real' && sessionStorage.getItem('mochi-player-session') ? crypto.randomUUID() : null);
   arrangeTray(resume);
   sequence++;endDrag();cells.forEach(c=>c.classList.remove('arriving'));lastMove=null;breaking=false;bonus=0;powerUsed=false;guestPosition=level().friendCell??null;
   hero.classList.remove('enterPortal');guest.classList.remove('enterPortal');
@@ -400,7 +449,7 @@ async function resolveMove(serial){
   const route=Radura.path(board);
   if(moves===0||!route.length){
     if(moves>=6+bonus||!buttons.some((_,j)=>!spent.has(j)&&board.some((_,k)=>Radura.fit(board,j,k)))){
-      discardAttempt();Feedback.play('lost');phase='lost';$('leave').disabled=false;$('again').textContent='Riprova';$('pieces').hidden=true;$('again').hidden=false;$('hint').hidden=true;$('restart').hidden=true;$('message').textContent='La strada è ancora chiusa.';dialog('Sentiero chiuso', 'lost');$('panelBody').textContent=moves>=6+bonus?'Hai esaurito le mosse.':'Nessun pezzo disponibile entra nel tavoliere.';action('Al viaggio',()=>{closePanel();home()});action('Riprova',()=>{closePanel();reset()});
+      discardAttempt();Feedback.play('lost');phase='lost';$('leave').disabled=false;$('again').textContent='Riprova';$('pieces').hidden=true;$('again').hidden=false;$('hint').hidden=true;$('restart').hidden=true;$('message').textContent='La strada è ancora chiusa.';dialog('Sentiero chiuso', 'lost');$('panelBody').textContent=moves>=6+bonus?'Hai esaurito le mosse.':'Nessun pezzo disponibile entra nel tavoliere.';pendingLoss=showLossBalance(document.getElementById("panelBody"));action('Al viaggio',()=>{closePanel();home()});action('Riprova',()=>{closePanel();retryLevel()});
     }else{phase='ready';render();$('message').textContent=''}
     return;
   }
@@ -423,6 +472,11 @@ async function resolveMove(serial){
   cells[level().exit].classList.add('arriving');hero.classList.add('enterPortal');
   if(together){placeGuest(level().exit);await pause(250);if(sequence!==serial)return;guest.classList.add('enterPortal')}
   await pause(350);if(sequence!==serial)return;
+  const [gold,silver]=level().starLimits;
+  const stars=moves<=gold?3:moves<=silver?2:1;
+  const previousStars=Number(levelStars[index])||(index<complete?1:0);
+  const reward=Math.max(0,stars-previousStars);
+  levelStars[index]=Math.max(previousStars,stars);gems+=reward;
   const earned=complete===index;if(earned&&level().friend){rescued.add(level().friend);storeList('mochi-book-reveals',rescued)}if(earned){journeyFrom=index;newIsland=index+1;}complete=Math.max(complete,index+1);save();
   discardAttempt();Feedback.play('win');phase='ended';render();$('again').textContent='Torna al viaggio';$('message').textContent=level().friend?friends[level().friend].name+' è nella collezione!':'Lea ha raggiunto il portale!';$('pieces').hidden=true;$('again').hidden=false;$('restart').hidden=true;
   const nextRegion=Archipelago.at(index+1);
@@ -437,7 +491,7 @@ async function resolveMove(serial){
   }
   dialog(index===Radura.levels.length-1?'Il viaggio è completo!':level().friend?friends[level().friend].name+' è al sicuro!':'Via libera!', 'win');
   $('panel').dataset.outcome=$('stage').dataset.biome;
-  const recap=document.createElement('p');recap.textContent='Percorso aperto in '+moves+(moves===1?' mossa.':' mosse.')+(earned?' Hai raccolto una gemma.':'');$('panelBody').append(recap);
+  const recap=document.createElement('p');recap.textContent='Percorso aperto in '+moves+(moves===1?' mossa.':' mosse.')+ ' '+ '★'.repeat(stars)+' · +'+amberButtons(reward);$('panelBody').append(recap);
   if(level().friend){
     const pal=friends[level().friend],gift=document.createElement('p');gift.className='rescue-gift';
     gift.textContent=pal.ability+' · '+pal.description;$('panelBody').prepend(gift)
@@ -473,6 +527,16 @@ function findHint(){
 $('hint').onclick=()=>{
   if(phase!=='ready')return;Feedback.play('hint');const move=findHint();
   if(!move){$('message').textContent='Prova a liberare una linea vicino al portale.';return}
+  if(freeHints>0)freeHints--;
+  else{
+    if(gems<1){$('message').textContent='Per un altro indizio serve un bottone d’ambra.';return}
+    if(!window.confirm('Usare 1 bottone d’ambra per questo indizio? Saldo: '+gems+'.'))return;
+    gems--;
+  }
+  save();
+  showHintMove(move);
+};
+function showHintMove(move){
   choose(move[0]);
   document.querySelectorAll('.hint-spark').forEach(el=>el.remove());
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
@@ -523,13 +587,44 @@ function explainNewBlocks(){
     card.append(portrait,copy);$('panelBody').append(card);
     action(first?'Mostrami la prima mossa':'Conosci Timo',()=>{
       learned.add(guide);storeList('mochi-known-blocks',learned);closePanel();
-      if(first)$('hint').click();else collection(true);
+      if(first){const move=findHint();if(move)showHintMove(move)}else collection(true);
     });
     action('Gioca',()=>{learned.add(guide);storeList('mochi-known-blocks',learned);closePanel();explainNewBlocks()});return
   }
   explainBlocks([...new Set(board.filter(n=>fieldNotes[n]&&!learned.has(n===8?7:n)))])}
 let newIsland=null;
+let checkingLives=false;
+let pendingLoss=null;
+async function withAvailableLife(start){
+  const token=sessionStorage.getItem('mochi-player-session');
+  if(previewMode!=='real'||!token){start();return}
+  if(checkingLives)return;
+  checkingLives=true;
+  const currentSequence=sequence;
+  try{
+    await pendingLoss;
+    const response=await playerFetch('/lives/mochi',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+    if(currentSequence!==sequence||sessionStorage.getItem('mochi-player-session')!==token)return;
+    if(!response.ok)throw Error();
+    const energy=await response.json();
+    if(currentSequence!==sequence)return;
+    if(energy.lives>0){start();return}
+    dialog('Vite esaurite');
+    const minutes=Math.max(1,Math.ceil((energy.nextAt-Date.now())/60000));
+    document.getElementById('panelBody').textContent='La prossima vita arriva tra '+minutes+' min. Puoi anche riceverne una da un amico.';
+  }catch{
+    if(currentSequence!==sequence)return;
+    dialog('Connessione al viaggio');
+    document.getElementById('panelBody').textContent='Non riesco a verificare le vite. Controlla la connessione e riprova.';
+  }finally{checkingLives=false}
+  action('Al viaggio',()=>{closePanel();home()});
+  action('Ricontrolla',()=>{closePanel();withAvailableLife(start)});
+}
+function retryLevel(){return withAvailableLife(()=>reset())}
 function enter(i,resume=null,deferNotes=false){
+  return withAvailableLife(()=>openLevel(i,resume,deferNotes));
+}
+function openLevel(i,resume,deferNotes){
   if(i>complete||!Radura.levels[i])return;
   mapRegion=Archipelago.at(i);Feedback.landscape(mapRegion,'level');index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars','maple','ember','lagoon'][mapRegion];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
 }
@@ -545,7 +640,7 @@ function tab(name){
   if($('home').dataset.tab==='home'&&name!=='home')mapBookmark={region:mapRegion,top:$('scrollMap').scrollTop};
   $('home').dataset.tab=name;$('scrollMap').hidden=name!=='home';$('room').hidden=name==='home';
   if(name==='home')$('profileButton').firstChild.src=outfitFrame(1,0);
-  const title=name==='account'?'Il tuo profilo':name==='home'?'Mochi Escape':name==='mochi'?'Gli amici di Lea':name==='shop'?'Il bazar del viaggio':'La sartoria di Lea';
+  const title=name==='account'?'Il tuo profilo':name==='home'?'Mochi Escape':name==='mochi'?'Gli amici di Lea':name==='shop'?'Bazar · '+amberButtons(gems):'La sartoria di Lea';
   $('home').querySelector('h1').textContent=title;
   for(const [id,t] of [['album','mochi'],['shopTab','shop'],['tailorTab','tailor'],['homeTab','home']])$(id).setAttribute('aria-current',t===name?'page':'false');
   $('roomContent').replaceChildren();
@@ -559,7 +654,7 @@ function tab(name){
   $('trail').replaceChildren();const current=Math.min(Radura.levels.length-1,complete);
   const region=Archipelago.regions[mapRegion],focus=arrivalFocus??Math.max(region.first,Math.min(current,region.last));arrivalFocus=null;$('trail').dataset.region=mapRegion;
   Radura.levels.forEach((l,i)=>{if(i<region.first||i>region.last)return;
-    const btn=document.createElement('button');btn.className='stop';btn.textContent=i+1;btn.disabled=i>complete;
+    const btn=document.createElement('button');btn.className='stop';btn.textContent=(i+1)+(levelStars[i]?' '+ '★'.repeat(levelStars[i]):'');btn.disabled=i>complete;
     btn.setAttribute('aria-label','Livello '+(i+1)+(btn.disabled?' · Isola da scoprire':' · '+l.title));
     if(i<complete)btn.classList.add('cleared');if(Radura.levels[i+1]?.region!==l.region)btn.classList.add('crossing');
     if(i===focus){btn.classList.add('current');const pip=new Image();pip.src=outfitFrame(1,0);pip.alt='Lea';btn.append(pip)}
@@ -587,7 +682,7 @@ function openPlayerAccount(){
   dialog('Account e amici');
   const box=document.createElement('section');
   $('panelBody').append(box);
-  const api='/player-api';
+
   const sessionKey='mochi-player-session';
   let token=sessionStorage.getItem(sessionKey);
   const notice=document.createElement('p');notice.setAttribute('role','status');
@@ -601,13 +696,14 @@ function openPlayerAccount(){
       try{await fn()}catch(err){notice.textContent=err.message}finally{el.disabled=false}
     };box.append(el);
   }
-  async function request(path,data){
+  async function request(path,data,method=data?'POST':'GET'){
     const headers={};if(token)headers.Authorization='Bearer '+token;
     if(data)headers['Content-Type']='application/json';
-    const response=await fetch(api+path,{method:data?'POST':'GET',headers,body:data?JSON.stringify(data):undefined});
+    const response=await playerFetch(path,{method,headers,body:data?JSON.stringify(data):undefined});
     if(!response.ok){
       const messages={400:'Controlla i dati inseriti.',401:'Accesso scaduto o credenziali errate.',403:'Operazione riservata agli amici.',404:'Giocatore o invito non trovato.',409:'Operazione già eseguita o non disponibile.',429:'Riprova tra poco.'};
       if(response.status===401&&token){sessionStorage.removeItem(sessionKey);token=null;login()}
+      if(path==='/account/delete' && response.status===403)throw Error('Password errata.');
       throw Error(messages[response.status]||'Servizio account non disponibile.');
     }
     return response.json();
@@ -621,11 +717,48 @@ function openPlayerAccount(){
     box.append(notice);
   }
   async function account(){
-    const [list,energy]=await Promise.all([request('/friends/mochi'),request('/lives/mochi')]);
+    const [list,energy,cloud]=await Promise.all([request('/friends/mochi'),request('/lives/mochi'),previewMode==='real'?request('/progress/mochi'):null]);
     if(!box.isConnected)return;
     box.replaceChildren();const balance=document.createElement('p');balance.textContent='Vite: '+energy.lives+' / '+energy.capacity;box.append(balance);
+    if(cloud){
+      const backup=document.createElement('p');
+      backup.textContent=cloud.progress?'Copia online · livelli completati: '+cloud.progress.complete:'Nessuna copia online del viaggio.';
+      box.append(backup);
+      button('Salva viaggio online',async()=>{
+        if(cloud.progress&&!window.confirm('Sostituire la copia online con il viaggio su questo dispositivo?'))return;
+        const progress={journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,freeHints,levelStars,owned,look,hat,neck,baseAccessories};
+        await request('/progress/mochi',{version:cloud.version,progress},'PUT');
+        await account();notice.textContent='Viaggio salvato online.';
+      });
+      if(cloud.progress)button('Ripristina viaggio online',()=>{
+        if(!window.confirm('Sostituire i progressi su questo dispositivo con la copia online e ripartire dalla mappa?'))return;
+        localStorage.setItem(realSave,JSON.stringify(cloud.progress));
+        discardAttempt();location.reload();
+      });
+    }
     const name=input('Nome dell’amico');
     button('Invita',async()=>{await request('/friends/mochi/invite',{name:name.value});await account()});
+    const results=document.createElement('div');
+    button('Cerca giocatori',async()=>{
+      results.replaceChildren();
+      const prefix=name.value.trim();
+      if(prefix.length<3){notice.textContent='Scrivi almeno tre caratteri del nome.';return}
+      const found=await request('/friends/mochi/search',{prefix});
+      if(!found.players.length){notice.textContent='Nessun giocatore trovato.';return}
+      for(const player of found.players){
+        if(player.status==='available'){
+          const invite=document.createElement('button');invite.className='wood';
+          invite.textContent='Invita '+player.name;
+          invite.onclick=async()=>{invite.disabled=true;try{await request('/friends/mochi/invite',{name:player.name});await account()}catch(error){notice.textContent=error.message;invite.disabled=false}};
+          results.append(invite);
+        }else{
+          const info=document.createElement('p');
+          info.textContent=player.name+' · '+({incoming:'Ti ha invitato',outgoing:'Invito inviato',friend:'Amico'}[player.status]);
+          results.append(info);
+        }
+      }
+    });
+    box.append(results);
     for(const peer of list.players){
       const row=document.createElement('p');row.textContent=peer.name+' · '+({incoming:'Ti ha invitato',outgoing:'Invito inviato',friend:'Amico'}[peer.status]);box.append(row);
       if(peer.status==='incoming')button('Accetta '+peer.name,async()=>{await request('/friends/mochi/accept',{name:peer.name});await account()});
@@ -639,6 +772,19 @@ function openPlayerAccount(){
       }
     }
     button('Aggiorna',account);
+    button('Elimina account',()=>{
+      box.replaceChildren();
+      const explanation=document.createElement('p');
+      explanation.textContent='Eliminerai definitivamente il profilo condiviso di Mochi Escape e Morphies, insieme a progressi online, vite, amicizie e inviti in entrambi i giochi.';
+      box.append(explanation);
+      const password=input('Conferma la password','password');
+      button('Annulla',account);
+      button('Elimina definitivamente',async()=>{
+        await request('/account/delete',{password:password.value});
+        sessionStorage.removeItem(sessionKey);token=null;login();notice.textContent='Account eliminato.';
+      });
+      box.append(notice);
+    });
     button('Esci dall’account',async()=>{await request('/logout',{});token=null;sessionStorage.removeItem(sessionKey);login()});
     box.append(notice);
   }
@@ -668,7 +814,7 @@ function showProfile(){
   if(mate){const img=new Image();img.src='assets/'+equipped+'.webp';img.alt='';companion.prepend(img)}
   companion.onclick=()=>{const cast=Object.keys(friends).sort((a,b)=>friends[a].at-friends[b].at);albumPage=Math.max(0,Math.floor(cast.indexOf(equipped)/4));tab('mochi')};
   card.append(portrait,name,stats,companion,note);
-  if(location.protocol==='https:'||(['localhost','127.0.0.1'].includes(location.hostname)&&location.protocol==='http:')){
+  if(window.MochiPlayers||location.protocol==='https:'||(['localhost','127.0.0.1'].includes(location.hostname)&&location.protocol==='http:')){
     const accountButton=document.createElement('button');accountButton.className='wood';accountButton.textContent='Account e amici';accountButton.onclick=openPlayerAccount;card.append(accountButton);
   }
   note.textContent=previewMode==='real'?'Il tuo viaggio salvato':'Profilo di prova · Salvataggio personale separato';
@@ -682,28 +828,23 @@ $('profileButton').onclick=()=>tab('account');
 function emporium(){
   $('roomTitle').textContent='Il bazar del viaggio';
   const scene=document.createElement('article');scene.className='emporium';
-  const offers=[
-    ['Cartografa delle stelle','Completo in evidenza','aurora',null,null],
-    ['Passeggiata sulla neve','Sciarpa di Lea','classic','none','knit'],
-    ['Fiori del sottobosco','Fiore e spilla','classic','flower','clover'],
-    ['Custode del miele','Costume','honey',null,null],
-    ['Falena lunare','Costume','moon',null,null]
-  ];
+  const offers=coats.filter(c=>c.price).map(c=>[c.name,'Costume',c.id,null,null]);
+  $('roomTitle').textContent='Bazar · '+amberButtons(gems);
   scene.classList.add('market-offers');
   for(const [name,category,costume,cap,collar] of offers){
     const outfit=Wardrobe.restore({look:costume,hat:cap,neck:collar});
     const card=document.createElement('button');card.type='button';
     const portrait=new Image();portrait.alt='';portrait.src=Wardrobe.frame(outfit,1,0,640);
     const label=document.createElement('span'),title=document.createElement('strong'),detail=document.createElement('small');
-    title.textContent=name;detail.textContent=category+' · Prova gratis';
+    title.textContent=name;detail.textContent=owned.includes(costume)?'Già tuo':amberButtons(prices[costume]);
     label.append(title,detail);card.append(portrait,label);
-    card.onclick=()=>{({look,hat,neck}=outfit);if(look==='classic')baseAccessories={hat,neck};document.body.dataset.look=look;save();tab('tailor')};
+    card.onclick=()=>{if(!useCostume(costume))return;({look,hat,neck}=outfit);if(look==='classic')baseAccessories={hat,neck};document.body.dataset.look=look;save();tab('tailor')};
     scene.append(card);
   }
   $('roomContent').append(scene);
 }
 function tailor(){
-  Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save()},baseAccessories);
+  Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save()},baseAccessories,useCostume);
 }
 const outcomeTurn={win:0,lost:0};
 for(const kind of Object.keys(outcomeTurn)){
@@ -980,7 +1121,7 @@ function abilityActions(inLevel){
     if(['luma','lontra'].includes(equipped))spent.clear();
     if(equipped==='neve'){board=lastMove.board;spent=lastMove.spent;moves=lastMove.moves;chosen=lastMove.chosen;lastMove=null}
     render();closePanel();$('message').textContent=f.name+' · '+f.ability;
-    if(equipped==='lumi')$('hint').click();
+    if(id==='lumi'){const move=findHint();if(move)showHintMove(move)}
   });
 }
 $('album').onclick=()=>tab('mochi');$('homeTab').onclick=()=>tab('home');$('tailorTab').onclick=()=>tab('tailor');$('shopTab').onclick=()=>tab('shop');$('support').onclick=()=>{if(phase==='ready'){breaking=false;collection(true)}};
@@ -989,7 +1130,7 @@ $('leave').onclick=()=>{if(phase==='ended'||phase==='lost'){home();return}if(pha
     try{if(!matchMedia('(prefers-reduced-motion:reduce)').matches)await scene.animate([{opacity:1},{opacity:.12}],{duration:280,easing:'ease-in'}).finished}
     finally{scene.inert=false;home()}
   })};
-$('again').onclick=()=>phase==='ended'?home():reset();$('restart').onclick=()=>{if(phase!=='ready')return;dialog('Riparti dalla prima mossa?', 'restart');$('panelBody').textContent=level().title+' · Livello '+(index+1);action('Continua',closePanel);action('Riprova',()=>{closePanel();reset()})};
+$('again').onclick=()=>phase==='ended'?home():retryLevel();$('restart').onclick=()=>{if(phase!=='ready')return;dialog('Riparti dalla prima mossa?', 'restart');$('panelBody').textContent=level().title+' · Livello '+(index+1);action('Continua',closePanel);action('Riprova',()=>{closePanel();retryLevel()})};
 new ResizeObserver(()=>{if(!$('scrollMap').hidden&&!$('home').hidden)Archipelago.map()}).observe($('trail'));
 new ResizeObserver(()=>{if(!$('stage').hidden)Voyage.stage()}).observe($('stage'));
 new ResizeObserver(()=>{if(!$('stage').hidden&&Number.isInteger(position)){stand(position);if(guestPosition!=null)placeGuest(guestPosition)}}).observe($('board'));

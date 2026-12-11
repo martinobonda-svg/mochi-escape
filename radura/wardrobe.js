@@ -133,7 +133,9 @@ const Wardrobe=(()=>{
     const center=i=>reverse&&(i===0||i===4)?1-centers[i]:centers[i];
     const fraction=inter(center(lo),center(hi),t);
     const k=Math.floor(angle*2)/2,j=angle===k?k:Math.min(4,k+.5);
-    const natural=inter(row[k].w/row[k].h,row[j].w/row[j].h,(angle-k)*2);
+        const left=reverse?TAILOR.leftKeys[outfit.look]:{};
+    const first=left[k*2]||row[k],second=left[j*2]||row[j];
+    const natural=inter(first.w/first.h,second.w/second.h,(angle-k)*2);
     const h=Math.min(87,90/(natural*Math.max(fraction,1-fraction)*2));
     const w=h*natural,y=95-h;
     return {x:51-fraction*w,y,w,h,neckX:51,neckY:y+h*seams[outfit.look]};
@@ -215,14 +217,15 @@ const Wardrobe=(()=>{
   }
   function illustratedView(outfit,step){
     const reverse=step>4;
-    const source=frame(outfit,Math.min(step,8-step),0,640,reverse);
+    const pixels=Math.max(640,Math.min(1536,Math.ceil(320*(globalThis.devicePixelRatio||2))));
+    const source=frame(outfit,Math.min(step,8-step),0,pixels,reverse);
     if(!reverse)return source;
     const svg=decodeURIComponent(source.slice(source.indexOf(',')+1));
     const start=svg.indexOf('>')+1;
     return uri(svg.slice(0,start)+'<g transform="translate(102 0) scale(-1 1)">'+svg.slice(start,-6)+'</g></svg>');
   }
   const groups=[['look','Costumi',coats],['hat','Copricapi',hats],['neck','Sciarpe e spille',necks]];
-  function show(root,title,outfit,change,base){
+  function show(root,title,outfit,change,base,allowCostume=()=>true){
     title.textContent='La sartoria di Lea';root.replaceChildren();
     const home=root.closest('#home');home.querySelector('h1').textContent='La sartoria di Lea';
     if(!home.querySelector('.workshop-props')){
@@ -255,7 +258,7 @@ const Wardrobe=(()=>{
         const b=document.createElement('button');b.type='button';b.className='swatch';b.setAttribute('aria-pressed',String(outfit[active]===id));
         const art=new Image();art.alt='';art.src=active==='look'?frame({look:id,hat:'none',neck:'none'},1,0):id==='none'?frame({look:outfit.look,hat:'none',neck:'none'},1,0):texture(TAILOR[id][1]);
         const caption=document.createElement('span');caption.textContent=name;b.append(art,caption);
-        b.onclick=()=>{outfit=active==='look'?restore({look:id,...base}):restore({...outfit,[active]:id});
+        b.onclick=()=>{if(active==='look'&&!allowCostume(id))return;outfit=active==='look'?restore({look:id,...base}):restore({...outfit,[active]:id});
           if(outfit.look==='classic'){base.hat=outfit.hat;base.neck=outfit.neck}
           change(outfit);refresh();items.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})};items.append(b);
       }
