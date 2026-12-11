@@ -102,7 +102,7 @@ trinkets=Object.keys(trinketPrices).filter(id=>data.trinkets?.includes(id)||Obje
   if((!data.journey45&&Array.isArray(data.legacyFriends)&&5+Object.values(friends).indexOf(f)*10<=complete)||data.legacyFriends?.includes(f.name)||(!Array.isArray(data.legacyFriends)&&f.legacyAt<=complete))legacyFriends.add(f.name);
 }
 if(isSaved(friends[data.friend]))equipped=data.friend}catch{}
-function save(){try{localStorage.setItem(saveKey,JSON.stringify({journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,hintsByRoom,hintReceipt,levelStars,owned,trinkets,look,hat,neck,baseAccessories}))}catch{}}
+function save(){try{localStorage.setItem(saveKey,JSON.stringify({journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,hintsByRoom,hintReceipt,levelStars,owned,trinkets,look,hat,neck,baseAccessories}));return true}catch{return false}}
 let journeyFrom=null,mapRegion=Archipelago.at(Math.min(complete,Radura.levels.length-1)),travelling=false;
 // Opening bounds and foot contacts, measured on the six painted staircases.
 const gatePaths=[
@@ -631,8 +631,21 @@ $('hint').onclick=()=>{
   if(position===hintReceipt){reveal();return}
   const room=level().originalIndex;
   const freeHints=hintsByRoom[room]??3;
+  function recordHint(){
+    const previousReceipt=hintReceipt;
+    if(freeHints>0)hintsByRoom[room]=freeHints-1;
+    else gems--;
+    hintReceipt=position;
+    if(save())return true;
+    hintReceipt=previousReceipt;
+    if(freeHints>0)hintsByRoom[room]=freeHints;
+    else gems++;
+    return false;
+  }
+  const saveError='Non riesco a salvare questo indizio. Il saldo e gli indizi gratuiti sono intatti. Riprova.';
   if(freeHints>0){
-    hintsByRoom[room]=freeHints-1;hintReceipt=position;save();reveal();
+    if(!recordHint()){$('message').textContent=saveError;return}
+    reveal();
     $('message').textContent+=' Indizi gratuiti rimasti in questo livello: '+hintsByRoom[room]+'.';
     return;
   }
@@ -646,7 +659,8 @@ $('hint').onclick=()=>{
   action('Annulla',closePanel);
   action('Usa un bottone',()=>{
     if(!$('panel').open||phase!=='ready'||position!==hintPosition()||hintReceipt===position||gems<1)return;
-    gems--;hintReceipt=position;save();closePanel();reveal();
+    if(!recordHint()){body.textContent=saveError;return}
+    closePanel();reveal();
   });
 };
 function showHintMove(move){
@@ -728,6 +742,15 @@ async function withAvailableLife(start){
     await pendingLoss;
     const response=await playerFetch('/lives/mochi',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
     if(currentSequence!==sequence||sessionStorage.getItem('mochi-player-session')!==token)return;
+    if(response.status===401){
+      sessionStorage.removeItem('mochi-player-session');
+      lifeAccount=null;
+      dialog('Accedi di nuovo');
+      $('panelBody').textContent='La sessione è scaduta. Accedi per controllare le vite e continuare la partita.';
+      action('Accedi',()=>{closePanel();openPlayerAccount(()=>withAvailableLife(start))});
+      action('Chiudi',closePanel);
+      return;
+    }
     if(!response.ok)throw Error();
     let energy=await response.json();
     if(!/^[a-f0-9]{64}$/.test(energy.accountId))throw Error('Profilo non disponibile');
@@ -830,7 +853,7 @@ function readableJourney(data){
   return ['look','hat','neck'].every(k=>!(k in data)||typeof data[k]==='string')&&
     (data.friend==null||typeof data.friend==='string');
 }
-function openPlayerAccount(){
+function openPlayerAccount(afterLogin){
   dialog('Account e amici');
   const box=document.createElement('section');
   $('panelBody').append(box);
@@ -864,7 +887,9 @@ function openPlayerAccount(){
     box.replaceChildren();const name=input('Nome giocatore'),password=input('Password (almeno 12 caratteri)','password');
     for(const [label,path] of [['Accedi','/login'],['Registrati','/register']]){
       button(label,async()=>{const result=await request(path,{name:name.value,password:password.value});
-        token=result.token;sessionStorage.setItem(sessionKey,token);password.value='';await account()});
+        token=result.token;sessionStorage.setItem(sessionKey,token);password.value='';
+        if(typeof afterLogin==='function' && box.isConnected){closePanel();await afterLogin();return}
+        await account()});
     }
     box.append(notice);
   }
@@ -1051,7 +1076,18 @@ function emporium(){
         else details.append('Ti mancano ',amberAmount(price-gems));
         $('panelBody').append(preview,details);
         action('Indietro',closePanel);
-        if(enough)action('Acquista',()=>{if(ownsItem(item.id)||gems<price)return;gems-=price;(group==='look'?owned:trinkets).push(item.id);save();closePanel();tab('shop')});
+        if(enough)action('Acquista',()=>{
+          if(!$('panel').open||!details.isConnected||ownsItem(item.id)||gems<price)return;
+          const inventory=group==='look'?owned:trinkets;
+          inventory.push(item.id);gems-=price;
+          if(!save()){
+            inventory.pop();gems+=price;
+            details.setAttribute('role','status');
+            details.replaceChildren('Acquisto non salvato. Hai ancora ',amberAmount(gems),'. Puoi riprovare per ',amberAmount(price),'.');
+            return;
+          }
+          closePanel();tab('shop');
+        });
       };
     }
   }
@@ -1379,8 +1415,14 @@ const interrupted=readAttempt();if(!interrupted)discardAttempt();home();
 if(interrupted){
   dialog('Riprendiamo il sentiero?');
   $('panelBody').textContent='Livello '+(interrupted.index+1)+' · '+Radura.levels[interrupted.index].title+' · '+(6+interrupted.bonus-interrupted.moves)+(6+interrupted.bonus-interrupted.moves===1?' mossa rimasta':' mosse rimaste');
-  action('Al viaggio',()=>{discardAttempt();closePanel()});action('Riprendi',()=>{closePanel();enter(interrupted.index,interrupted)});
-  $('panel').addEventListener('close',function onClose(){if(phase==='home')discardAttempt()},{once:true});
+  const discardOnDismiss=()=>discardAttempt();
+  $('panel').addEventListener('close',discardOnDismiss,{once:true});
+  action('Al viaggio',closePanel);
+  action('Riprendi',()=>{
+    $('panel').removeEventListener('close',discardOnDismiss);
+    closePanel();
+    enter(interrupted.index,interrupted);
+  });
 }
 
 if(previewMode!=='real'&&localStorage.getItem('mochi-test-target')===previewMode){localStorage.removeItem('mochi-test-target');closePanel();enterPreviewLevel(previewMode)}
