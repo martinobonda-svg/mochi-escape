@@ -384,7 +384,7 @@ function goal(){return level().friend?'Trova '+friends[level().friend].name:'Al 
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 for(let i=0;i<36;i++){
   const cell=document.createElement('button');cell.className='cell';cell.dataset.index=i;
-  cell.onclick=()=>phase==='ready'&&!breaking&&fieldNotes[board[i]]?explainBlocks([board[i]]):play(i);cells.push(cell);$('board').append(cell);
+  cell.onclick=()=>phase==='ready'&&!breaking&&fieldNotes[board[i]]?inspectBlock(board[i]):play(i);cells.push(cell);$('board').append(cell);
 }
 $('board').append(guest,hero);
 function outfitFrame(angle,gait,mirror=false){return Wardrobe.frame({look,hat,neck},angle,gait,384,mirror)}
@@ -680,18 +680,25 @@ function showHintMove(move){
   cells.forEach(c=>c.classList.remove('suggest'));cells[move[1]].classList.add('suggest');$('message').textContent='Tocca la casella illuminata.';
 };
 const fieldNotes={
-  6:['Masso','Le righe complete lasciano il masso al suo posto. Apri un sentiero intorno alla pietra.'],
-  7:['Crosta di cenere','Completa una riga o una colonna che attraversa la crosta. Il primo colpo la incrina, il secondo la libera.'],
-  8:['Crosta incrinata','Completa ancora una linea che passa da questa casella per liberarla.'],
+  6:['Masso','Il masso resta fermo anche quando completi una linea. Fai passare Lea intorno.'],
+  7:['Crosta di cenere','Servono due mosse. Completa una linea che attraversa la crosta per incrinarla. Completane un’altra sulla stessa casella per liberarla.'],
+  8:['Crosta incrinata','È già incrinata. Basta un’altra riga o colonna completa su questa casella per liberarla.'],
   9:['Radici','Completa una linea che passa sulle radici oppure elimina una tessera a contatto con loro, sopra, sotto o di lato.'],
   10:['Loti gemelli','Completa una linea con un loto. Anche gli altri loti fioriscono e liberano le loro caselle.']
 };
 function readList(key){try{const a=JSON.parse(localStorage.getItem(key+(previewMode==="real"?"":"-"+previewMode)));return new Set(Array.isArray(a)?a:[])}catch{return new Set()}}
 function storeList(key,set){try{localStorage.setItem(key+(previewMode==="real"?"":"-"+previewMode),JSON.stringify([...set]))}catch{}}
 const learned=readList('mochi-known-blocks'),rescued=readList('mochi-book-reveals');
-function explainBlocks(types){
+function inspectBlock(id){
+  const types=[id];
+  const ash=board.includes(7)?7:board.includes(8)?8:null;
+  if(id===6 && ash)types.push(ash);
+  if((id===7 || id===8) && board.includes(6))types.push(6);
+  explainBlocks(types,types.length===2?'Masso e crosta di cenere':null);
+}
+function explainBlocks(types,title=null){
   if(!types.length)return;
-  dialog(types.length===1?fieldNotes[types[0]][0]:'Blocchi sul sentiero','fieldGuide');
+  dialog(title??(types.length===1?fieldNotes[types[0]][0]:'Blocchi sul sentiero'),'fieldGuide');
   for(const id of types){
     const note=document.createElement('div');note.className='field-note';
     const sample=cells[board.indexOf(id)];
@@ -879,7 +886,7 @@ function openPlayerAccount(afterLogin){
       const messages={400:'Controlla i dati inseriti.',401:'Accesso scaduto o credenziali errate.',403:'Operazione riservata agli amici.',404:'Giocatore o invito non trovato.',409:'Operazione già eseguita o non disponibile.',429:'Riprova tra poco.'};
       if(response.status===401&&token){sessionStorage.removeItem(sessionKey);token=null;login()}
       if(path.startsWith('/account/') && response.status===403)throw Error('Password errata.');
-      throw Error(messages[response.status]||'Servizio account non disponibile.');
+      throw Object.assign(Error(messages[response.status]||'Servizio account non disponibile.'),{status:response.status});
     }
     return response.json();
   }
@@ -897,6 +904,11 @@ function openPlayerAccount(afterLogin){
     const [list,energy,cloud]=await Promise.all([request('/friends/mochi'),request('/lives/mochi'),previewMode==='real'?request('/progress/mochi'):null]);
     if(!box.isConnected)return;
     box.replaceChildren();const balance=document.createElement('p');balance.textContent='Vite: '+energy.lives+' / '+energy.capacity;box.append(balance);
+    if(energy.lastGiftFrom){
+      const gift=document.createElement('p');
+      gift.textContent=energy.lastGiftFrom+' ti ha donato una vita nelle ultime 24 ore.';
+      box.append(gift);
+    }
     if(cloud){
       const backup=document.createElement('p');
       const readable=readableJourney(cloud.progress);
@@ -913,7 +925,27 @@ function openPlayerAccount(afterLogin){
       }
       async function upload(){
         const progress={journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,hintsByRoom,levelStars,owned,trinkets,look,hat,neck,baseAccessories};
-        await request('/progress/mochi',{version:cloud.version,progress},'PUT');
+        const sent=JSON.stringify(progress);
+        try {
+          await request('/progress/mochi',{version:cloud.version,progress},'PUT');
+        } catch(error) {
+          if(error.status===409){
+            await account();notice.textContent='La copia online è cambiata. Confronta di nuovo i progressi.';
+            return;
+          }
+          if(error.status>0 && error.status<500)throw error;
+          let latest;
+          try {
+            latest=await request('/progress/mochi');
+          } catch(checkError) {
+            if(checkError.status===401)throw checkError;
+            throw Error('Salvataggio online da verificare. Riapri il profilo quando torna la connessione.');
+          }
+          if(latest.version!==cloud.version+1 || JSON.stringify(latest.progress)!==sent){
+            await account();notice.textContent='Confronta di nuovo i progressi prima di salvare.';
+            return;
+          }
+        }
         await account();notice.textContent='Viaggio salvato online.';
       }
       button('Salva viaggio online',()=>cloud.progress
