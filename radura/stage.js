@@ -52,9 +52,19 @@ let previewMode=localStorage.getItem('mochi-playtest-mode')||'real';
 const saveKey=previewMode==='real'?realSave:'mochi-preview-'+previewMode;
 if(previewMode!=='real'&&!localStorage.getItem(saveKey)){
   let previous={};try{previous=JSON.parse(localStorage.getItem(realSave)||'{}')}catch{}
-  localStorage.setItem(saveKey,JSON.stringify({...previous,journey45:true,legacyFriends:[],complete:previewMode==='end'?Radura.levels.length:0}));
+  localStorage.setItem(saveKey,JSON.stringify({...previous,journey45:true,legacyFriends:[],knownBlocks:[],bookReveals:[],complete:previewMode==='end'?Radura.levels.length:0}));
 }
 function chooseJourney(mode){localStorage.setItem('mochi-playtest-mode',mode);location.reload()}
+function journeyList(field,legacyKey){
+  try{
+    const journey=JSON.parse(localStorage.getItem(saveKey)||'{}');
+    const suffix=previewMode==='real'?'':'-'+previewMode;
+    const values=journey[field]??JSON.parse(localStorage.getItem(legacyKey+suffix)||'[]');
+    return new Set(Array.isArray(values)?values:[]);
+  }catch{return new Set()}
+}
+const learned=journeyList('knownBlocks','mochi-known-blocks');
+const rescued=journeyList('bookReveals','mochi-book-reveals');
 let baseAccessories={hat:'none',neck:'none'};
 let complete=0,equipped=null,owned=['classic'],look='classic',hat='none',neck='none',lastMove=null,breaking=false;
 const prices={classic:0,honey:4,moon:8,copper:12,silver:16,umber:20,dawn:24,aurora:28};
@@ -102,7 +112,8 @@ trinkets=Object.keys(trinketPrices).filter(id=>data.trinkets?.includes(id)||Obje
   if((!data.journey45&&Array.isArray(data.legacyFriends)&&5+Object.values(friends).indexOf(f)*10<=complete)||data.legacyFriends?.includes(f.name)||(!Array.isArray(data.legacyFriends)&&f.legacyAt<=complete))legacyFriends.add(f.name);
 }
 if(isSaved(friends[data.friend]))equipped=data.friend}catch{}
-function save(){try{localStorage.setItem(saveKey,JSON.stringify({journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,hintsByRoom,hintReceipt,levelStars,owned,trinkets,look,hat,neck,baseAccessories}));return true}catch{return false}}
+function journeySnapshot(){return {journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,hintsByRoom,levelStars,owned,trinkets,look,hat,neck,baseAccessories,knownBlocks:[...learned],bookReveals:[...rescued]}}
+function save(){try{localStorage.setItem(saveKey,JSON.stringify({...journeySnapshot(),hintReceipt}));return true}catch{return false}}
 let journeyFrom=null,mapRegion=Archipelago.at(Math.min(complete,Radura.levels.length-1)),travelling=false;
 // Opening bounds and foot contacts, measured on the six painted staircases.
 const gatePaths=[
@@ -339,9 +350,9 @@ async function showLossBalance(panel){
 }
 function discardAttempt(){try{localStorage.removeItem(attemptKey)}catch{}}
 function rememberAttempt(){
-  if(phase!=='ready')return;
+  if(phase!=='ready')return false;
   const previous=lastMove?{...lastMove,spent:[...lastMove.spent]}:null;
-  try{localStorage.setItem(attemptKey,JSON.stringify({roomId:level().originalIndex,attemptId,index,complete,board,chosen,moves,trayOrder,spent:[...spent],bonus,powerUsed,lastMove:previous}))}catch{}
+  try{localStorage.setItem(attemptKey,JSON.stringify({roomId:level().originalIndex,attemptId,index,complete,board,chosen,moves,trayOrder,spent:[...spent],bonus,powerUsed,lastMove:previous}));return true}catch{return false}
 }
 function readAttempt(){
   try{
@@ -514,6 +525,25 @@ async function play(i){
   chosen=buttons.findIndex((_,j)=>!spent.has(j));render();
   await resolveMove(serial);
 }
+function saveVictory(stars){
+  const best=bestStars(index),reward=Math.max(0,stars-best);
+  const oldComplete=complete,oldStars=levelStars[index];
+  const friend=complete===index?level().friend:null;
+  const newReveal=friend&&!rescued.has(friend);
+  levelStars[index]=Math.max(best,stars);
+  gems+=reward;
+  if(newReveal)rescued.add(friend);
+  complete=Math.max(complete,index+1);
+  if(!save()){
+    complete=oldComplete;
+    if(oldStars===undefined)delete levelStars[index];else levelStars[index]=oldStars;
+    gems-=reward;
+    if(newReveal)rescued.delete(friend);
+    return null;
+  }
+  if(oldComplete===index){journeyFrom=index;newIsland=index+1}
+  return reward;
+}
 async function resolveMove(serial){
   const route=Radura.path(board);
   if(moves===0||!route.length){
@@ -522,6 +552,17 @@ async function resolveMove(serial){
     }else{phase='ready';render();$('message').textContent=''}
     return;
   }
+  const stars=starCount();
+  const reward=saveVictory(stars);
+  if(reward===null){
+    phase='saving';
+    dialog('Salva la vittoria');
+    $('panelBody').textContent='Il dispositivo non è riuscito a salvare le stelle e i bottoni d’ambra. Puoi riprovare qui.';
+    action('Torna alla mappa senza premio',()=>{closePanel();home()});
+    action('Riprova il salvataggio',()=>{if(sequence===serial&&phase==='saving'){closePanel();resolveMove(serial)}});
+    return;
+  }
+  discardAttempt();
   phase='walking';$('message').textContent='';$('hint').hidden=true;
   hero.classList.add('walking');let facing=1;
   let together=false;
@@ -541,12 +582,7 @@ async function resolveMove(serial){
   cells[level().exit].classList.add('arriving');hero.classList.add('enterPortal');
   if(together){placeGuest(level().exit);await pause(250);if(sequence!==serial)return;guest.classList.add('enterPortal')}
   await pause(350);if(sequence!==serial)return;
-  const stars=starCount();
-  const previousStars=bestStars(index);
-  const reward=Math.max(0,stars-previousStars);
-  levelStars[index]=Math.max(previousStars,stars);gems+=reward;
-  const earned=complete===index;if(earned&&level().friend){rescued.add(level().friend);storeList('mochi-book-reveals',rescued)}if(earned){journeyFrom=index;newIsland=index+1;}complete=Math.max(complete,index+1);save();
-  discardAttempt();Feedback.play('win');phase='ended';render();$('again').textContent='Torna al viaggio';$('message').textContent=level().friend?friends[level().friend].name+' è nella collezione!':'Lea ha raggiunto il portale!';$('pieces').hidden=true;$('again').hidden=false;$('restart').hidden=true;
+  Feedback.play('win');phase='ended';render();$('again').textContent='Torna al viaggio';$('message').textContent=level().friend?friends[level().friend].name+' è nella collezione!':'Lea ha raggiunto il portale!';$('pieces').hidden=true;$('again').hidden=false;$('restart').hidden=true;
   const nextRegion=Archipelago.at(index+1);
   if(nextRegion>=0&&nextRegion!==Archipelago.at(index)){
     const region=Archipelago.regions[nextRegion];let n=0;
@@ -609,6 +645,8 @@ $('hint').onclick=()=>{
   const room=level().originalIndex;
   const freeHints=hintsByRoom[room]??3;
   function recordHint(){
+    // Persist the resumable position before consuming a hint for it.
+    if(!rememberAttempt())return false;
     const previousReceipt=hintReceipt;
     if(freeHints>0)hintsByRoom[room]=freeHints-1;
     else gems--;
@@ -663,9 +701,6 @@ const fieldNotes={
   9:['Radici','Completa una linea che passa sulle radici oppure elimina una tessera a contatto con loro, sopra, sotto o di lato.'],
   10:['Loti gemelli','Completa una linea con un loto. Anche gli altri loti fioriscono e liberano le loro caselle.']
 };
-function readList(key){try{const a=JSON.parse(localStorage.getItem(key+(previewMode==="real"?"":"-"+previewMode)));return new Set(Array.isArray(a)?a:[])}catch{return new Set()}}
-function storeList(key,set){try{localStorage.setItem(key+(previewMode==="real"?"":"-"+previewMode),JSON.stringify([...set]))}catch{}}
-const learned=readList('mochi-known-blocks'),rescued=readList('mochi-book-reveals');
 function inspectBlock(id){
   const types=[id];
   const ash=board.includes(7)?7:board.includes(8)?8:null;
@@ -683,7 +718,7 @@ function explainBlocks(types,title=null){
     if(sample){const bg=getComputedStyle(sample).backgroundImage;if(bg.includes('url(')){tile.style.backgroundImage=bg;tile.textContent=''}}
     const text=document.createElement('span');text.innerHTML=(types.length>1?'<strong>'+fieldNotes[id][0]+'</strong>':'')+fieldNotes[id][1];note.append(tile,text);$('panelBody').append(note);
   }
-  action('Ho capito',()=>{for(const id of types)learned.add(id===8?7:id);storeList('mochi-known-blocks',learned);closePanel();
+  action('Ho capito',()=>{for(const id of types)learned.add(id===8?7:id);save();closePanel();
     if(!matchMedia('(prefers-reduced-motion:reduce)').matches)cells.forEach((c,i)=>{if(types.includes(board[i]))c.animate([{outline:'3px solid #fff1a1'},{outline:'3px solid transparent'}],{duration:800})});
   });
 }
@@ -697,10 +732,10 @@ function explainNewBlocks(){
     const copy=document.createElement('p');copy.textContent=first?'Scegli un pezzo in basso e tocca una casella vuota. Completa una riga o una colonna per aprire un passaggio fino al portale.':'Timo ti regala una mossa. Tocca il suo ritratto in alto, scegli Timo e usa «Un passo in più». Puoi chiedere un aiuto per tentativo.';
     card.append(portrait,copy);$('panelBody').append(card);
     action(first?'Mostrami la prima mossa':'Conosci Timo',()=>{
-      learned.add(guide);storeList('mochi-known-blocks',learned);closePanel();
+      learned.add(guide);save();closePanel();
       if(first){const move=findHint();if(move)showHintMove(move)}else collection(true);
     });
-    action('Gioca',()=>{learned.add(guide);storeList('mochi-known-blocks',learned);closePanel();explainNewBlocks()});return
+    action('Gioca',()=>{learned.add(guide);save();closePanel();explainNewBlocks()});return
   }
   explainBlocks([...new Set(board.filter(n=>fieldNotes[n]&&!learned.has(n===8?7:n)))])}
 let newIsland=null;
@@ -826,8 +861,10 @@ function readableJourney(data){
   const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
   if(!record(data)||!count(data.complete)||data.complete>Radura.levels.length)return false;
   if(['gems','freeHints'].some(k=>k in data&&!count(data[k])))return false;
-  if(['owned','trinkets','legacyFriends'].some(k=>k in data&&
+  if(['owned','trinkets','legacyFriends','bookReveals'].some(k=>k in data&&
     !(Array.isArray(data[k])&&data[k].every(v=>typeof v==='string'))))return false;
+  if('knownBlocks' in data&&!(Array.isArray(data.knownBlocks)&&data.knownBlocks.every(
+    value=>typeof value==='string'||count(value))))return false;
   if('hintsByRoom' in data&&(!record(data.hintsByRoom)||!Object.entries(data.hintsByRoom).every(
     ([key,n])=>Radura.levels.some(room=>String(room.originalIndex)===key)&&count(n)&&n<=3)))return false;
   if('levelStars' in data&&(!record(data.levelStars)||!Object.entries(data.levelStars).every(
@@ -901,7 +938,7 @@ function openPlayerAccount(afterLogin){
         button('Annulla',account);button(label,apply);box.append(notice);
       }
       async function upload(){
-        const progress={journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,hintsByRoom,levelStars,owned,trinkets,look,hat,neck,baseAccessories};
+        const progress=journeySnapshot();
         const sent=JSON.stringify(progress);
         try {
           await request('/progress/mochi',{version:cloud.version,progress},'PUT');
@@ -934,7 +971,7 @@ function openPlayerAccount(afterLogin){
           if(latest.version!==cloud.version){
             await account();notice.textContent='La copia online è cambiata. Confronta di nuovo i progressi.';return;
           }
-          localStorage.setItem(realSave,JSON.stringify(cloud.progress));
+          localStorage.setItem(realSave,JSON.stringify({bookReveals:[],knownBlocks:[],...cloud.progress}));
           discardAttempt();location.reload();
         }));
     }
@@ -1030,8 +1067,8 @@ function showProfile(){
     dialog('Un nuovo viaggio?');$('panelBody').textContent='Ripartirai dal Bosco con Lea. I livelli completati, gli amici salvati e il completo scelto su questo dispositivo verranno azzerati.';
     action('Conserva i progressi',closePanel);action('Riparti dal livello 1',()=>{
       try{
-        for(const key of [attemptKey,'mochi-known-blocks','mochi-book-reveals','mochi-scene-win','mochi-scene-lost','mochi-gate-scene'])localStorage.removeItem(key);
-        localStorage.setItem(saveKey,JSON.stringify({complete:0,friend:null,owned:['classic'],look:'classic',hat:'none',neck:'none'}));
+        for(const key of [attemptKey,'mochi-scene-win','mochi-scene-lost','mochi-gate-scene'])localStorage.removeItem(key);
+        localStorage.setItem(saveKey,JSON.stringify({knownBlocks:[],bookReveals:[],complete:0,friend:null,owned:['classic'],look:'classic',hat:'none',neck:'none'}));
       }catch{dialog('Salvataggio non disponibile');$('panelBody').textContent='Riapri il profilo e riprova.';action('Chiudi',closePanel);return}
       location.reload();
     });
@@ -1171,7 +1208,7 @@ function friendCards(container,inLevel,refresh){
       if(locked||rescued.has(id)){
         const seal=document.createElement('i');seal.className='friend-seal';seal.ariaHidden='true';
         seal.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 11V8a5 5 0 0110 0v3"/><rect x="4" y="10" width="16" height="12" rx="4"/><path d="M12 15v3"/></svg>';card.append(seal);
-        if(!locked&&!preview){card.classList.add('opening-seal');requestAnimationFrame(()=>{if(card.isConnected){rescued.delete(id);storeList('mochi-book-reveals',rescued)}})}
+        if(!locked&&!preview){card.classList.add('opening-seal');requestAnimationFrame(()=>{if(card.isConnected){rescued.delete(id);save()}})}
       }
       if(locked)card.querySelector('small').textContent='Da liberare · Liv. '+f.at;
     }
@@ -1398,9 +1435,9 @@ function exitCrossing(){
   const target=$('panel').dataset.crossing;if(target==null)return false;
   closePanel();travelRegion(Number(target));return true;
 }
-$('panel').addEventListener('cancel',e=>{if($('panel').dataset.crossing!=null){e.preventDefault();exitCrossing()}});
+$('panel').addEventListener('cancel',e=>{if(phase==='saving'){e.preventDefault();return}if($('panel').dataset.crossing!=null){e.preventDefault();exitCrossing()}});
 function handleBack(){
-  if(travelling)return true;
+  if(travelling||phase==='saving')return true;
   if($('panel').open){if(!exitCrossing())closePanel();return true}
   if(phase==='home'){if($('home').dataset.tab==='home')return false;tab('home');return true}
   if(phase==='ready')$('leave').click();
