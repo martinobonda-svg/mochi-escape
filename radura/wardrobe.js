@@ -112,7 +112,7 @@ const Wardrobe=(()=>{
     const yaw=angle*Math.PI/4*(reverse?-1:1),azimuth=yaw+.80;
     const facing=Math.cos(azimuth);
     const x=a.neckX+(reverse?-1:1)*a.w*(.25*Math.cos(yaw)+.075*Math.sin(yaw));
-    return {x,y:a.y+a.h*(.087+.019*(1-facing)),w:a.w*.16*Math.min(1,Math.max(0,facing)*1.35),h:a.h*.105};
+    return {x,y:a.y+a.h*(.087+.019*(1-facing)),w:a.w*.16*(.48+.52*Math.abs(facing)),h:a.h*.105};
   }
   function lapel(a,angle,reverse,cx,cy,collarWidth){
     const yaw=angle*Math.PI/4*(reverse?-1:1),bearing=yaw+.65;

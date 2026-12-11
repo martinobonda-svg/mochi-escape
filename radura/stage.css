@@ -67,8 +67,8 @@ dialog{width:min(90vw,375px);max-height:82dvh;overflow:auto;border:2px solid #af
 @media(prefers-reduced-motion:reduce){.move-meter::before{transition:none}}
 
 .star-award::after{content:'';position:absolute;inset:1px;border:1px dashed #fff3cc8c;border-radius:inherit;pointer-events:none}
-.emporium .market-shelf{margin:.65rem 0 1.15rem;padding:.38rem .34rem .65rem;background:linear-gradient(155deg,#385e50f5,#25483fdc);border-radius:.8rem;border:1px solid #d5b781;box-shadow:0 .24rem .12rem #543723,0 .38rem .15rem #a88052}
-.emporium .market-shelf[data-group=hat]{background:linear-gradient(145deg,#645877ef,#463b56f2)}
-.emporium .market-shelf[data-group=neck]{background:linear-gradient(145deg,#8b604aef,#624337f2)}
-.emporium:has(.amber-wallet) .market-shelf h3{text-align:center;width:78%;margin:.2em auto .6em;border:1px dashed #eddbad;color:#fff4d6;background:#30473d;font:700 1.1em Georgia;padding:.28em .5em}
-.emporium .market-shelf .amber-grid img{background:radial-gradient(ellipse at 50% 70%,#eac99b,#ffedc9 72%);border-radius:.45em;width:94%;height:clamp(65px,18vw,108px)}
+.emporium .amber-shelf{margin:.65rem 0 1.15rem;padding:.38rem .34rem .65rem;background:linear-gradient(155deg,#385e50f5,#25483fdc);border-radius:.8rem;border:1px solid #d5b781;box-shadow:0 .24rem .12rem #543723,0 .38rem .15rem #a88052}
+.emporium .amber-shelf[data-group=hat]{background:linear-gradient(145deg,#645877ef,#463b56f2)}
+.emporium .amber-shelf[data-group=neck]{background:linear-gradient(145deg,#8b604aef,#624337f2)}
+.emporium:has(.amber-wallet) .amber-shelf h3{text-align:center;width:78%;margin:.2em auto .6em;border:1px dashed #eddbad;color:#fff4d6;background:#30473d;font:700 1.1em Georgia;padding:.28em .5em}
+.emporium .amber-shelf .amber-grid img{background:radial-gradient(ellipse at 50% 70%,#eac99b,#ffedc9 72%);border-radius:.45em;width:94%;height:clamp(65px,18vw,108px)}

@@ -461,7 +461,7 @@ function render(){
   meter.style.setProperty('--fill',(100*fill)+'%');
   meter.setAttribute('aria-label',stars+' stelle su 3');
   [...meter.children].forEach((icon,i)=>icon.dataset.lit=i<stars);
-  $('support').dataset.active=equipped?'yes':'no';$('support').innerHTML=equipped?'<img src="assets/'+equipped+'.webp" alt="'+friends[equipped].name+'">':'♧';
+  $('support').dataset.active=equipped?'yes':'no';$('support').innerHTML=equipped?'<img src="assets/'+equipped+'.webp" alt="'+friends[equipped].name+'">': '<img src="islands/charm-friends.webp" alt="">' ;
   $('support').disabled=phase!=='ready';
   $('leave').disabled=phase==='moving'||phase==='walking';
 
@@ -635,7 +635,7 @@ $('hint').onclick=()=>{
     $('message').textContent+=' Indizi gratuiti rimasti in questo livello: '+hintsByRoom[room]+'.';
     return;
   }
-  dialog('Un indizio per Lea');
+  dialog('Un indizio per Lea','hintScene');
   const body=$('panelBody');
   if(gems<1){
     body.append('Serve ',amberAmount(1),'. Puoi guadagnarlo migliorando le stelle di un livello.');
@@ -1016,7 +1016,7 @@ function emporium(){
 
     const available=items.filter(item=>item.group===group&&!ownsItem(item.id));
     if(!available.length)continue;
-    const shelf=document.createElement('section');shelf.className='market-shelf';shelf.dataset.group=group;scene.append(shelf);
+    const shelf=document.createElement('div');shelf.className='amber-shelf';shelf.dataset.group=group;scene.append(shelf);
     const title=document.createElement('h3');title.textContent=heading;shelf.append(title);
     const grid=document.createElement('div');grid.className='amber-grid';shelf.append(grid);
     for(const item of available){
@@ -1027,7 +1027,7 @@ function emporium(){
       const cost=document.createElement('span');cost.className='amber-price';cost.textContent=String(price);cost.setAttribute('aria-label',amberButtons(price));
       card.setAttribute('aria-label',item.name+', '+amberButtons(price));card.append(label,portrait,cost);grid.append(card);
       card.onclick=()=>{
-        dialog(item.name);const preview=portrait.cloneNode();preview.className='amber-preview';
+        dialog(item.name,'marketScene');const preview=portrait.cloneNode();preview.className='amber-preview';
         const enough=gems>=price;
         const details=document.createElement('p');
         if(enough)details.append('Costo: ',amberAmount(price),document.createElement('br'),'Dopo l’acquisto: ',amberAmount(gems-price));
