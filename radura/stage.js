@@ -446,13 +446,13 @@ function render(){
   });
   buttons.forEach((b,i)=>{b.disabled=spent.has(i)||phase!=='ready';b.setAttribute('aria-pressed',String(i===chosen))});
   rememberAttempt();
-  let meter=$('counter').querySelector('.move-meter');
+  let meter=document.querySelector('#stage header .move-meter');
   if(!meter){
     meter=starBadge(3);meter.classList.add('move-meter');
-    $('counter').replaceChildren(document.createElement('span'),meter);
+    $('counter').after(meter);
   }
   const remaining=6+bonus-moves;
-  $('counter').firstChild.textContent='Livello '+(index+1)+' · '+remaining+(remaining===1?' mossa':' mosse');
+  $('counter').textContent='Livello '+(index+1)+' · '+remaining+(remaining===1?' mossa':' mosse');
   const stars=phase==='lost'?0:starCount();
   const [gold,silver]=level().starLimits;
   const start=[0,silver+1,gold+1,0][stars];
@@ -1006,26 +1006,19 @@ function showProfile(){
   if(previewMode==='real')card.append(reset);$('roomContent').append(card);
 }
 $('profileButton').onclick=()=>tab('account');
-let marketCategory='look';
+
 function emporium(){
   $('roomTitle').textContent='Il bazar del viaggio';
   const scene=document.createElement('article');scene.className='emporium';
   const wallet=document.createElement('p');wallet.className='amber-wallet';wallet.textContent=amberButtons(gems);scene.append(wallet);
   const items=[...coats.filter(c=>c.price).map(c=>({...c,group:'look'})),...Wardrobe.accessories];
-  const categories=document.createElement('nav');categories.className='market-categories';categories.setAttribute('aria-label','Reparti del Bazar');
-  scene.append(categories);
-  for(const [key,name] of [['look','Costumi'],['accessories','Accessori']]){
-    const button=document.createElement('button');button.className='wood';button.textContent=name;button.setAttribute('aria-pressed',String(marketCategory===key));
-    button.onclick=()=>{marketCategory=key;tab('shop');document.querySelector('.market-categories [aria-pressed="true"]').focus({preventScroll:true})};
-    categories.append(button);
-  }
-  const inCategory=item=>(item.group==='look')===(marketCategory==='look');
   for(const [group,heading] of [['look','Costumi'],['hat','Copricapi'],['neck','Sciarpe e spille']]){
-    if(!inCategory({group}))continue;
+
     const available=items.filter(item=>item.group===group&&!ownsItem(item.id));
     if(!available.length)continue;
-    const title=document.createElement('h3');title.textContent=heading;scene.append(title);
-    const grid=document.createElement('div');grid.className='amber-grid';scene.append(grid);
+    const shelf=document.createElement('section');shelf.className='market-shelf';shelf.dataset.group=group;scene.append(shelf);
+    const title=document.createElement('h3');title.textContent=heading;shelf.append(title);
+    const grid=document.createElement('div');grid.className='amber-grid';shelf.append(grid);
     for(const item of available){
       const price=item.price||trinketPrices[item.id];
       const card=document.createElement('button');card.className='wood';
@@ -1045,7 +1038,7 @@ function emporium(){
       };
     }
   }
-  if(items.filter(inCategory).every(item=>ownsItem(item.id)))scene.append('Hai già tutto in questo reparto. Trovi i tuoi acquisti in sartoria.');
+  if(items.every(item=>ownsItem(item.id)))scene.append('Hai già tutto nel Bazar. Trovi i tuoi acquisti in sartoria.');
   $('roomContent').append(scene);
 }
 function tailor(){

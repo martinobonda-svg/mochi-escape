@@ -39,9 +39,9 @@ dialog{width:min(90vw,375px);max-height:82dvh;overflow:auto;border:2px solid #af
 }
 .star-award i{position:relative;display:grid;place-items:center;min-width:0}
 .star-award i+i{border-left:1px solid #9a693c70;box-shadow:inset 1px 0 #fff1c460}
-.star-award i::after{content:'';width:1.04em;height:1.04em;background:url('islands/earned-star.png') center/contain no-repeat;filter:drop-shadow(0 1px 0 #996329)}
+.star-award i::after{content:'';width:1.04em;height:1.04em;background:url('islands/stitched-award.webp') center/contain no-repeat;filter:drop-shadow(0 1px 0 #996329)}
 .star-award i[data-lit=false]::after{filter:sepia(.75) saturate(.55) brightness(.77);opacity:.56}
-#counter .star-award{margin-left:.4em;font-size:clamp(15px,4.2vmin,22px)}
+#stage header .move-meter{font-size:clamp(15px,4.35vmin,24px);margin-top:2px}
 .stop.cleared::after{display:none}
 .stop .star-award{position:absolute;top:88%;left:50%;transform:translateX(-50%);font-size:clamp(12px,3.3vw,17px)}
 #panelBody>.star-award{display:grid;margin:.25em auto;font-size:clamp(24px,6.8vmin,38px)}
@@ -55,7 +55,7 @@ dialog{width:min(90vw,375px);max-height:82dvh;overflow:auto;border:2px solid #af
 .market-categories{position:sticky;top:0;z-index:1;display:grid;grid-template-columns:1fr 1fr;gap:.35rem;padding:.3rem;background:#3e4938;border-radius:.75rem;margin-bottom:.6rem}.market-categories button{min-height:44px}.market-categories [aria-pressed=true]{background:#365c50;color:#fff4d8;border-color:#e4b770}
 
 
-#counter .move-meter{width:5.7em;height:1.55em}
+#stage header .move-meter{width:6.25em;height:1.6em}
 .move-meter::before{transition:width .32s ease}
 .emporium .amber-wallet{position:sticky;top:0;z-index:2;border:2px solid #ae854f;box-shadow:0 2px 6px #352a20aa}
 .emporium .amber-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
@@ -65,3 +65,10 @@ dialog{width:min(90vw,375px);max-height:82dvh;overflow:auto;border:2px solid #af
 .emporium .amber-price{width:88%;box-sizing:border-box;background:#254b40;color:#fff4d8;font-weight:700}
 @media(max-width:350px){.emporium .amber-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.move-meter::before{transition:none}}
+
+.star-award::after{content:'';position:absolute;inset:1px;border:1px dashed #fff3cc8c;border-radius:inherit;pointer-events:none}
+.emporium .market-shelf{margin:.65rem 0 1.15rem;padding:.38rem .34rem .65rem;background:linear-gradient(155deg,#385e50f5,#25483fdc);border-radius:.8rem;border:1px solid #d5b781;box-shadow:0 .24rem .12rem #543723,0 .38rem .15rem #a88052}
+.emporium .market-shelf[data-group=hat]{background:linear-gradient(145deg,#645877ef,#463b56f2)}
+.emporium .market-shelf[data-group=neck]{background:linear-gradient(145deg,#8b604aef,#624337f2)}
+.emporium:has(.amber-wallet) .market-shelf h3{text-align:center;width:78%;margin:.2em auto .6em;border:1px dashed #eddbad;color:#fff4d6;background:#30473d;font:700 1.1em Georgia;padding:.28em .5em}
+.emporium .market-shelf .amber-grid img{background:radial-gradient(ellipse at 50% 70%,#eac99b,#ffedc9 72%);border-radius:.45em;width:94%;height:clamp(65px,18vw,108px)}
