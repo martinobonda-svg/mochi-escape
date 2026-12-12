@@ -163,8 +163,8 @@ const Wardrobe=(()=>{
     const h=Math.min(94,94/ratio),w=h*ratio;
     return uri('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="288" height="288" viewBox="0 0 100 100">'+surface(a,b,t,TAILOR.motion[id][lo],(100-w)/2,97-h,w,h)+'</svg>');
   }
-  function frame(outfit,angle,gait,pixels=640,reverse=false){
-    const token=[outfit.look,outfit.hat,outfit.neck,angle,gait,pixels,reverse].join('-');if(cache.has(token))return cache.get(token);
+  function frame(outfit,angle,gait,pixels=640,reverse=false,mirror=false){
+    const token=[outfit.look,outfit.hat,outfit.neck,angle,gait,pixels,reverse,mirror].join('-');if(cache.has(token))return cache.get(token);
     const left=Math.floor(angle*2)/2,right=Math.min(4,left+.5),frac=(angle-left)*2;
     const scarves=outfit.look==='classic' && TAILOR.dressedScarves;
     const garment=outfit.neck;
@@ -231,17 +231,14 @@ const Wardrobe=(()=>{
     const legs='<g transform="translate('+(-leg*.65)+' '+Math.min(0,-leg)+')"><use xlink:href="#body" clip-path="url(#left)"/></g><g transform="translate('+(leg*.65)+' '+Math.min(0,leg)+')"><use xlink:href="#body" clip-path="url(#right)"/></g>';
     const upper='<g transform="translate(0 '+lift+') rotate('+tilt+' 51 80)">'+behind+'<use xlink:href="#body" clip-path="url(#upper)"/>'+adorn+'</g>';
     const dressed=leg===0?behind+'<use xlink:href="#body"/>'+adorn:legs+upper;
-    const src=uri('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+pixels+'" height="'+pixels+'" viewBox="0 0 100 100">'+defs+dressed+'</svg>');
+    const layers=mirror?'<g transform="translate(102 0) scale(-1 1)">'+defs+dressed+'</g>':defs+dressed;
+    const src=uri('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+pixels+'" height="'+pixels+'" viewBox="0 0 100 100">'+layers+'</svg>');
     if(cache.size>=40)cache.delete(cache.keys().next().value);cache.set(token,src);return src;
   }
   function illustratedView(outfit,step){
     const reverse=step>4;
     const pixels=Math.max(640,Math.min(1536,Math.ceil(320*(globalThis.devicePixelRatio||2))));
-    const source=frame(outfit,Math.min(step,8-step),0,pixels,reverse);
-    if(!reverse)return source;
-    const svg=decodeURIComponent(source.slice(source.indexOf(',')+1));
-    const start=svg.indexOf('>')+1;
-    return uri(svg.slice(0,start)+'<g transform="translate(102 0) scale(-1 1)">'+svg.slice(start,-6)+'</g></svg>');
+    return frame(outfit,Math.min(step,8-step),0,pixels,reverse,reverse);
   }
   const groups=[['look','Costumi',coats],['hat','Copricapi',hats],['neck','Sciarpe e spille',necks]];
   function show(root,title,outfit,change,base,allowCostume=()=>true){
@@ -255,7 +252,10 @@ const Wardrobe=(()=>{
     const sheet=document.createElement('div');sheet.className='atelier';
     sheet.innerHTML='<div class="fitting"><span class="atelier-arc" aria-hidden="true"></span><img class="fitting-fox" draggable="false" alt="Lea con il completo scelto"><span class="ensemble" aria-live="polite"></span><button class="turntable" type="button" aria-label="Ruota Lea di 45 gradi">↻ Gira</button></div><div class="rack-tabs" role="group" aria-label="Tipo di decorazione"></div><div class="swatches" role="group" aria-label="Capi disponibili"></div>';
     root.append(sheet);const [fox,description,tabs,items]=['.fitting-fox','.ensemble','.rack-tabs','.swatches'].map(s=>sheet.querySelector(s));
+    let displayedOutfit,displayedHeading;
     function showView(){
+      if(outfit===displayedOutfit && heading===displayedHeading)return;
+      displayedOutfit=outfit;displayedHeading=heading;
       const step=heading/45;
       fox.src=illustratedView(outfit,step);
       fox.alt=coats.find(([id])=>id===outfit.look)[1]+' · vista '+heading+'°';
