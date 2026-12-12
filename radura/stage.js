@@ -970,7 +970,9 @@ function openPlayerAccount(afterLogin){
   async function account(){
     const [list,energy,cloud]=await Promise.all([request('/friends/mochi'),request('/lives/mochi'),previewMode==='real'?request('/progress/mochi'):null]);
     if(!box.isConnected)return;
-    box.replaceChildren();const balance=document.createElement('p');balance.textContent='Vite: '+energy.lives+' / '+energy.capacity;box.append(balance);
+    const accountLabel=energy.playerName?'Account · '+energy.playerName:'Account collegato';
+    function showAccountName(){const heading=document.createElement('h3');heading.textContent=accountLabel;box.append(heading)}
+    box.replaceChildren();showAccountName();const balance=document.createElement('p');balance.textContent='Vite: '+energy.lives+' / '+energy.capacity;box.append(balance);
     if(energy.lastGiftFrom){
       const gift=document.createElement('p');
       gift.textContent=energy.lastGiftFrom+' ti ha donato una vita nelle ultime 24 ore.';
@@ -983,9 +985,10 @@ function openPlayerAccount(afterLogin){
       box.append(backup);
       function reviewCopy(label, description, apply){
         box.replaceChildren();
+        showAccountName();
         for(const text of [description,
           'Su questo telefono · '+complete+' livelli completati · '+amberButtons(gems),
-          readable?'Copia online · '+cloud.progress.complete+' livelli completati · '+amberButtons(cloud.progress.gems??0):'Copia online incompatibile']){
+          readable?'Copia online · '+cloud.progress.complete+' livelli completati · '+amberButtons(cloud.progress.gems??0):cloud.progress?'Copia online incompatibile':'Prima copia online']){
           const line=document.createElement('p');line.textContent=text;box.append(line);
         }
         button('Annulla',account);button(label,apply);box.append(notice);
@@ -1017,7 +1020,7 @@ function openPlayerAccount(afterLogin){
       }
       button('Salva viaggio online',()=>cloud.progress
         ? reviewCopy('Sostituisci copia online','Il viaggio su questo telefono sostituirà la copia online.',upload)
-        : upload());
+        : reviewCopy('Crea copia online','Salvare il viaggio di questo telefono in questo account?',upload));
       if(readable)button('Ripristina viaggio online',()=>reviewCopy('Usa il viaggio online',
         'La copia online sostituirà il viaggio e il tentativo in corso su questo telefono.',async()=>{
           const latest=await request('/progress/mochi');
