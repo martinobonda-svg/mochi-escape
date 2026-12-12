@@ -22,7 +22,12 @@ for (const [look] of wardrobe.costumes) {
         assert.match(markup, /<image /);
         assert.doesNotMatch(markup, /NaN|undefined|<feDisplacementMap/);
         const direction = Math.min(step, 8 - step, 3);
-        if (hat !== 'none') assert.ok(image.includes(TAILOR[hat][direction].texture), hat + '/' + step);
+        const back = step >= 3 && step <= 5;
+        if (hat !== 'none') {
+          assert.equal(image.includes(TAILOR[hat][direction].texture), !back, hat + '/' + step);
+          if (back) assert.equal(image === decodeURIComponent(wardrobe.illustratedView({ look, hat: 'none', neck }, step)), true);
+        }
+        if (back && ['star', 'clover'].includes(neck)) assert.ok(!image.includes(TAILOR[neck][direction].texture));
         if (['moss', 'knit', 'rose', 'lagoon'].includes(neck)) {
           const pose = TAILOR.dressedScarves[neck][step];
           assert.ok(image.includes(pose.texture), neck + '/' + step);

@@ -113,7 +113,7 @@ const Wardrobe=(()=>{
     const offset=inter(centres[lo],centres[hi],angle-lo);
     const facing=Math.cos(angle*Math.PI/4*(reverse?-1:1)+.80);
     return {x:a.neckX+a.w*offset,y:a.y+a.h*(.087+.019*(1-facing)),
-      w:a.w*.16*(.72+.28*Math.abs(facing)),h:a.h*.105};
+      w:a.w*.16*(.72+.28*Math.abs(facing))*Math.max(0,Math.min(1,3-angle)),h:a.h*.105};
   }
   function lapel(a,angle,reverse,cx,cy,collarWidth){
     const yaw=angle*Math.PI/4*(reverse?-1:1),bearing=yaw+.65;
