@@ -667,11 +667,9 @@ function placeGuest(i){
   guest.style.left=cell.offsetLeft+'px';guest.style.top=cell.offsetTop+'px';
 }
 function findHint(){
-  const scripted=Radura.authoredHint(board,spent);if(scripted)return scripted;
+  const remaining=6+bonus-moves;
+  const scripted=Radura.authoredHint(board,spent,remaining);if(scripted)return scripted;
   const anchors=Array.from({length:36},(_,i)=>i);
-  // Prefer the authored solution when it still fits the actual position.
-  const opening=level().solution[moves];
-  if(opening&&board.every((v,i)=>v===level().initial[i])&&!spent.has(opening[0]))return opening;
   function search(state,used,depth){
     for(let slot=0;slot<3;slot++)if(!used.has(slot))for(const i of anchors){
       const m=Radura.move(state,slot,i);if(!m)continue;
@@ -680,7 +678,7 @@ function findHint(){
     }
     return null;
   }
-  for(let d=1;d<=Math.min(2,6+bonus-moves);d++){const result=search(board,spent,d);if(result)return result}
+  for(let d=1;d<=Math.min(2,remaining);d++){const result=search(board,spent,d);if(result)return result}
   return null;
 }
 function hintPosition(){
