@@ -866,7 +866,9 @@ function home(){
   loadSerial++;$('travelLoad').hidden=true;
   sequence++;phase='home';endDrag();$('stage').hidden=true;$('home').hidden=false;tab('home');
 }
+let profileLifeTimer;
 function tab(name){
+  clearTimeout(profileLifeTimer);
   Feedback.landscape(mapRegion,name==='home'?'home':'room');
   if($('home').dataset.tab==='home'&&name!=='home')mapBookmark={region:mapRegion,top:$('scrollMap').scrollTop};
   $('home').dataset.tab=name;$('scrollMap').hidden=name!=='home';$('room').hidden=name==='home';
@@ -1117,7 +1119,7 @@ function showProfile(){
   const portrait=new Image();portrait.src=outfitFrame(1,0);portrait.alt='Lea';
   const name=document.createElement('h3');name.textContent=Archipelago.regions[Archipelago.at(current-1)].name;
   const stats=document.createElement('p');stats.textContent='Livello '+current+' · '+Object.values(friends).filter(isSaved).length+' di '+Object.keys(friends).length+' amici salvati';
-  const note=document.createElement('small');note.textContent='Profilo salvato su questo dispositivo';
+  const note=document.createElement('small');note.textContent=previewMode==='real'?'Viaggio salvato su questo telefono':'Profilo di prova · Salvataggio personale separato';
   const reset=document.createElement('button');reset.className='wood';reset.textContent='Ricomincia dal livello 1';
   reset.onclick=()=>{
     dialog('Un nuovo viaggio?');$('panelBody').textContent='Ripartirai dal Bosco con Lea. I livelli completati, gli amici salvati e il completo scelto su questo dispositivo verranno azzerati.';
@@ -1134,16 +1136,25 @@ function showProfile(){
   const mate=friends[equipped];companion.textContent=mate?'In squadra · '+mate.name:'Apri il libro degli amici';
   if(mate){const img=new Image();img.src='assets/'+equipped+'.webp';img.alt='';companion.prepend(img)}
   companion.onclick=()=>{const cast=Object.keys(friends).sort((a,b)=>friends[a].at-friends[b].at);albumPage=Math.max(0,Math.floor(cast.indexOf(equipped)/4));tab('mochi')};
-  if(previewMode==='real'&&!sessionStorage.getItem('mochi-player-session')){
+  const progressText=stats.textContent;
+  function refreshGuestLives(){
+    stats.textContent=progressText;
+    if(previewMode!=='real'||sessionStorage.getItem('mochi-player-session'))return;
     const energy=guestEnergy();
     stats.textContent+=' · Vite '+energy.lives+'/5';
-    if(energy.nextAt)stats.textContent+=' · Prossima vita tra '+Math.max(1,Math.ceil((energy.nextAt-Date.now())/60000))+' min';
+    if(energy.nextAt){
+      const remaining=Math.max(1,energy.nextAt-Date.now());
+      const minutes=Math.ceil(remaining/60000);
+      stats.textContent+=' · Prossima vita tra '+minutes+' min';
+      profileLifeTimer=setTimeout(refreshGuestLives,remaining-(minutes-1)*60000);
+    }
   }
+  refreshGuestLives();
   card.append(portrait,name,stats,companion,note);
   if(window.MochiPlayers||location.protocol==='https:'||(['localhost','127.0.0.1'].includes(location.hostname)&&location.protocol==='http:')){
-    const accountButton=document.createElement('button');accountButton.className='wood';accountButton.textContent='Account e amici';accountButton.onclick=openPlayerAccount;card.append(accountButton);
+    const accountButton=document.createElement('button');accountButton.className='wood';accountButton.textContent='Account e amici';accountButton.onclick=()=>{openPlayerAccount();document.getElementById('panel').addEventListener('close',()=>{if(card.isConnected){clearTimeout(profileLifeTimer);refreshGuestLives()}},{once:true})};card.append(accountButton);
   }
-  note.textContent=previewMode==='real'?'Il tuo viaggio salvato':'Profilo di prova · Salvataggio personale separato';
+
   for(const [mode,label] of [['start','Prova il livello 1'],['end','Prova il livello 75'],['real','Apri il mio viaggio']]){
     const b=document.createElement('button');b.className='wood';b.textContent=label;
     b.onclick=()=>{if(mode===previewMode&&mode!=='real')enterPreviewLevel(mode);else{if(mode!=='real')localStorage.setItem('mochi-test-target',mode);chooseJourney(mode)}};card.append(b);
