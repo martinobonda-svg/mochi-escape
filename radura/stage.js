@@ -399,7 +399,7 @@ async function travelRegion(target,toLevel=false){
   const sparks=departure.querySelector('.passage-sparks');
   for(let i=0;i<12;i++){const spark=document.createElement('i');spark.style.setProperty('--ray',i*30+'deg');sparks.append(spark)}
   const scenes=[$('home'),$('stage')];scenes.forEach(scene=>{scene.inert=true});
-  document.body.append(veil);const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  veil.style.visibility='hidden';document.body.append(veil);const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
   let footsteps=0;
   try{
@@ -417,7 +417,8 @@ async function travelRegion(target,toLevel=false){
     const draw=portalWalk(walker,poses,departure,inbound,outbound);
     veil.style.setProperty('--gate-center',(opening.top+opening.height*.54)+'px');
     veil.classList.add('crossing');
-    if(reduced)Feedback.passage(target);
+    if(reduced){draw(4900);departure.hidden=true;Feedback.passage(target)}
+    veil.style.visibility='visible';
     if(!reduced){
       const start=performance.now();
       let sounded=false;

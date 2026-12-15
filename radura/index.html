@@ -2,32 +2,38 @@
 #actions #hint{position:relative}
 #hintAllowance{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;border:1px solid #d5bd85;border-radius:12px;padding:2px 6px;background:#334f42;color:#fff4d8;font:700 clamp(10px,2.4vmin,13px)/1.15 system-ui;text-shadow:none}
 #hintAllowance:empty{display:none}
-#mochiEntrance{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;overflow:hidden;background:#d7c6a4 url(islands/overlook-0.webp) center/cover no-repeat;isolation:isolate;transition:opacity .28s ease-out}
-#mochiEntrance::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,#fff5d755 0%,transparent 55%),linear-gradient(0deg,#193c35a1,transparent 58%);z-index:-1}
-#mochiEntrance img{width:min(82vw,480px);max-height:35vh;object-fit:contain;filter:drop-shadow(0 5px 8px #3a241c66);animation:mochiArrive .64s cubic-bezier(.18,.7,.25,1) both}
-#mochiEntrance.leaving{opacity:0;pointer-events:none}
-@keyframes mochiArrive{from{transform:translateY(7px) scale(.96);opacity:.2}to{transform:none;opacity:1}}
-@media(prefers-reduced-motion:reduce){#mochiEntrance{transition:none}#mochiEntrance img{animation:none}}
+#mochiEntrance{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;overflow:hidden;background:#304f41;isolation:isolate;transition:opacity .72s ease-in-out}
+#mochiEntrance .entrance-forest{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .75s ease-out;z-index:-1}
+#mochiEntrance.ready .entrance-forest{opacity:1}
+#mochiEntrance .entrance-sign{width:min(184px,72vw);height:auto;filter:drop-shadow(0 3px 6px #30261066);transition:opacity .32s ease-in}
+#mochiEntrance.handoff .entrance-sign,#mochiEntrance.leaving{opacity:0}
+@media(prefers-reduced-motion:reduce){#mochiEntrance,#mochiEntrance img{transition:none}}
 </style></head>
-<body><div id="mochiEntrance" role="img" aria-label="Mochi Escape"><img src="islands/runa-sign.webp" alt=""></div>
+<body><div id="mochiEntrance" role="img" aria-label="Mochi Escape"><img class="entrance-forest" src="islands/overlook-0.webp" alt=""><img class="entrance-sign" src="islands/runa-sign.webp" alt=""></div>
 <script>
 (()=>{
   const splash=document.getElementById('mochiEntrance');
   if(performance.getEntriesByType('navigation')[0]?.type==='reload'){splash.remove();return}
-  let leaving=false;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  function dismiss(){
-    if(leaving)return;
-    leaving=true;
-    if(reduced.matches){splash.remove();return}
+  let finished=false,watchdog;
+  function finish(){finished=true;clearTimeout(watchdog);splash.remove()}
+  async function ready(){
+    await Promise.all([...splash.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));
+    if(finished)return;
+    if(reduced.matches){finish();return}
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    if(finished)return;
+    splash.classList.add('ready');
+    await new Promise(resolve=>setTimeout(resolve,3000));
+    if(finished)return;
+    splash.classList.add('handoff');
+    await new Promise(resolve=>setTimeout(resolve,340));
+    if(finished)return;
     splash.classList.add('leaving');
-    splash.addEventListener('transitionend',()=>splash.remove(),{once:true});
-    setTimeout(()=>splash.remove(),350);
+    setTimeout(finish,740);
   }
-  const start=performance.now();
-  function ready(){requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(dismiss,Math.max(0,(reduced.matches?0:680)-(performance.now()-start)))))}
   document.addEventListener('DOMContentLoaded',ready,{once:true});
-  setTimeout(dismiss,3000);
+  watchdog=setTimeout(finish,10000);
 })();
 </script><section id="home" aria-label="Schermata principale"><h1>Mochi Escape</h1><button id="profileButton" aria-label="Apri il profilo locale"><img alt=""></button><div class="chapter-travel"><button id="previousGate" class="region-gate" type="button" hidden><img alt=""><span aria-hidden="true">‹</span></button><button id="chapter" aria-label="Apri l’atlante delle ambientazioni"></button><button id="nextGate" class="region-gate" type="button" hidden><img alt=""><span aria-hidden="true">›</span></button></div><button class="wood" id="preferences" aria-label="Suoni e vibrazione"><svg class="emblem" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 11-4 0 2 2 0 014 0Zm5 10a2 2 0 11-4 0 2 2 0 014 0Z"/></svg></button><div id="mapVista" aria-hidden="true"><div class="atlas-sky meadow"></div><div class="atlas-sky glacier"></div><div class="atlas-sky cosmos"></div><div class="atlas-sky autumn"></div><div class="atlas-sky ash"></div><div class="atlas-sky lagoon"></div><div class="atlas-mist"></div></div><div id="scrollMap" aria-label="Percorso delle sei ambientazioni"><div id="trail"></div></div><section id="room" hidden><h2 id="roomTitle"></h2><div id="roomContent"></div></section><nav id="tabs" aria-label="Menu principale"><button id="shopTab"><img class="nav-charm" alt="" src="islands/charm-shopTab.webp">Negozio</button><button id="homeTab"><img class="nav-charm" alt="" src="islands/charm-homeTab.webp">Home</button><button id="tailorTab"><img class="nav-charm" alt="" src="islands/charm-tailorTab.webp">Sartoria</button><button id="album"><img class="nav-charm" alt="" src="islands/charm-album.webp">Mochi</button></nav></section>
 <main id="stage" hidden><div id="scene" aria-hidden="true"></div><header><h1 id="stageTitle"></h1><p id="counter"></p><button id="support" class="wood" aria-label="Scegli un amico"></button></header>
