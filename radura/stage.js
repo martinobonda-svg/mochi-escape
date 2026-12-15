@@ -1444,7 +1444,13 @@ function showProfile(){
   else note.textContent=accountAvailable?'Viaggio salvato su questo telefono':'Gioco offline · I progressi sono salvati su questo telefono.';
   const reset=document.createElement('button');reset.className='wood';reset.textContent='Ricomincia dal livello 1';
   reset.onclick=()=>{
-    dialog('Un nuovo viaggio?');$('panelBody').textContent='Ripartirai dal Bosco con Lea. I livelli completati, gli amici salvati e il completo scelto su questo dispositivo verranno azzerati.';
+    dialog('Un nuovo viaggio?');
+    $('panelBody').textContent='Ripartirai dal Bosco con Lea. Sul telefono perderai livelli, stelle, bottoni d’ambra, Mochi salvati e capi comprati con i bottoni.';
+    if(accountAvailable && sessionStorage.getItem('mochi-player-session')){
+      const online=document.createElement('p');
+      online.textContent='Se hai già salvato una copia online, potrai ritrovarla in Account e amici. Il salvataggio automatico verrà disattivato.';
+      $('panelBody').append(online);
+    }
     action('Conserva i progressi',closePanel);action('Riparti dal livello 1',()=>{
       try{
         autoJourney.disable();
@@ -1474,6 +1480,19 @@ function showProfile(){
   }
   refreshGuestLives();
   card.append(portrait,name,stats,companion,note);
+  if(previewMode==='real'){
+    const details=document.createElement('details'),summary=document.createElement('summary');
+    summary.textContent='Dove si salva il viaggio?';
+    const local=document.createElement('p');
+    local.textContent='Livelli, stelle, bottoni d’ambra e capi della Sartoria vengono salvati su questo telefono.';
+    details.append(summary,local);
+    if(accountAvailable){
+      const online=document.createElement('p');
+      online.textContent='In Account e amici puoi salvare o ripristinare il viaggio online. Per cancellare il profilo condiviso, apri Elimina account e conferma con la password.';
+      details.append(online);
+    }
+    card.append(details);
+  }
   if(accountAvailable){
     const accountButton=document.createElement('button');accountButton.className='wood';accountButton.textContent='Account e amici';accountButton.onclick=()=>{openPlayerAccount();document.getElementById('panel').addEventListener('close',()=>{if(card.isConnected){clearTimeout(profileLifeTimer);refreshGuestLives()}},{once:true})};card.append(accountButton);
   }
