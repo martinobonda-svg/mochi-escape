@@ -128,7 +128,44 @@ public final class PlayActivity extends MainActivity {
         });
     }
 
+    private long requestedLifeTime;
+    private static final int LIFE_PERMISSION = 317;
+
+    private void updateReminder(long due) {
+        if (!LifeReminder.schedule(this, due) && due > System.currentTimeMillis())
+            android.widget.Toast.makeText(this, "Per ricevere il promemoria, attiva le notifiche di Mochi nelle impostazioni.", android.widget.Toast.LENGTH_LONG).show();
+        event("mochi-reminder", 0);
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code != LIFE_PERMISSION) return;
+        long due = requestedLifeTime;
+        requestedLifeTime = 0;
+        if (due > 0) updateReminder(due);
+    }
+
     @Override protected void configureShop() {
+        game.addJavascriptInterface(new Object() {
+            @JavascriptInterface public long scheduled() { return LifeReminder.scheduled(PlayActivity.this); }
+            @JavascriptInterface public void cancel() {
+                runOnUiThread(() -> {
+                    requestedLifeTime = 0;
+                    LifeReminder.cancel(PlayActivity.this);
+                    event("mochi-reminder", 0);
+                });
+            }
+            @JavascriptInterface public void remind(long due) {
+                runOnUiThread(() -> {
+                    long now = System.currentTimeMillis();
+                    if (due <= now || due > now + 86400000L) return;
+                    if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        requestedLifeTime = due;
+                        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, LIFE_PERMISSION);
+                    } else updateReminder(due);
+                });
+            }
+        }, "MochiLifeReminder");
         game.addJavascriptInterface(new Object() {
             @JavascriptInterface public void forestReady() {
                 runOnUiThread(() -> game.postVisualStateCallback(1L, new android.webkit.WebView.VisualStateCallback() {

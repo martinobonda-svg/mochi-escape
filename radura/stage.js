@@ -986,6 +986,21 @@ function showEmptyLives(energy,start,online){
   action('Al viaggio',()=>{closePanel();home()});
   action('Ricontrolla',()=>{closePanel();withAvailableLife(start)});
   const retry=$('panelActions').lastElementChild;
+  const reminder=window.MochiLifeReminder;
+  let reminderButton;
+  if(reminder){
+    action('Avvisami',()=>{
+      if(reminder.scheduled()>Date.now())reminder.cancel();
+      else reminder.remind(energy.nextAt);
+    });
+    reminderButton=$('panelActions').lastElementChild;
+    paintReminder();
+    window.addEventListener('mochi-reminder',paintReminder);
+  }
+  function paintReminder(){
+    if(reminderButton)reminderButton.textContent=reminder.scheduled()>Date.now()?'Annulla promemoria':'Avvisami';
+  }
+
   const session=online?sessionStorage.getItem('mochi-player-session'):null;
   let timer,busy=false,nextCheck=Date.now()+30000;
   async function checkBalance(){
@@ -1000,6 +1015,7 @@ function showEmptyLives(energy,start,online){
       if(latest.lives>0){
         message.textContent='Hai di nuovo una vita disponibile.';
         retry.textContent='Gioca';
+        if(reminderButton){reminderButton.hidden=true;reminder.cancel()}
         stop();
       }else if(Number.isFinite(latest.nextAt))energy=latest;
     }catch{}finally{busy=false}
@@ -1010,6 +1026,7 @@ function showEmptyLives(energy,start,online){
     document.removeEventListener('visibilitychange',resume);
     window.removeEventListener('online',resume);
     panel.removeEventListener('close',onClose);
+    window.removeEventListener('mochi-reminder',paintReminder);
   }
   function onClose(){if(!panel.open||!message.isConnected)stop()}
   function refresh(){
@@ -1018,6 +1035,7 @@ function showEmptyLives(energy,start,online){
     checkBalance();
     const remaining=Math.max(0,Math.ceil((energy.nextAt-Date.now())/1000));
     if(remaining===0){
+      if(reminderButton)reminderButton.hidden=true;
       message.textContent=online?'È il momento di verificare la prossima vita.':'Una vita si è rigenerata.';
       retry.textContent='Gioca';
       if(!online)stop();else if(!document.hidden)timer=setTimeout(refresh,1000);
@@ -1038,7 +1056,7 @@ async function withAvailableLife(start){
   if(previewMode!=='real'){start();return}
   if(!token){
     const energy=guestEnergy();
-    if(energy.lives>0){start();return}
+    if(energy.lives>0){window.MochiLifeReminder?.cancel();start();return}
     showEmptyLives(energy,start,false);
     return;
   }
@@ -1074,7 +1092,7 @@ async function withAvailableLife(start){
       }
     }
     if(currentSequence!==sequence||sessionStorage.getItem('mochi-player-session')!==token)return;
-    if(energy.lives>0){start();return}
+    if(energy.lives>0){window.MochiLifeReminder?.cancel();start();return}
     showEmptyLives(energy,start,true);
     return;
   }catch{
