@@ -45,11 +45,15 @@ const MochiPlayShop=(()=>{
   window.addEventListener('play-receipt',async event=>{
     const token=session();
     const [productId,purchaseToken,owner]=event.detail;
-    if(!token||active.has(purchaseToken)||previewMode!=='real')return;
-    active.add(purchaseToken);
+    if(!token||previewMode!=='real')return;
+    const verification=JSON.stringify([token,purchaseToken]);
+    if(active.has(verification))return;
+    active.add(verification);
+    let ownerVerified=false;
     try{
       const data=await inventory(token);
       if(data.accountId!==owner||token!==session())return;
+      ownerVerified=true;
       const previous=playWardrobe;
       const response=await playerFetch('/store/mochi',{method:'POST',headers:headers(token),body:JSON.stringify({productId,purchaseToken})});
       if(!response.ok)throw Error();
@@ -61,8 +65,10 @@ const MochiPlayShop=(()=>{
       updatePlayWardrobe(token,skins);
       if($('home').dataset.tab==='shop'&&!$('panel').open)tab('shop');
       report('Costume disponibile in Sartoria.');
-    }catch{report('Verifica in attesa. Potrai recuperare il costume dal Bazar.')}
-    finally{active.delete(purchaseToken)}
+    }catch{
+      if(token===session()&&(ownerVerified||(ownerSession===token&&ownerId===owner)))
+        report('Verifica in attesa. Potrai recuperare il costume dal Bazar.');
+    }finally{active.delete(verification)}
   });
   function offer(item,parent){
     if(!window.MochiPlay||!session()||previewMode!=='real'||!['moon','honey'].includes(item.id))return;
