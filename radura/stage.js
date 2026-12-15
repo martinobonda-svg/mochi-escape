@@ -1621,9 +1621,11 @@ function emporium(){
         const enough=gems>=price;
         const details=document.createElement('p');
         if(enough)details.append('Costo: ',amberAmount(price),document.createElement('br'),'Dopo l’acquisto: ',amberAmount(gems-price));
-        else details.append('Ti mancano ',amberAmount(price-gems));
+        else details.append('Costo: ',amberAmount(price),document.createElement('br'),
+          'Ti mancano ',amberAmount(price-gems),'. Ogni nuova stella in un livello vale un bottone.');
         $('panelBody').append(preview,details);
         action('Indietro',closePanel);
+        if(!enough)action('Vai alla mappa',()=>{closePanel();tab('home')});
         window.MochiPlay && MochiPlayShop.offer(item,$('panelActions'));
         if(enough)action('Acquista',()=>{
           if(!$('panel').open||!details.isConnected||ownsItem(item.id)||gems<price)return;
