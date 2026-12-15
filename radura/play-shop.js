@@ -85,7 +85,7 @@ const MochiPlayShop=(()=>{
       button.dataset.checking='1';button.disabled=true;
       try{
         const data=await inventory(token);
-        if(!button.isConnected||button.hidden||token!==session()||pendingFor(item.id)||prices.get(item.id)!==price)return;
+        if(!document.getElementById('panel').open||!button.isConnected||button.hidden||token!==session()||pendingFor(item.id)||prices.get(item.id)!==price)return;
         if(data.skins.includes(item.id)){updatePlayWardrobe(token,data.skins);closePanel();tab('shop');return}
         if(data.playOffersEnabled!==true){offersEnabled=false;button.hidden=true;return}
         window.MochiPlay.buy(item.id,data.accountId,price);
