@@ -88,6 +88,8 @@ const Wardrobe=(()=>{
   const hats=[['none','Orecchie libere'],['leaf','Foglia del bosco'],['flower','Fiore di prato']];
   const necks=[['none','Collo libero'],['lagoon','Foulard laguna'],['rose','Sciarpa corallo'],['knit','Sciarpa di lana'],['moss','Sciarpa di muschio'],['star','Spilla stellare'],['clover','Spilla trifoglio']];
   const cache=new Map();
+  const maxCachedCharacters=2*1024*1024;
+  let cachedCharacters=0;
   // Horizontal seat of the neck inside each illustrated fabric rim.
   const openings={
     lagoon:[[.10,.88],[.12,.91],[.20,.95],[.10,.89]],
@@ -180,7 +182,10 @@ const Wardrobe=(()=>{
     return uri('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="288" height="288" viewBox="0 0 100 100">'+surface(a,b,t,TAILOR.motion[id][lo],(100-w)/2,97-h,w,h)+'</svg>');
   }
   function frame(outfit,angle,gait,pixels=640,reverse=false,mirror=false){
-    const token=[outfit.look,outfit.hat,outfit.neck,angle,gait,pixels,reverse,mirror].join('-');if(cache.has(token))return cache.get(token);
+    const token=[outfit.look,outfit.hat,outfit.neck,angle,gait,pixels,reverse,mirror].join('-');if(cache.has(token)){
+      const view=cache.get(token);cache.delete(token);cache.set(token,view);
+      return view;
+    }
     const left=Math.floor(angle*2)/2,right=Math.min(4,left+.5),frac=(angle-left)*2;
     const scarves=outfit.look==='classic' && TAILOR.dressedScarves;
     const garment=outfit.neck;
@@ -240,7 +245,14 @@ const Wardrobe=(()=>{
     const dressed=leg===0?behind+'<use xlink:href="#body"/>'+adorn:legs+upper;
     const layers=mirror?'<g transform="translate(102 0) scale(-1 1)">'+defs+dressed+'</g>':defs+dressed;
     const src=uri('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+pixels+'" height="'+pixels+'" viewBox="0 0 100 100">'+layers+'</svg>');
-    if(cache.size>=40)cache.delete(cache.keys().next().value);cache.set(token,src);return src;
+    if(src.length>maxCachedCharacters)return src;
+    while(cache.size>=40||cachedCharacters+src.length>maxCachedCharacters){
+      const oldest=cache.keys().next().value;
+      cachedCharacters-=cache.get(oldest).length;
+      cache.delete(oldest);
+    }
+    cache.set(token,src);cachedCharacters+=src.length;
+    return src;
   }
   function illustratedView(outfit,step){
     const reverse=step>4;
