@@ -1,0 +1,47 @@
+import {randomBytes, randomUUID} from 'node:crypto';
+import assert from 'node:assert/strict';
+
+if(!process.env.PLAYER_API_ORIGIN)throw Error('Configurare PLAYER_API_ORIGIN prima della prova online.');
+const origin=new URL(process.env.PLAYER_API_ORIGIN);
+if(origin.protocol!=='https:'||origin.username||origin.password||origin.href!==origin.origin+'/'){
+  throw Error('Indicare soltanto l’origine HTTPS del servizio account.');
+}
+async function call(method,path,body,token,status=200){
+  const res=await fetch(new URL('/player-api'+path,origin),{
+    method,redirect:'error',signal:AbortSignal.timeout(15000),
+    headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
+    body:body?JSON.stringify(body):undefined
+  });
+  assert.equal(res.status,status,method+' '+path+' HTTP '+res.status);
+  return res.json();
+}
+const health=await call('GET','/health');
+assert.equal(health.service,'mochi-morphies-accounts');
+assert.equal(health.version,1);
+const users=[];
+try{
+  for(let i=0;i<2;i++){
+    const credentials={name:'qa_'+randomBytes(6).toString('hex'),password:randomBytes(24).toString('hex')};
+    const {token}=await call('POST','/register',credentials,null,201);
+    users.push({...credentials,token});
+  }
+  const [sender,recipient]=users;
+  const progress={complete:2,gems:3};
+  await call('PUT','/progress/mochi',{version:0,progress},sender.token);
+  const second=await call('POST','/login',{name:sender.name,password:sender.password});
+  assert.deepEqual(await call('GET','/progress/mochi',null,second.token),{version:1,progress});
+  assert.equal((await call('GET','/progress/mochi',null,recipient.token)).version,0);
+  await call('POST','/friends/mochi/invite',{name:recipient.name},sender.token,201);
+  await call('POST','/friends/mochi/accept',{name:sender.name},recipient.token);
+  await call('POST','/lives/mochi/spend',{requestId:randomUUID()},recipient.token);
+  await call('POST','/lives/mochi/give',{name:recipient.name,requestId:randomUUID()},sender.token);
+  const energy=await call('GET','/lives/mochi',null,recipient.token);
+  assert.equal(energy.lives,5);
+  assert.equal(energy.lastGiftFrom,sender.name);
+  console.log('Mochi: secondo accesso, copia online, invito e dono verificati.');
+}finally{
+  const cleanup=await Promise.allSettled(users.map(u=>call('POST','/account/delete',{password:u.password},u.token)));
+  for(const [index,result] of cleanup.entries()){
+    if(result.status==='rejected')throw Error('Verificare la rimozione dell’account di prova '+users[index].name,{cause:result.reason});
+  }
+}

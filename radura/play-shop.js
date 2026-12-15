@@ -23,7 +23,19 @@ const MochiPlayShop=(()=>{
     button.textContent=price?'Google Play · '+price:'';
   }
   window.addEventListener('play-result',event=>report(event.detail===1?'Acquisto annullato.':'Google Play non ha completato l’acquisto.'));
-  window.addEventListener('play-pending',()=>report('Pagamento in attesa di conferma da Google Play.'));
+  let pendingOrders=[];
+  let ownerSession=null, ownerId=null;
+  function showPending(parent){
+    const labels={moon:'Falena lunare',honey:'Custode del miele'};
+    const items=ownerSession===session()?pendingOrders.filter(([id,owner])=>owner===ownerId&&labels[id]):[];
+    parent.textContent=items.length?'Pagamento in attesa: '+[...new Set(items.map(([id])=>labels[id]))].join(', ')+'.': '';
+    parent.hidden=!items.length;
+  }
+  window.addEventListener('play-pending-list',event=>{
+    pendingOrders=event.detail;
+    const element=document.getElementById('playPendingStatus');
+    if(element)showPending(element);
+  });
   window.addEventListener('play-receipt',async event=>{
     const token=session();
     const [productId,purchaseToken,owner]=event.detail;
@@ -67,11 +79,20 @@ const MochiPlayShop=(()=>{
   let refreshedSession=null;
   function refresh(force=false){
     const token=session();
-    if(window.MochiPlay && token && (force||token!==refreshedSession)){
+    if(window.MochiPlay && token && (force||token!==refreshedSession||token!==ownerSession)){
+      if(token!==ownerSession){
+        ownerSession=null;ownerId=null;
+        inventory(token).then(data=>{
+          if(session()!==token)return;
+          ownerSession=token;ownerId=data.accountId;
+          const element=document.getElementById('playPendingStatus');
+          if(element)showPending(element);
+        }).catch(()=>{});
+      }
       refreshedSession=token;
       window.MochiPlay.refreshCatalog();
     }
   }
-  return {offer,refresh};
+  return {offer,refresh,showPending};
 })();
 

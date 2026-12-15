@@ -125,8 +125,11 @@ public final class PlayerTransport {
                 }
                 int status = connection.getResponseCode();
                 String payload = "{}";
-                if (status >= 200 && status < 300) {
-                    try (InputStream in = connection.getInputStream(); ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
+                boolean ok = status >= 200 && status < 300;
+                InputStream responseStream = ok ? connection.getInputStream() :
+                        (path.equals("/lives/mochi/give") ? connection.getErrorStream() : null);
+                if (responseStream != null) {
+                    try (InputStream in = responseStream; ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
                         byte[] chunk = new byte[4096];
                         int n;
                         while ((n = in.read(chunk)) != -1) {
@@ -136,7 +139,6 @@ public final class PlayerTransport {
                         payload = buffer.toString("UTF-8");
                     }
                 }
-                boolean ok = status >= 200 && status < 300;
                 if (ok && (path.equals("/login") || path.equals("/register"))) {
                     JSONObject account = new JSONObject(payload);
                     String fresh = account.getString("token");

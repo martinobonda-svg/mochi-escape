@@ -1109,16 +1109,35 @@ function openPlayerAccount(afterLogin){
     };box.append(el);
   }
   async function request(path,data,method=data?'POST':'GET'){
-    const headers={};if(token)headers.Authorization='Bearer '+token;
+    const issuedFor=token;
+    function checkSession(){
+      if(token!==issuedFor||sessionStorage.getItem(sessionKey)!==issuedFor)
+        throw Error('Account cambiato. Riapri il passaporto.');
+    }
+    const headers={};if(issuedFor)headers.Authorization='Bearer '+issuedFor;
     if(data)headers['Content-Type']='application/json';
     const response=await playerFetch(path,{method,headers,body:data?JSON.stringify(data):undefined});
+    checkSession();
     if(!response.ok){
       const messages={400:'Controlla i dati inseriti.',401:'Accesso scaduto o credenziali errate.',403:'Operazione riservata agli amici.',404:'Giocatore o invito non trovato.',409:'Operazione già eseguita o non disponibile.',429:'Riprova tra poco.'};
       if(response.status===401&&token){autoJourney.disable();sessionStorage.removeItem(sessionKey);updatePlayWardrobe(null,[]);token=null;login()}
+      if(path==='/lives/mochi/give'&&(response.status===409||response.status===429)){
+        const reasons={
+          full:data.name+' ha già cinque vite.',
+          empty:'Hai esaurito le vite da donare.',
+          dailyLimit:'Hai già donato tre vite nelle ultime 24 ore.',
+          alreadyGiven:'Hai già donato una vita a '+data.name+' nelle ultime 24 ore.'
+        };
+        const detail=await response.json().catch(()=>({}));
+        checkSession();
+        if(Object.prototype.hasOwnProperty.call(reasons,detail?.giftReason))throw Error(reasons[detail.giftReason]);
+      }
       if(path.startsWith('/account/') && response.status===403)throw Error('Password errata.');
       throw Object.assign(Error(messages[response.status]||'Servizio account non disponibile.'),{status:response.status});
     }
-    return response.json();
+    const result=await response.json();
+    checkSession();
+    return result;
   }
   function login(){
     box.replaceChildren();const name=input('Nome giocatore'),password=input('Password (almeno 12 caratteri)','password');
@@ -1234,6 +1253,11 @@ function openPlayerAccount(afterLogin){
       }
     });
     box.append(results);
+    if(list.players.some(peer=>peer.status==='friend')){
+      const limits=document.createElement('p');
+      limits.textContent='Puoi donare tre vite in 24 ore, una per amico.';
+      box.append(limits);
+    }
     for(const peer of list.players){
       const row=document.createElement('p');row.textContent=peer.name+' · '+({incoming:'Ti ha invitato',outgoing:'Invito inviato',friend:'Amico'}[peer.status]);box.append(row);
       if(peer.status==='incoming')button('Accetta '+peer.name,async()=>{await request('/friends/mochi/accept',{name:peer.name});await account()});
@@ -1368,11 +1392,15 @@ function emporium(){
         if(scene.isConnected){
           tab('shop');
           message.textContent=count?'I costumi acquistati sono disponibili in Sartoria.':'Nessun costume acquistato con questo account.';
-          $('roomContent').querySelector('.emporium').prepend(message);
+          $('playShopStatus').textContent=message.textContent;
         }
       }catch(error){message.textContent=error.message}finally{recover.disabled=false}
     };
     message.id='playShopStatus';scene.append(recover,message);
+    if(window.MochiPlay){
+      const pending=document.createElement('p');pending.id='playPendingStatus';
+      pending.setAttribute('role','status');MochiPlayShop.showPending(pending);scene.append(pending);
+    }
   }
   const items=[...coats.filter(c=>c.price).map(c=>({...c,group:'look'})),...Wardrobe.accessories];
   for(const [group,heading] of [['look','Costumi'],['hat','Copricapi'],['neck','Sciarpe e spille']]){

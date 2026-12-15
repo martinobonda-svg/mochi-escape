@@ -25,10 +25,6 @@ public final class PlayActivity extends MainActivity {
         }
         if (list == null) return;
         for (Purchase purchase : list) {
-            if (purchase.getPurchaseState() == Purchase.PurchaseState.PENDING) {
-                event("play-pending", 1);
-                continue;
-            }
             if (purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
             AccountIdentifiers ids = purchase.getAccountIdentifiers();
             if (ids == null || ids.getObfuscatedAccountId() == null) continue;
@@ -59,7 +55,27 @@ public final class PlayActivity extends MainActivity {
                 }
                 event("play-catalog", prices);
             }));
-        billing.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),this::purchases);
+        refreshPurchases();
+    }
+
+    private void refreshPurchases() {
+        billing.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),
+            (result, list) -> {
+                if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+                    JSONArray pending = new JSONArray();
+                    for (Purchase purchase : list) {
+                        if (purchase.getPurchaseState() != Purchase.PurchaseState.PENDING) continue;
+                        AccountIdentifiers ids = purchase.getAccountIdentifiers();
+                        if (ids == null || ids.getObfuscatedAccountId() == null) continue;
+                        for (String id : purchase.getProducts()) {
+                            if (id.equals("moon") || id.equals("honey"))
+                                pending.put(new JSONArray().put(id).put(ids.getObfuscatedAccountId()));
+                        }
+                    }
+                    event("play-pending-list", pending);
+                }
+                purchases(result, list);
+            });
     }
 
     private void refresh() {
@@ -81,7 +97,11 @@ public final class PlayActivity extends MainActivity {
 
     @Override protected void configureShop() {
         if (players == null) return;
-        billing = BillingClient.newBuilder(this).setListener(this::purchases)
+        billing = BillingClient.newBuilder(this).setListener((result, list) -> {
+            purchases(result, list);
+            if (result.getResponseCode() == BillingClient.BillingResponseCode.OK)
+                runOnUiThread(() -> { if (billing != null && billing.isReady()) refreshPurchases(); });
+        })
             .enableAutoServiceReconnection()
             .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()).build();
         game.addJavascriptInterface(new Object() {
