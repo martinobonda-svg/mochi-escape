@@ -1320,12 +1320,15 @@ function openPlayerAccount(afterLogin){
     if(list.players.some(peer=>peer.status==='friend')){
       const limits=document.createElement('p');
       limits.textContent='Puoi donare tre vite in 24 ore, una per amico.';
+      if(Number.isInteger(energy.giftsRemaining))limits.textContent+=' Donazioni disponibili: '+energy.giftsRemaining+' su 3.';
       box.append(limits);
     }
     for(const peer of list.players){
       const row=document.createElement('p');row.textContent=peer.name+' · '+({incoming:'Ti ha invitato',outgoing:'Invito inviato',friend:'Amico'}[peer.status]);box.append(row);
       if(peer.status==='incoming')button('Accetta '+peer.name,async()=>{await request('/friends/mochi/accept',{name:peer.name});await account()});
-      if(peer.status==='friend' && energy.lives>0){
+      const alreadyGiven=energy.giftsSentTo?.includes(peer.name);
+      if(peer.status==='friend' && alreadyGiven)row.textContent+=' · Vita donata nelle ultime 24 ore';
+      if(peer.status==='friend' && !alreadyGiven && energy.giftsRemaining!==0 && energy.lives>0){
         const requestId=crypto.randomUUID();
         button('Dona una vita a '+peer.name,async()=>{
           await request('/lives/mochi/give',{name:peer.name,requestId});
