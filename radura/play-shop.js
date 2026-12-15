@@ -60,9 +60,14 @@ const MochiPlayShop=(()=>{
       const verified=await response.json();
       if(token!==session())return;
       if(!Array.isArray(verified.skins)||!verified.skins.includes(productId))throw Error();
-      const skins=playWardrobe!==previous && playWardrobe.session===token
-        ? [...new Set([...playWardrobe.skins,...verified.skins])] : verified.skins;
-      updatePlayWardrobe(token,skins);
+      if(playWardrobe!==previous && playWardrobe.session===token){
+        await recoverPlayWardrobe();
+        if(token!==session())return;
+        if(!playWardrobe.skins.has(productId)){
+          report('Inventario Google Play aggiornato.');
+          return;
+        }
+      }else updatePlayWardrobe(token,verified.skins);
       if($('home').dataset.tab==='shop'&&!$('panel').open)tab('shop');
       report('Costume disponibile in Sartoria.');
     }catch{
