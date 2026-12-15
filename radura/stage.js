@@ -195,9 +195,16 @@ const autoJourney=(()=>{
     const record=JSON.parse(place.storage.getItem(place.key)||'null');
     return record?.session===place.token?record:null;
   }
+  function statusText(record){
+    if(record.conflict)return 'Il viaggio online è cambiato su un altro dispositivo. Scegli quale copia conservare.';
+    return record.pending?'Salvataggio automatico · aggiornamento in attesa.':'Copia online aggiornata · salvataggio automatico attivo.';
+  }
   function store(record){
     const place=locationForSession();
-    if(place?.token===record.session)place.storage.setItem(place.key,JSON.stringify(record));
+    if(place?.token!==record.session)return;
+    place.storage.setItem(place.key,JSON.stringify(record));
+    const label=document.getElementById('journeySyncStatus');
+    if(label?.dataset.syncId===record.id && label.textContent!==statusText(record))label.textContent=statusText(record);
   }
   function schedule(delay=400){
     clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>schedule(30000)),delay);
@@ -254,7 +261,8 @@ const autoJourney=(()=>{
   }
   window.addEventListener('online',()=>schedule(0));
   window.addEventListener('pageshow',()=>schedule(0));
-  return {state,enable,disable,changed};
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')schedule(0)});
+  return {state,enable,disable,changed,statusText,retry:()=>schedule(0)};
 })();
 function save(){
   const snapshot=journeySnapshot();
@@ -1170,7 +1178,7 @@ function openPlayerAccount(afterLogin){
     checkSession();
     if(!response.ok){
       const messages={400:'Controlla i dati inseriti.',401:'Accesso scaduto o credenziali errate.',403:'Operazione riservata agli amici.',404:'Giocatore o invito non trovato.',409:'Operazione già eseguita o non disponibile.',429:'Riprova tra poco.'};
-      if(response.status===401&&token){autoJourney.disable();sessionStorage.removeItem(sessionKey);updatePlayWardrobe(null,[]);token=null;login()}
+      if(response.status===401&&token){autoJourney.disable();sessionStorage.removeItem(sessionKey);updatePlayWardrobe(null,[]);token=null;login();notice.textContent=messages[401]}
       if(path==='/lives/mochi/give'&&(response.status===409||response.status===429)){
         const reasons={
           full:data.name+' ha già cinque vite.',
@@ -1195,7 +1203,7 @@ function openPlayerAccount(afterLogin){
       button(label,async()=>{const result=await request(path,{name:name.value,password:password.value});
         token=result.token;sessionStorage.setItem(sessionKey,token);password.value='';
         if(typeof afterLogin==='function' && box.isConnected){closePanel();await afterLogin();return}
-        await account()});
+        await openConnected()});
     }
     box.append(notice);
   }
@@ -1260,8 +1268,8 @@ function openPlayerAccount(afterLogin){
       const sync=autoJourney.state();
       if(sync){
         const label=document.createElement('p');
-        label.textContent=sync.conflict?'Il viaggio online è cambiato su un altro dispositivo. Scegli quale copia conservare.':
-          sync.pending?'Salvataggio automatico · aggiornamento in attesa.':'Salvataggio automatico attivo.';
+        label.id='journeySyncStatus';label.dataset.syncId=sync.id;label.setAttribute('role','status');
+        label.textContent=autoJourney.statusText(sync);
         box.append(label);
         button('Disattiva salvataggio automatico',async()=>{autoJourney.disable();await account()});
       }else button('Attiva salvataggio automatico',()=>reviewCopy('Attiva e salva',
@@ -1368,7 +1376,25 @@ function openPlayerAccount(afterLogin){
     button('Esci dall’account',async()=>{await request('/logout',{});token=null;autoJourney.disable();sessionStorage.removeItem(sessionKey);updatePlayWardrobe(null,[]);login()});
     box.append(notice);
   }
-  action('Chiudi',closePanel);login();if(token)account().catch(error=>{notice.textContent=error.message});
+  async function openConnected(){
+    const owner=token;
+    box.replaceChildren(notice);
+    notice.textContent='Apertura del passaporto…';
+    try{
+      await account();
+      if(token===owner)notice.textContent='';
+    }catch(error){
+      if(!box.isConnected||sessionStorage.getItem(sessionKey)!==owner||token!==owner)return;
+      const sync=autoJourney.state();
+      notice.textContent=sync?.conflict?'Confronta le due copie del viaggio quando torna la connessione.':
+        sync?.pending?'Il viaggio è salvato sul telefono. La copia online è in attesa.':
+        'Il servizio account è irraggiungibile. Puoi continuare a giocare su questo telefono.';
+      box.replaceChildren(notice);
+      button('Riprova la connessione',()=>{autoJourney.retry();return openConnected()});
+    }
+  }
+  action('Chiudi',closePanel);
+  if(token)openConnected();else login();
 }
 function showProfile(){
   const current=Math.min(complete+1,Radura.levels.length);
