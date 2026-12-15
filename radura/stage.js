@@ -137,6 +137,12 @@ function refreshPlayOnEntry(){
     if(room==='shop'&&!$('panel').open)tab(room);
   }).catch(()=>{}).finally(()=>{if(playRecovery===job)playRecovery=null});
 }
+window.addEventListener('online',()=>{
+  const room=$('home').dataset.tab;
+  if($('home').hidden||previewMode!=='real'||(room!=='tailor'&&room!=='shop'))return;
+  refreshPlayOnEntry();
+  if(room==='shop'&&window.MochiPlay)MochiPlayShop.refresh(true);
+});
 async function recoverPlayWardrobe(){
   const previous=playWardrobe;
   const session=sessionStorage.getItem('mochi-player-session');
@@ -646,7 +652,7 @@ function reset(resume=null){
   arrangeTray(resume);
   sequence++;endDrag();cells.forEach(c=>c.classList.remove('arriving'));lastMove=null;breaking=false;bonus=0;powerUsed=false;guestPosition=level().friendCell??null;
   hero.classList.remove('enterPortal');guest.classList.remove('enterPortal');
-  guest.hidden=!level().friend;if(level().friend){guest.src=Wardrobe.companionFrame(level().friend,1);guest.alt=friends[level().friend].name;placeGuest(guestPosition)}
+  guest.hidden=!level().friend;if(level().friend){setGuestPortrait(1);guest.alt=friends[level().friend].name;placeGuest(guestPosition)}
   $('stageTitle').textContent=level().title;
   board=level().initial.slice();chosen=0;moves=0;spent=new Set();phase='ready';
   if(resume){
@@ -787,10 +793,19 @@ async function resolveMove(serial){
   action('Al viaggio',()=>{closePanel();home()});if(!replayTutorial && index<Radura.levels.length-1)action('Livello '+(index+2),()=>{closePanel();enter(index+1)});
 }
 
+let guestPortraitRequest=0;
+function setGuestPortrait(heading){
+  const id=level().friend, request=++guestPortraitRequest;
+  guest.src=Wardrobe.companionFrame(id,heading);
+  if(!TAILOR.companions[id])Wardrobe.loadCompanion(id).then(()=>{
+    if(request===guestPortraitRequest && level().friend===id && !guest.hidden)
+      guest.src=Wardrobe.companionFrame(id,heading);
+  });
+}
 function placeGuest(i){
   if(level().friend&&guestPosition!=null&&i!==guestPosition){
     const step=i-guestPosition,heading=step===1?2:step===-1?6:step<0?4:0;
-    guest.src=Wardrobe.companionFrame(level().friend,heading);
+    setGuestPortrait(heading);
   }
   guestPosition=i;const cell=cells[i];guest.style.width=cell.offsetWidth+'px';
   guest.style.left=cell.offsetLeft+'px';guest.style.top=cell.offsetTop+'px';

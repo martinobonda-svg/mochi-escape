@@ -12,6 +12,7 @@ const CompanionMagic=(()=>{
     layer.className='spell-layer';layer.setAttribute('aria-hidden','true');layer.style.setProperty('--magic',color);
     document.body.append(layer);
     try{
+      await Wardrobe.loadCompanion(id);
       const reduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
       const points=targets.map(center),[x,y]=points[0],field=document.querySelector('.field').getBoundingClientRect();
       const size=Math.max(38,Math.min(76,document.querySelector('.cell').offsetWidth));

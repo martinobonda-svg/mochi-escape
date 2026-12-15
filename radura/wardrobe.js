@@ -157,7 +157,23 @@ const Wardrobe=(()=>{
     if(distance<.001)return image(pose,x,y,w,h);
     return '<svg x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" viewBox="0 0 100 100" preserveAspectRatio="none"><defs><filter id="'+key+'" filterUnits="userSpaceOnUse" x="0" y="0" width="100" height="100" color-interpolation-filters="sRGB"><feImage x="0" y="0" width="100" height="100" preserveAspectRatio="none" xlink:href="data:image/png;base64,'+field+'" result="motion"/><feDisplacementMap in="SourceGraphic" in2="motion" scale="'+(75*distance)+'" xChannelSelector="R" yChannelSelector="G"/></filter></defs><g filter="url(#'+key+')">'+image(pose,0,0,100,100)+'</g></svg>';
   }
+  const pendingFriends=new Map();
+  function loadCompanion(id){
+    if(TAILOR.companions[id])return Promise.resolve();
+    if(!pendingFriends.has(id)){
+      const script=document.createElement('script');
+      script.src='assets/poses-'+encodeURIComponent(id)+'.js';
+      const ready=new Promise(resolve=>{
+        script.onload=script.onerror=()=>{pendingFriends.delete(id);script.remove();resolve()};
+      });
+      pendingFriends.set(id,ready);
+      document.head.append(script);
+      return ready;
+    }
+    return pendingFriends.get(id);
+  }
   function companionFrame(id,heading){
+    if(!TAILOR.companions[id])return 'assets/'+id+'.webp';
     const row=TAILOR.companions[id],angle=(heading%8+8)%8,lo=Math.floor(angle),t=angle-lo;
     const a=row[lo],b=row[(lo+1)%8],ratio=inter(a.w/a.h,b.w/b.h,t);
     const h=Math.min(94,94/ratio),w=h*ratio;
@@ -294,5 +310,5 @@ const Wardrobe=(()=>{
       refresh();
     };
   }
-  return {restore,frame,illustratedView,show,costumes:coats,accessories:groups.slice(1).flatMap(([group,,items])=>items.filter(([id])=>id!=='none').map(([id,name])=>({group,id,name,get image(){return accessoryIcon(id)}}))),companionFrame};
+  return {restore,frame,illustratedView,show,costumes:coats,accessories:groups.slice(1).flatMap(([group,,items])=>items.filter(([id])=>id!=='none').map(([id,name])=>({group,id,name,get image(){return accessoryIcon(id)}}))),companionFrame,loadCompanion};
 })();

@@ -3,6 +3,7 @@ from hashlib import sha256
 from zipfile import ZipFile
 from shutil import copy2
 import sys
+import json
 
 project = Path(__file__).resolve().parent
 repo = project.parent
@@ -16,7 +17,19 @@ with ZipFile(apk) as archive:
             dest = target / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(archive.read(name))
-for name in ['index.html','stage.js','wardrobe.js','play-shop.js']:
+# Rescue portraits and their turn maps are needed only when that friend appears.
+atlas_file = target / 'assets/assets/wardrobe-frames.js'
+source = atlas_file.read_text(encoding='utf-8').strip()
+atlas = json.loads(source.removeprefix('const TAILOR=').removesuffix(';'))
+def encode(value):
+    return json.dumps(value, separators=(',', ':'))
+for friend, poses in atlas['companions'].items():
+    motion = atlas['motion'].pop(friend)
+    script = f'TAILOR.motion[{encode(friend)}]={encode(motion)};TAILOR.companions[{encode(friend)}]={encode(poses)};'
+    (atlas_file.parent / f'poses-{friend}.js').write_text(script, encoding='utf-8')
+atlas['companions'] = {}
+atlas_file.write_text('const TAILOR=' + encode(atlas) + ';', encoding='utf-8')
+for name in ['index.html','stage.js','wardrobe.js','play-shop.js','companion-magic.js']:
     copy2(repo / 'radura' / name, target / 'assets' / name)
 java = target / 'java'
 java.mkdir(parents=True, exist_ok=True)
