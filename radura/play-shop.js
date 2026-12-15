@@ -17,10 +17,15 @@ const MochiPlayShop=(()=>{
     prices=new Map(event.detail);
     for(const button of document.querySelectorAll('[data-play-id]'))setPrice(button);
   });
+  function pendingFor(id){
+    return ownerSession===session() && pendingOrders.some(([product,owner])=>product===id && owner===ownerId);
+  }
   function setPrice(button){
     const price=prices.get(button.dataset.playId);
     button.hidden=!price||!offersEnabled||ownerSession!==session();
-    button.textContent=price?'Google Play · '+price:'';
+    const pending=pendingFor(button.dataset.playId);
+    button.disabled=pending||button.dataset.checking==='1';
+    button.textContent=pending?'Pagamento in attesa':price?'Google Play · '+price:'';
   }
   window.addEventListener('play-result',event=>report(event.detail===1?'Acquisto annullato.':'Google Play non ha completato l’acquisto.'));
   let pendingOrders=[];
@@ -33,6 +38,7 @@ const MochiPlayShop=(()=>{
   }
   window.addEventListener('play-pending-list',event=>{
     pendingOrders=event.detail;
+    for(const button of document.querySelectorAll('[data-play-id]'))setPrice(button);
     const element=document.getElementById('playPendingStatus');
     if(element)showPending(element);
   });
@@ -64,17 +70,17 @@ const MochiPlayShop=(()=>{
     setPrice(button);parent.append(button);
     button.onclick=async()=>{
       const token=session(),price=prices.get(item.id);
-      if(!price||!token)return;
-      button.disabled=true;
+      if(!price||!token||button.disabled||button.hidden)return;
+      button.dataset.checking='1';button.disabled=true;
       try{
         const data=await inventory(token);
-        if(!button.isConnected||token!==session())return;
+        if(!button.isConnected||token!==session()||pendingFor(item.id))return;
         if(data.skins.includes(item.id)){updatePlayWardrobe(token,data.skins);closePanel();tab('shop');return}
         if(data.playOffersEnabled!==true){offersEnabled=false;button.hidden=true;return}
         window.MochiPlay.buy(item.id,data.accountId,price);
         closePanel();
       }catch{button.textContent='Riprova con Google Play'}
-      finally{button.disabled=false}
+      finally{delete button.dataset.checking;button.disabled=pendingFor(item.id)}
     };
   }
   let refreshedSession=null;
