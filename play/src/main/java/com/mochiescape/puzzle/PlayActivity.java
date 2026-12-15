@@ -7,6 +7,34 @@ import org.json.JSONObject;
 import java.util.*;
 
 public final class PlayActivity extends MainActivity {
+    @Override public void onCreate(android.os.Bundle state) {
+        super.onCreate(state);
+        // Keep the native panorama framed like the WebView's object-fit: cover.
+        android.graphics.drawable.BitmapDrawable panorama =
+            (android.graphics.drawable.BitmapDrawable) getDrawable(R.drawable.mochi_launch_panorama);
+        android.graphics.Bitmap forest = panorama.getBitmap();
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.BitmapDrawable(getResources(), forest) {
+            private final android.graphics.Rect crop = new android.graphics.Rect();
+
+            @Override public void draw(android.graphics.Canvas canvas) {
+                android.graphics.Rect area = getBounds();
+                if (area.isEmpty()) return;
+                float scale = Math.max((float) area.width() / forest.getWidth(),
+                                       (float) area.height() / forest.getHeight());
+                int width = Math.round(area.width() / scale);
+                int height = Math.round(area.height() / scale);
+                int left = (forest.getWidth() - width) / 2;
+                int top = (forest.getHeight() - height) / 2;
+                crop.set(left, top, left + width, top + height);
+                canvas.drawBitmap(forest, crop, area, getPaint());
+            }
+        });
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            getSplashScreen().setOnExitAnimationListener(view ->
+                view.animate().alpha(0f).setDuration(380).withEndAction(view::remove).start());
+        }
+    }
+
     private BillingClient billing;
     private final Map<String,ProductDetails> offers = new HashMap<>();
     private boolean connecting;

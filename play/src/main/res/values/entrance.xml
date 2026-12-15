@@ -1,5 +1,5 @@
 <resources>
-    <color name="mochi_launch_forest">#304F41</color>
+    <color name="mochi_launch_forest">#E4D1AA</color>
     <style name="MochiLaunchBase" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@drawable/mochi_entrance</item>
         <item name="android:statusBarColor">@color/mochi_launch_forest</item>
