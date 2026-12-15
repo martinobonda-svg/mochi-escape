@@ -66,13 +66,15 @@ function writeJourneyItem(key,value){
     if(!window.MochiJourney.write(key,value))throw Error('Salvataggio non riuscito');
   }else localStorage.setItem(key,value);
 }
-let previewMode=localStorage.getItem('mochi-playtest-mode')||'real';
+const replayTutorial=sessionStorage.getItem('mochi-replay-tutorial')==='1';
+sessionStorage.removeItem('mochi-replay-tutorial');
+const previewMode=replayTutorial?'start':'real';
 const saveKey=previewMode==='real'?realSave:'mochi-preview-'+previewMode;
 if(previewMode!=='real'&&!readJourneyItem(saveKey)){
   let previous={};try{previous=JSON.parse(readJourneyItem(realSave)||'{}')}catch{}
-  writeJourneyItem(saveKey,JSON.stringify({...previous,journey45:true,legacyFriends:[],knownBlocks:[],bookReveals:[],complete:previewMode==='end'?Radura.levels.length:0}));
+  writeJourneyItem(saveKey,JSON.stringify({...previous,journey45:true,legacyFriends:[],knownBlocks:[],bookReveals:[],complete:0}));
 }
-function chooseJourney(mode){localStorage.setItem('mochi-playtest-mode',mode);location.reload()}
+
 function journeyList(field,legacyKey){
   try{
     const journey=JSON.parse(readJourneyItem(saveKey)||'{}');
@@ -611,6 +613,7 @@ function render(){
   }
   const remaining=6+bonus-moves;
   $('counter').textContent='Livello '+(index+1)+' · '+remaining+(remaining===1?' mossa':' mosse');
+  updateHintAllowance();
   const stars=phase==='lost'?0:starCount();
   const [gold,silver]=level().starLimits;
   const start=[0,silver+1,gold+1,0][stars];
@@ -780,7 +783,7 @@ async function resolveMove(serial){
     const pal=friends[level().friend],gift=document.createElement('p');gift.className='rescue-gift';
     gift.textContent=pal.ability+' · '+pal.description;$('panelBody').prepend(gift)
   }
-  action('Al viaggio',()=>{closePanel();home()});if(index<Radura.levels.length-1)action('Livello '+(index+2),()=>{closePanel();enter(index+1)});
+  action('Al viaggio',()=>{closePanel();home()});if(!replayTutorial && index<Radura.levels.length-1)action('Livello '+(index+2),()=>{closePanel();enter(index+1)});
 }
 
 function placeGuest(i){
@@ -806,6 +809,14 @@ function findHint(){
   for(let d=1;d<=Math.min(2,remaining);d++){const result=search(board,spent,d);if(result)return result}
   return null;
 }
+function updateHintAllowance(){
+  const remaining=hintsByRoom[level().originalIndex]??3;
+  const repeat=hintReceipt!==null && hintReceipt===hintPosition();
+  const badge=$('hintAllowance');
+  badge.textContent=repeat?'Rivedi':remaining?remaining+' gratis':'1 bottone';
+  $('hint').setAttribute('aria-label',repeat?'Rivedi lo stesso indizio gratuitamente':
+    remaining?'Indizio. Indizi gratuiti rimasti in questo livello: '+remaining:'Indizio al costo di un bottone d’ambra');
+}
 function hintPosition(){
   return JSON.stringify([attemptId,index,moves,bonus,[...spent].sort(),board]);
 }
@@ -815,7 +826,7 @@ $('hint').onclick=()=>{
   if(!move){$('message').textContent='Prova a liberare una linea vicino al portale.';return}
   const position=hintPosition();
   function reveal(){
-    Feedback.play('hint');showHintMove(move);
+    Feedback.play('hint');showHintMove(move);updateHintAllowance();
   }
   if(position===hintReceipt){reveal();return}
   const room=level().originalIndex;
@@ -917,17 +928,44 @@ function explainNewBlocks(){
 let newIsland=null;
 let checkingLives=false;
 let pendingLoss=null;
+function showEmptyLives(energy,start,online){
+  dialog('Vite esaurite');
+  const panel=$('panel'), message=document.createElement('span');
+  $('panelBody').replaceChildren(message);
+  action('Al viaggio',()=>{closePanel();home()});
+  action('Ricontrolla',()=>{closePanel();withAvailableLife(start)});
+  const retry=$('panelActions').lastElementChild;
+  let timer;
+  function stop(){
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange',refresh);
+    panel.removeEventListener('close',onClose);
+  }
+  function onClose(){if(!panel.open||!message.isConnected)stop()}
+  function refresh(){
+    clearTimeout(timer);
+    if(!panel.open||!message.isConnected){stop();return}
+    const remaining=Math.max(0,Math.ceil((energy.nextAt-Date.now())/1000));
+    if(remaining===0){
+      message.textContent=online?'È il momento di verificare la prossima vita.':'Una vita si è rigenerata.';
+      retry.textContent='Gioca';
+      stop();return
+    }
+    const clock=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
+    message.textContent='Prossima vita tra '+clock+'.'+(online?' Puoi anche riceverne una da un amico.':'');
+    if(!document.hidden)timer=setTimeout(refresh,1000);
+  }
+  document.addEventListener('visibilitychange',refresh);
+  panel.addEventListener('close',onClose);
+  refresh();
+}
 async function withAvailableLife(start){
   const token=sessionStorage.getItem('mochi-player-session');
   if(previewMode!=='real'){start();return}
   if(!token){
     const energy=guestEnergy();
     if(energy.lives>0){start();return}
-    dialog('Vite esaurite');
-    const at=new Date(energy.nextAt).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
-    document.getElementById('panelBody').textContent='La prossima vita torna alle '+at+'.';
-    action('Al viaggio',()=>{closePanel();home()});
-    action('Ricontrolla',()=>{closePanel();withAvailableLife(start)});
+    showEmptyLives(energy,start,false);
     return;
   }
   if(checkingLives)return;
@@ -963,9 +1001,8 @@ async function withAvailableLife(start){
     }
     if(currentSequence!==sequence||sessionStorage.getItem('mochi-player-session')!==token)return;
     if(energy.lives>0){start();return}
-    dialog('Vite esaurite');
-    const at=new Date(energy.nextAt).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
-    document.getElementById('panelBody').textContent='La prossima vita torna alle '+at+'. Puoi anche riceverne una da un amico.';
+    showEmptyLives(energy,start,true);
+    return;
   }catch{
     if(currentSequence!==sequence)return;
     dialog('Connessione al viaggio');
@@ -983,6 +1020,7 @@ function openLevel(i,resume,deferNotes){
   mapRegion=Archipelago.at(i);Feedback.landscape(mapRegion,'level');index=i;Radura.select(i);document.body.dataset.look=look;$('stage').dataset.biome=['forest','snow','stars','maple','ember','lagoon'][mapRegion];$('stage').dataset.region=Archipelago.at(i);$('stage').classList.toggle('irregular',level().initial.includes(-1));$('home').hidden=true;$('stage').hidden=false;buildPieces();reset(resume);loadScene();if(!deferNotes)explainNewBlocks();
 }
 function home(){
+  if(replayTutorial && phase && phase!=='home'){discardAttempt();location.reload();return}
   Feedback.landscape(mapRegion);
   mapBookmark=null;
   if(phase&&phase!=='home')discardAttempt();
@@ -1067,10 +1105,6 @@ function tab(name){
       sc.scrollTo({top:offset(dest),behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
     }else sc.scrollTop=offset(dest);
   }
-}
-function enterPreviewLevel(mode){
-  if(mode==='start')learned.delete('first-piece');
-  enter(mode==='end'?Radura.levels.length-1:0);
 }
 function readableJourney(data){
   const count=n=>Number.isSafeInteger(n)&&n>=0;
@@ -1367,10 +1401,10 @@ function showProfile(){
     const accountButton=document.createElement('button');accountButton.className='wood';accountButton.textContent='Account e amici';accountButton.onclick=()=>{openPlayerAccount();document.getElementById('panel').addEventListener('close',()=>{if(card.isConnected){clearTimeout(profileLifeTimer);refreshGuestLives()}},{once:true})};card.append(accountButton);
   }
 
-  for(const [mode,label] of [['start','Prova il livello 1'],['end','Prova il livello 75'],['real','Apri il mio viaggio']]){
-    const b=document.createElement('button');b.className='wood';b.textContent=label;
-    b.onclick=()=>{if(mode===previewMode&&mode!=='real')enterPreviewLevel(mode);else{if(mode!=='real')localStorage.setItem('mochi-test-target',mode);chooseJourney(mode)}};card.append(b);
-  }
+  const tutorial=document.createElement('button');
+  tutorial.className='wood';tutorial.textContent='Rivedi il tutorial';
+  tutorial.onclick=()=>{sessionStorage.setItem('mochi-replay-tutorial','1');location.reload()};
+  card.append(tutorial);
   if(previewMode==='real')card.append(reset);$('roomContent').append(card);
 }
 $('profileButton').onclick=()=>{
@@ -1781,4 +1815,4 @@ if(interrupted){
   });
 }
 
-if(previewMode!=='real'&&localStorage.getItem('mochi-test-target')===previewMode){localStorage.removeItem('mochi-test-target');closePanel();enterPreviewLevel(previewMode)}
+if(replayTutorial){closePanel();learned.delete('first-piece');enter(0)}
