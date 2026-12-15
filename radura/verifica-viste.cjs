@@ -30,7 +30,10 @@ for (const [look] of wardrobe.costumes) {
           assert.equal(image.includes(TAILOR[hat][direction].texture), visible, hat + '/' + step);
           if (!visible) assert.equal(image === decodeURIComponent(wardrobe.illustratedView({ look, hat: 'none', neck }, step)), true);
         }
-        if (back && ['star', 'clover'].includes(neck)) assert.ok(!image.includes(TAILOR[neck][direction].texture));
+        if (back && ['star', 'clover'].includes(neck)) {
+          const bare = wardrobe.illustratedView({ look, hat, neck: 'none' }, step);
+          assert.equal(image === decodeURIComponent(bare), true, neck + ' visibile sul retro a ' + step * 45);
+        }
         if (['moss', 'knit', 'rose', 'lagoon'].includes(neck)) {
           const pose = TAILOR.dressedScarves[neck][step];
           assert.ok(image.includes(pose.texture), neck + '/' + step);

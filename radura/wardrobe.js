@@ -200,37 +200,28 @@ const Wardrobe=(()=>{
     const dir=Math.min(3,angle),view=Math.floor(dir),other=Math.ceil(dir),blend=dir-view;
     const seam={classic:.559,honey:.561,moon:.555,copper:.574,silver:.565,umber:.56,dawn:.56,aurora:.565}[outfit.look];
     a.neckY=a.y+a.h*seam;
-    const pinX=a.neckX+a.w*pick([0,.025,.066,.028,0]);
     const fit=(key,cx,cy,width,height,tilt)=>'<g '+(moss&&key==='knit'?'filter="url(#mossDye)" ':'')+'transform="rotate('+tilt+' '+cx+' '+cy+')">'+surface(TAILOR[key][view],TAILOR[key][other],blend,TAILOR.motion[key][view],cx-width/2,cy,width,height,key+'Yaw')+'</g>';
     let adorn='',behind='';
     if(!dressedPose && outfit.neck!=='none'){
-      const brooch=['star','clover'].includes(outfit.neck),piece=TAILOR[outfit.neck][view];
-      {
-        const collar=TAILOR.collars[outfit.look][reverse?1:0];
-        const at=i=>inter(collar[left*2][i],collar[right*2][i],frac);
-        const opening=openings[outfit.neck];
+      const collar=TAILOR.collars[outfit.look][reverse?1:0];
+      const at=i=>inter(collar[left*2][i],collar[right*2][i],frac);
+      if(['star','clover'].includes(outfit.neck)){
+        const p=lapel(a,angle,reverse,a.x+a.w*at(0),a.y+a.h*at(1),a.w*at(2));
+        if(p.w>.05)adorn+=fit(outfit.neck,p.x,p.y,p.w,p.h,0);
+      }else{
+        const opening=openings[outfit.neck],piece=TAILOR[outfit.neck][view];
         const rim=side=>inter(opening[view][side],opening[other][side],blend);
-        const width=brooch?a.w*pick([.115,.11,.072,.02,0]):a.w*at(2)/(rim(1)-rim(0));
+        const width=a.w*at(2)/(rim(1)-rim(0));
         const ratio=inter(piece.h/piece.w,TAILOR[outfit.neck][other].h/TAILOR[outfit.neck][other].w,blend);
-        const height=brooch?width*ratio:Math.min(width*ratio*.76,a.h*.215);
-        const cx=brooch?pinX+a.w*pick([.05,.09,.148,0,0]):a.x+a.w*at(0)+width*(.5-(rim(0)+rim(1))/2);
-        const top=brooch?a.neckY+a.h*.052:a.y+a.h*at(1)-height*.23;
-        const cloth=fit(outfit.neck,cx,top,width,height,brooch?pick([0,-3,-5,4,0]):0);
-        if(brooch){
-          const p=lapel(a,angle,reverse,a.x+a.w*at(0),a.y+a.h*at(1),a.w*at(2));
-          if(p.w>.05)adorn+=fit(outfit.neck,p.x,p.y,p.w,p.h,0);
-        }
-        else{
-          const lip=lips[outfit.neck],points=lip[view].map((v,i)=>
-            [cx+width*(i/8-.5),top+height*inter(v,lip[other][i],blend)].join(' ')).join(' L');
-          behind=cloth;
-          adorn+='<defs><clipPath id="collarLip"><path d="M'+points+' V100 H'+(cx-width/2)+' Z"/></clipPath></defs><g clip-path="url(#collarLip)"><use xlink:href="#neckCloth"/></g>';
-          behind='<g id="neckCloth">'+behind+'</g>';
-        }
-        if(!brooch){
-          if(['aurora','umber','honey'].includes(outfit.look)&&angle>=3)
-            adorn+='<use xlink:href="#body" clip-path="url(#pack)"/>';
-        }
+        const height=Math.min(width*ratio*.76,a.h*.215);
+        const cx=a.x+a.w*at(0)+width*(.5-(rim(0)+rim(1))/2);
+        const top=a.y+a.h*at(1)-height*.23;
+        const lip=lips[outfit.neck],points=lip[view].map((v,i)=>
+          [cx+width*(i/8-.5),top+height*inter(v,lip[other][i],blend)].join(' ')).join(' L');
+        behind='<g id="neckCloth">'+fit(outfit.neck,cx,top,width,height,0)+'</g>';
+        adorn+='<defs><clipPath id="collarLip"><path d="M'+points+' V100 H'+(cx-width/2)+' Z"/></clipPath></defs><g clip-path="url(#collarLip)"><use xlink:href="#neckCloth"/></g>';
+        if(['aurora','umber','honey'].includes(outfit.look)&&angle>=3)
+          adorn+='<use xlink:href="#body" clip-path="url(#pack)"/>';
       }
     }
     if(outfit.hat!=='none'){
