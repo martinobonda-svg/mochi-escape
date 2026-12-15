@@ -103,8 +103,7 @@ function amberAmount(amount,reward=false){
   return label;
 }
 function starCount(){
-  const [gold,silver]=level().starLimits;
-  return moves<=gold?3:moves<=silver?2:1;
+  return Radura.starsForMoves(moves);
 }
 function bestStars(i){return Number(levelStars[i])||(i<complete?1:0)}
 function starLabel(count){return count+(count===1?' stella':' stelle')+' su 3'}

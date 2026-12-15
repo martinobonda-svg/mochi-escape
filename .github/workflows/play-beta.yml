@@ -24,6 +24,9 @@ jobs:
             play
             radura/index.html
             radura/play-shop.js
+            radura/puzzle.js
+            radura/percorsi-stelle.json
+            radura/verifica-stelle.cjs
             radura/verifica-viste.cjs
             radura/wardrobe.js
             radura/companion-magic.js
@@ -47,6 +50,7 @@ jobs:
           curl -fsSL --retry 3 https://github.com/martinobonda-svg/mochi-escape/releases/download/mochi-update-0.0.86-48966085055/MOCHI-ESCAPE-0.0.86.apk -o base.apk
           python3 play/prepare.py base.apk
           node radura/verifica-viste.cjs play/generated/assets
+          node radura/verifica-stelle.cjs play/generated/assets
           node scripts/write-player-origin.mjs play/generated/assets/player-origin.txt
       - name: Verify live player journeys
         if: inputs.online_candidate || inputs.commercial_candidate

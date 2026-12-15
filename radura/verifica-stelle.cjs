@@ -1,6 +1,8 @@
-const puzzle=require('./puzzle.js');
+const path=require('node:path');
+const puzzle=require(path.resolve(process.argv[2]||__dirname,'puzzle.js'));
 const paths=require('./percorsi-stelle.json');
 const assert=require('node:assert/strict');
+assert.equal(puzzle.levels.length,75);
 assert.equal(paths.length,puzzle.levels.length);
 for(const [index,examples] of paths.entries()){
   puzzle.select(index);
@@ -26,7 +28,7 @@ for(const [index,examples] of paths.entries()){
       used.add(slot);if(used.size===3)used.clear();
     }
     assert.ok(trail.length<=6&&puzzle.path(board).length);
-    ratings.add(trail.length<=level.starLimits[0]?3:trail.length<=level.starLimits[1]?2:1);
+    ratings.add(puzzle.starsForMoves(trail.length));
   }
   assert.equal(ratings.size,3,'Livello '+(index+1));
 }

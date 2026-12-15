@@ -168,6 +168,10 @@ const Radura=(()=>{
     }
     return null;
   }
-  return {get level(){return level},select(i){level=levels[i]},levels,move,path,fit,authoredHint};
+  function starsForMoves(moves){
+    const [gold,silver]=level.starLimits;
+    return moves<=gold?3:moves<=silver?2:1;
+  }
+  return {starsForMoves,get level(){return level},select(i){level=levels[i]},levels,move,path,fit,authoredHint};
 })();
 if(typeof module!=='undefined')module.exports=Radura;
