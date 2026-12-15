@@ -28,7 +28,10 @@ const MochiPlayShop=(()=>{
     button.disabled=pending||button.dataset.checking==='1';
     button.textContent=pending?'Pagamento in attesa':price?'Google Play · '+price:'';
   }
-  window.addEventListener('play-result',event=>report(event.detail===1?'Acquisto annullato.':'Google Play non ha completato l’acquisto.'));
+  window.addEventListener('play-result',event=>{
+    if(event.detail===7)report('Google Play segnala un acquisto già presente. Verifico a quale account appartiene.');
+    else report(event.detail===1?'Acquisto annullato.':'Google Play non ha completato l’acquisto.');
+  });
   let pendingOrders=[];
   let ownerSession=null, ownerId=null, offersEnabled=false;
   function showPending(parent){

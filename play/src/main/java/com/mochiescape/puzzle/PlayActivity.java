@@ -39,9 +39,16 @@ public final class PlayActivity extends MainActivity {
         });
     }
 
+    private void reportPurchaseResult(int code) {
+        event("play-result", code);
+        if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
+            runOnUiThread(() -> { if (billing != null && billing.isReady()) refreshPurchases(); });
+        }
+    }
+
     private void purchases(BillingResult result, List<Purchase> list) {
         if (result.getResponseCode() != BillingClient.BillingResponseCode.OK) {
-            event("play-result", result.getResponseCode());
+            reportPurchaseResult(result.getResponseCode());
             return;
         }
         if (list == null) return;
@@ -220,7 +227,7 @@ public final class PlayActivity extends MainActivity {
                     if (offer != null && !offer.isEmpty()) item.setOfferToken(offer);
                     BillingResult result = billing.launchBillingFlow(PlayActivity.this, BillingFlowParams.newBuilder()
                         .setObfuscatedAccountId(account).setProductDetailsParamsList(Collections.singletonList(item.build())).build());
-                    if (result.getResponseCode() != BillingClient.BillingResponseCode.OK) event("play-result",result.getResponseCode());
+                    if (result.getResponseCode() != BillingClient.BillingResponseCode.OK) reportPurchaseResult(result.getResponseCode());
                 });
             }
         }, "MochiPlay");
