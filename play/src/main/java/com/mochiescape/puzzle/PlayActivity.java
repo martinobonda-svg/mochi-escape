@@ -25,6 +25,7 @@ public final class PlayActivity extends MainActivity {
     private BillingClient billing;
     private final Map<String,ProductDetails> offers = new HashMap<>();
     private boolean connecting;
+    private long catalogRevision;
 
     private void event(String name, Object data) {
         game.post(() -> {
@@ -50,7 +51,14 @@ public final class PlayActivity extends MainActivity {
         }
     }
 
+    private void clearCatalog() {
+        catalogRevision++;
+        offers.clear();
+        event("play-catalog", new JSONArray());
+    }
+
     private void loadStore() {
+        final long revision = ++catalogRevision;
         List<QueryProductDetailsParams.Product> products = new ArrayList<>();
         for (String id : Arrays.asList("honey","moon")) {
             products.add(QueryProductDetailsParams.Product.newBuilder().setProductId(id)
@@ -58,6 +66,7 @@ public final class PlayActivity extends MainActivity {
         }
         billing.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(products).build(),
             (result, details) -> runOnUiThread(() -> {
+                if (revision != catalogRevision || billing == null || !billing.isReady()) return;
                 offers.clear();
                 JSONArray prices = new JSONArray();
                 if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
@@ -103,10 +112,15 @@ public final class PlayActivity extends MainActivity {
                 runOnUiThread(() -> {
                     connecting = false;
                     if (billing != null && billing.isReady()) loadStore();
-                    else event("play-catalog",new JSONArray());
+                    else clearCatalog();
                 });
             }
-            public void onBillingServiceDisconnected() { runOnUiThread(() -> connecting = false); }
+            public void onBillingServiceDisconnected() {
+                runOnUiThread(() -> {
+                    connecting = false;
+                    clearCatalog();
+                });
+            }
         });
     }
 
@@ -135,7 +149,7 @@ public final class PlayActivity extends MainActivity {
             @JavascriptInterface public void buy(String id,String account,String shownPrice) {
                 runOnUiThread(() -> {
                     ProductDetails product = offers.get(id);
-                    if (billing == null || product == null || account == null || !account.matches("[a-f0-9]{64}") ||
+                    if (billing == null || !billing.isReady() || product == null || account == null || !account.matches("[a-f0-9]{64}") ||
                         !product.getOneTimePurchaseOfferDetails().getFormattedPrice().equals(shownPrice)) {
                         event("play-result", BillingClient.BillingResponseCode.ITEM_UNAVAILABLE);
                         return;
