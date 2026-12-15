@@ -1,9 +1,10 @@
 <resources>
-    <color name="mochi_launch_forest">#E4D1AA</color>
-    <style name="MochiLaunchBase" parent="@android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@drawable/mochi_entrance</item>
-        <item name="android:statusBarColor">@color/mochi_launch_forest</item>
-        <item name="android:navigationBarColor">@color/mochi_launch_forest</item>
+    <style name="MochiLaunch" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
-    <style name="MochiLaunch" parent="@style/MochiLaunchBase"/>
 </resources>

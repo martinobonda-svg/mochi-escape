@@ -1,6 +1,0 @@
-<resources>
-    <style name="MochiLaunch" parent="@style/MochiLaunchBase">
-        <item name="android:windowSplashScreenBackground">@color/mochi_launch_forest</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/mochi_system_sign</item>
-    </style>
-</resources>
