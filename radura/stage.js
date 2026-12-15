@@ -49,7 +49,7 @@ const isSaved=f=>f && (f.at<=complete||legacyFriends.has(f.name));
 let albumPage=0;
 const realSave='radura-viaggio-1';
 function nativeJourneyKey(key){
-  return window.MochiJourney && ([realSave,'mochi-attempt-24','mochi-guest-lives-v1'].includes(key)||/^mochi-losses-[a-f0-9]{64}$/.test(key));
+  return window.MochiJourney && ([realSave,'mochi-attempt-24','mochi-guest-lives-v1','mochi-cloud-sync-v1'].includes(key)||/^mochi-losses-[a-f0-9]{64}$/.test(key));
 }
 function readJourneyItem(key){
   if(nativeJourneyKey(key)){
@@ -165,7 +165,92 @@ trinkets=Object.keys(trinketPrices).filter(id=>data.trinkets?.includes(id)||Obje
 }
 if(isSaved(friends[data.friend]))equipped=data.friend}catch{}
 function journeySnapshot(){return {journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,hintsByRoom,levelStars,owned,trinkets,look:owned.includes(look)?look:'classic',hat,neck,baseAccessories,knownBlocks:[...learned],bookReveals:[...rescued]}}
-function save(){try{writeJourneyItem(saveKey,JSON.stringify({...journeySnapshot(),hintReceipt}));return true}catch{return false}}
+const autoJourney=(()=>{
+  let timer,busy=false;
+  const deviceStorage={
+    getItem:readJourneyItem,setItem:writeJourneyItem,removeItem:key=>writeJourneyItem(key,'null')
+  };
+  function locationForSession(){
+    const token=sessionStorage.getItem('mochi-player-session');
+    if(!token||previewMode!=='real')return null;
+    // The Android handle is device-local. Browser bearer tokens stay in session storage.
+    return token.startsWith('device.')
+      ? {storage:deviceStorage,key:'mochi-cloud-sync-v1',token}
+      : {storage:sessionStorage,key:'mochi-auto-web',token};
+  }
+  function state(){
+    const place=locationForSession();
+    if(!place)return null;
+    const record=JSON.parse(place.storage.getItem(place.key)||'null');
+    return record?.session===place.token?record:null;
+  }
+  function store(record){
+    const place=locationForSession();
+    if(place?.token===record.session)place.storage.setItem(place.key,JSON.stringify(record));
+  }
+  function schedule(delay=400){
+    clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>schedule(30000)),delay);
+  }
+  function enable(version){
+    const place=locationForSession();
+    if(place)store({session:place.token,id:crypto.randomUUID(),version,pending:null,conflict:false});
+  }
+  function disable(){
+    const place=locationForSession();
+    if(place)place.storage.removeItem(place.key);
+    clearTimeout(timer);
+  }
+  function changed(snapshot){
+    const record=state();
+    if(!record||record.conflict)return;
+    record.pending=snapshot;store(record);schedule();
+  }
+  async function flush(){
+    const record=state();
+    if(busy||!record?.pending||record.conflict)return;
+    const sent=record.sending??record.pending;
+    if(!record.sending){record.sending=sent;store(record)}
+    busy=true;
+    let delay=30000;
+    try{
+      const path='/progress/mochi',headers={Authorization:'Bearer '+record.session,'Content-Type':'application/json'};
+      const put=await playerFetch(path,{method:'PUT',headers,body:JSON.stringify({version:record.version,progress:sent})});
+      let version;
+      if(put.ok)version=(await put.json()).version;
+      else if(put.status===409){
+        const get=await playerFetch(path,{headers,cache:'no-store'});
+        if(!get.ok)return;
+        const remote=await get.json();
+        if(JSON.stringify(remote.progress)===JSON.stringify(sent))version=remote.version;
+        else{
+          const latest=state();
+          if(latest?.id===record.id){latest.conflict=true;store(latest)}
+          return;
+        }
+      }else if(put.status===401){
+        if(state()?.id===record.id)disable();
+        return;
+      }else return;
+      const latest=state();
+      if(latest?.id!==record.id||!Number.isSafeInteger(version))return;
+      latest.version=version;latest.sending=null;
+      if(JSON.stringify(latest.pending)===JSON.stringify(sent))latest.pending=null;
+      store(latest);delay=400;
+    }finally{
+      busy=false;
+      const next=state();if(next?.pending&&!next.conflict)schedule(delay);
+    }
+  }
+  window.addEventListener('online',()=>schedule(0));
+  window.addEventListener('pageshow',()=>schedule(0));
+  return {state,enable,disable,changed};
+})();
+function save(){
+  const snapshot=journeySnapshot();
+  try{writeJourneyItem(saveKey,JSON.stringify({...snapshot,hintReceipt}))}catch{return false}
+  try{autoJourney.changed(snapshot)}catch{console.warn('Aggiornamento della copia online non accodato.')}
+  return true;
+}
 let journeyFrom=null,mapRegion=Archipelago.at(Math.min(complete,Radura.levels.length-1)),travelling=false;
 // Opening bounds and foot contacts, measured on the six painted staircases.
 const gatePaths=[
@@ -989,7 +1074,7 @@ function openPlayerAccount(afterLogin){
     const response=await playerFetch(path,{method,headers,body:data?JSON.stringify(data):undefined});
     if(!response.ok){
       const messages={400:'Controlla i dati inseriti.',401:'Accesso scaduto o credenziali errate.',403:'Operazione riservata agli amici.',404:'Giocatore o invito non trovato.',409:'Operazione già eseguita o non disponibile.',429:'Riprova tra poco.'};
-      if(response.status===401&&token){sessionStorage.removeItem(sessionKey);updatePlayWardrobe(null,[]);token=null;login()}
+      if(response.status===401&&token){autoJourney.disable();sessionStorage.removeItem(sessionKey);updatePlayWardrobe(null,[]);token=null;login()}
       if(path.startsWith('/account/') && response.status===403)throw Error('Password errata.');
       throw Object.assign(Error(messages[response.status]||'Servizio account non disponibile.'),{status:response.status});
     }
@@ -1031,7 +1116,8 @@ function openPlayerAccount(afterLogin){
         }
         button('Annulla',account);button(label,apply);box.append(notice);
       }
-      async function upload(){
+      async function upload(automatic=false){
+        const owner=token;
         const progress=journeySnapshot();
         const sent=JSON.stringify(progress);
         try {
@@ -1054,8 +1140,23 @@ function openPlayerAccount(afterLogin){
             return;
           }
         }
-        await account();notice.textContent='Viaggio salvato online.';
+        if(sessionStorage.getItem(sessionKey)!==owner)return;
+        if(automatic===true||autoJourney.state()){
+          autoJourney.enable(cloud.version+1);
+          const current=journeySnapshot();
+          if(JSON.stringify(current)!==sent)autoJourney.changed(current);
+        }
+        await account();notice.textContent=automatic===true?'Salvataggio automatico attivo.':'Viaggio salvato online.';
       }
+      const sync=autoJourney.state();
+      if(sync){
+        const label=document.createElement('p');
+        label.textContent=sync.conflict?'Il viaggio online è cambiato su un altro dispositivo. Scegli quale copia conservare.':
+          sync.pending?'Salvataggio automatico · aggiornamento in attesa.':'Salvataggio automatico attivo.';
+        box.append(label);
+        button('Disattiva salvataggio automatico',async()=>{autoJourney.disable();await account()});
+      }else button('Attiva salvataggio automatico',()=>reviewCopy('Attiva e salva',
+        'Usare il viaggio di questo telefono come copia online e aggiornarlo dopo i prossimi progressi?',()=>upload(true)));
       button('Salva viaggio online',()=>cloud.progress
         ? reviewCopy('Sostituisci copia online','Il viaggio su questo telefono sostituirà la copia online.',upload)
         : reviewCopy('Crea copia online','Salvare il viaggio di questo telefono in questo account?',upload));
@@ -1066,6 +1167,7 @@ function openPlayerAccount(afterLogin){
             await account();notice.textContent='La copia online è cambiata. Confronta di nuovo i progressi.';return;
           }
           writeJourneyItem(realSave,JSON.stringify({bookReveals:[],knownBlocks:[],...cloud.progress}));
+          if(autoJourney.state())autoJourney.enable(latest.version);
           discardAttempt();location.reload();
         }));
     }
@@ -1139,11 +1241,11 @@ function openPlayerAccount(afterLogin){
       button('Annulla',account);
       button('Elimina definitivamente',async()=>{
         await request('/account/delete',{password:password.value});
-        sessionStorage.removeItem(sessionKey);updatePlayWardrobe(null,[]);token=null;login();notice.textContent='Account eliminato.';
+        autoJourney.disable();sessionStorage.removeItem(sessionKey);updatePlayWardrobe(null,[]);token=null;login();notice.textContent='Account eliminato.';
       });
       box.append(notice);
     });
-    button('Esci dall’account',async()=>{await request('/logout',{});token=null;sessionStorage.removeItem(sessionKey);updatePlayWardrobe(null,[]);login()});
+    button('Esci dall’account',async()=>{await request('/logout',{});token=null;autoJourney.disable();sessionStorage.removeItem(sessionKey);updatePlayWardrobe(null,[]);login()});
     box.append(notice);
   }
   action('Chiudi',closePanel);login();if(token)account().catch(error=>{notice.textContent=error.message});
@@ -1161,6 +1263,7 @@ function showProfile(){
     dialog('Un nuovo viaggio?');$('panelBody').textContent='Ripartirai dal Bosco con Lea. I livelli completati, gli amici salvati e il completo scelto su questo dispositivo verranno azzerati.';
     action('Conserva i progressi',closePanel);action('Riparti dal livello 1',()=>{
       try{
+        autoJourney.disable();
         discardAttempt();
         for(const key of ['mochi-scene-win','mochi-scene-lost','mochi-gate-scene'])localStorage.removeItem(key);
         writeJourneyItem(saveKey,JSON.stringify({knownBlocks:[],bookReveals:[],complete:0,friend:null,owned:['classic'],look:'classic',hat:'none',neck:'none'}));

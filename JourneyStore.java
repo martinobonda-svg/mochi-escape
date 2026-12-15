@@ -17,7 +17,7 @@ public final class JourneyStore {
 
     private AtomicFile entry(String key) {
         if (!"radura-viaggio-1".equals(key) && !"mochi-attempt-24".equals(key)
-                && !"mochi-guest-lives-v1".equals(key)
+                && !"mochi-cloud-sync-v1".equals(key) && !"mochi-guest-lives-v1".equals(key)
                 && (key == null || !key.matches("mochi-losses-[a-f0-9]{64}"))) {
             throw new IllegalArgumentException("Archivio sconosciuto");
         }
