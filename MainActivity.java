@@ -11,6 +11,7 @@ public class MainActivity extends Activity {
   @Override public void onCreate(Bundle state) {
     super.onCreate(state);
     game = new WebView(this);
+    game.setBackgroundColor(android.graphics.Color.TRANSPARENT);
     game.setWebChromeClient(new android.webkit.WebChromeClient(){
       private boolean dialog(String message, android.webkit.JsResult result, boolean confirm){
         if(isFinishing() || isDestroyed()){result.cancel();return true;}

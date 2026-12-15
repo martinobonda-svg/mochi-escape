@@ -25,4 +25,4 @@ for name in ['MainActivity','JourneyStore','PlayerTransport','GamePageClient']:
 icons = target / 'res' / 'drawable-nodpi'
 icons.mkdir(parents=True, exist_ok=True)
 copy2(repo / 'radura/runa-icon.png', icons / 'launcher.png')
-
+copy2(target / 'assets/islands/runa-sign.webp', icons / 'mochi_sign.webp')
