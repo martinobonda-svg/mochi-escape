@@ -106,7 +106,41 @@ function starBadge(count){
 }
 let trinkets=[];
 const trinketPrices={leaf:2,flower:3,lagoon:3,rose:4,knit:5,moss:5,star:3,clover:3};
-function ownsItem(id){return id==='none'||owned.includes(id)||trinkets.includes(id)}
+let playWardrobe = {session:null, skins:new Set()};
+function ownsItem(id){
+  return id==='none'||owned.includes(id)||trinkets.includes(id)||
+    (playWardrobe.session!==null && playWardrobe.session===sessionStorage.getItem('mochi-player-session') && playWardrobe.skins.has(id));
+}
+function updatePlayWardrobe(session, skins){
+  playWardrobe={session,skins:new Set(skins.filter(id=>coats.some(coat=>coat.id===id)))};
+  if(!ownsItem(look)){
+    ({look,hat,neck}=Wardrobe.restore({...baseAccessories,look:'classic'}));
+    document.body.dataset.look=look;
+  }
+}
+let playRecovery=null;
+function refreshPlayOnEntry(){
+  const session=sessionStorage.getItem('mochi-player-session');
+  if(previewMode!=='real'||!session||playWardrobe.session===session||playRecovery?.session===session)return;
+  const job={session,manual:false,result:recoverPlayWardrobe()};
+  playRecovery=job;
+  job.result.then(()=>{
+    if(job.manual)return;
+    const room=$('home').dataset.tab;
+    if((room==='shop'||room==='tailor')&&!$('panel').open)tab(room);
+  }).catch(()=>{}).finally(()=>{if(playRecovery===job)playRecovery=null});
+}
+async function recoverPlayWardrobe(){
+  const session=sessionStorage.getItem('mochi-player-session');
+  if(!session||previewMode!=='real')throw Error('Accedi al tuo account per recuperare i costumi.');
+  const response=await playerFetch('/store/mochi',{headers:{Authorization:'Bearer '+session},cache:'no-store'});
+  if(!response.ok)throw Error('Recupero non riuscito. Riprova dal Bazar.');
+  const result=await response.json();
+  if(session!==sessionStorage.getItem('mochi-player-session'))throw Error('L’account è cambiato. Riapri il Bazar.');
+  if(!Array.isArray(result.skins))throw Error('Inventario non disponibile.');
+  updatePlayWardrobe(session,result.skins);
+  return playWardrobe.skins.size;
+}
 try{const current=readJourneyItem(saveKey);let data;
 if(current){data=JSON.parse(current)}else{
   const previous=JSON.parse(localStorage.getItem('mochi-staircase-v1')||'null');
@@ -127,7 +161,7 @@ trinkets=Object.keys(trinketPrices).filter(id=>data.trinkets?.includes(id)||Obje
   if((!data.journey45&&Array.isArray(data.legacyFriends)&&5+Object.values(friends).indexOf(f)*10<=complete)||data.legacyFriends?.includes(f.name)||(!Array.isArray(data.legacyFriends)&&f.legacyAt<=complete))legacyFriends.add(f.name);
 }
 if(isSaved(friends[data.friend]))equipped=data.friend}catch{}
-function journeySnapshot(){return {journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,hintsByRoom,levelStars,owned,trinkets,look,hat,neck,baseAccessories,knownBlocks:[...learned],bookReveals:[...rescued]}}
+function journeySnapshot(){return {journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,hintsByRoom,levelStars,owned,trinkets,look:owned.includes(look)?look:'classic',hat,neck,baseAccessories,knownBlocks:[...learned],bookReveals:[...rescued]}}
 function save(){try{writeJourneyItem(saveKey,JSON.stringify({...journeySnapshot(),hintReceipt}));return true}catch{return false}}
 let journeyFrom=null,mapRegion=Archipelago.at(Math.min(complete,Radura.levels.length-1)),travelling=false;
 // Opening bounds and foot contacts, measured on the six painted staircases.
@@ -876,8 +910,8 @@ function tab(name){
   for(const [id,t] of [['album','mochi'],['shopTab','shop'],['tailorTab','tailor'],['homeTab','home']])$(id).setAttribute('aria-current',t===name?'page':'false');
   $('roomContent').replaceChildren();
   if(name==='account'){showProfile();return}
-  if(name==='tailor'){tailor();return}
-  if(name==='shop'){emporium();return}
+  if(name==='tailor'){tailor();refreshPlayOnEntry();return}
+  if(name==='shop'){emporium();refreshPlayOnEntry();return}
   if(name==='mochi'){
     $('roomTitle').textContent=Object.values(friends).filter(isSaved).length+' di '+Object.keys(friends).length+' amici salvati';
     friendCards($('roomContent'),false,()=>tab('mochi'));return;
@@ -951,7 +985,7 @@ function openPlayerAccount(afterLogin){
     const response=await playerFetch(path,{method,headers,body:data?JSON.stringify(data):undefined});
     if(!response.ok){
       const messages={400:'Controlla i dati inseriti.',401:'Accesso scaduto o credenziali errate.',403:'Operazione riservata agli amici.',404:'Giocatore o invito non trovato.',409:'Operazione già eseguita o non disponibile.',429:'Riprova tra poco.'};
-      if(response.status===401&&token){sessionStorage.removeItem(sessionKey);token=null;login()}
+      if(response.status===401&&token){sessionStorage.removeItem(sessionKey);updatePlayWardrobe(null,[]);token=null;login()}
       if(path.startsWith('/account/') && response.status===403)throw Error('Password errata.');
       throw Object.assign(Error(messages[response.status]||'Servizio account non disponibile.'),{status:response.status});
     }
@@ -1101,11 +1135,11 @@ function openPlayerAccount(afterLogin){
       button('Annulla',account);
       button('Elimina definitivamente',async()=>{
         await request('/account/delete',{password:password.value});
-        sessionStorage.removeItem(sessionKey);token=null;login();notice.textContent='Account eliminato.';
+        sessionStorage.removeItem(sessionKey);updatePlayWardrobe(null,[]);token=null;login();notice.textContent='Account eliminato.';
       });
       box.append(notice);
     });
-    button('Esci dall’account',async()=>{await request('/logout',{});token=null;sessionStorage.removeItem(sessionKey);login()});
+    button('Esci dall’account',async()=>{await request('/logout',{});token=null;sessionStorage.removeItem(sessionKey);updatePlayWardrobe(null,[]);login()});
     box.append(notice);
   }
   action('Chiudi',closePanel);login();if(token)account().catch(error=>{notice.textContent=error.message});
@@ -1165,6 +1199,27 @@ function emporium(){
   $('roomTitle').textContent='Il bazar del viaggio';
   const scene=document.createElement('article');scene.className='emporium';
   const wallet=document.createElement('p');wallet.className='amber-wallet';wallet.textContent=amberButtons(gems);scene.append(wallet);
+  if(previewMode==='real' && sessionStorage.getItem('mochi-player-session')){
+    const recover=document.createElement('button');recover.className='wood';recover.textContent='Recupera costumi Google Play';
+    const message=document.createElement('p');message.setAttribute('role','status');
+    window.MochiPlay && MochiPlayShop.refresh();
+    recover.onclick=async()=>{
+      window.MochiPlay && MochiPlayShop.refresh(true);
+      recover.disabled=true;
+      try{
+        const current=playRecovery;
+        const sameSession=current && current.session===sessionStorage.getItem('mochi-player-session');
+        if(sameSession)current.manual=true;
+        const count=await (sameSession?current.result:recoverPlayWardrobe());
+        if(scene.isConnected){
+          tab('shop');
+          message.textContent=count?'I costumi acquistati sono disponibili in Sartoria.':'Nessun costume acquistato con questo account.';
+          $('roomContent').querySelector('.emporium').prepend(message);
+        }
+      }catch(error){message.textContent=error.message}finally{recover.disabled=false}
+    };
+    message.id='playShopStatus';scene.append(recover,message);
+  }
   const items=[...coats.filter(c=>c.price).map(c=>({...c,group:'look'})),...Wardrobe.accessories];
   for(const [group,heading] of [['look','Costumi'],['hat','Copricapi'],['neck','Sciarpe e spille']]){
 
@@ -1188,6 +1243,7 @@ function emporium(){
         else details.append('Ti mancano ',amberAmount(price-gems));
         $('panelBody').append(preview,details);
         action('Indietro',closePanel);
+        window.MochiPlay && MochiPlayShop.offer(item,$('panelActions'));
         if(enough)action('Acquista',()=>{
           if(!$('panel').open||!details.isConnected||ownsItem(item.id)||gems<price)return;
           const inventory=group==='look'?owned:trinkets;

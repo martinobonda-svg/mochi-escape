@@ -1,0 +1,28 @@
+from pathlib import Path
+from hashlib import sha256
+from zipfile import ZipFile
+from shutil import copy2
+import sys
+
+project = Path(__file__).resolve().parent
+repo = project.parent
+apk = Path(sys.argv[1])
+if sha256(apk.read_bytes()).hexdigest() != '7bd5db4376b0c89b66856b054dbfa2e6fdf3628b4cb596e1a0dceaa4d2e7e7db':
+    raise ValueError('APK risorse diverso dalla beta approvata 0.0.86')
+target = project / 'generated'
+with ZipFile(apk) as archive:
+    for name in archive.namelist():
+        if name.startswith('assets/') and not name.endswith('/'):
+            dest = target / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(archive.read(name))
+for name in ['index.html','stage.js','play-shop.js']:
+    copy2(repo / 'radura' / name, target / 'assets' / name)
+java = target / 'java'
+java.mkdir(parents=True, exist_ok=True)
+for name in ['MainActivity','JourneyStore','PlayerTransport','GamePageClient']:
+    copy2(repo / (name+'.java'), java)
+icons = target / 'res' / 'drawable-nodpi'
+icons.mkdir(parents=True, exist_ok=True)
+copy2(repo / 'radura/runa-icon.png', icons / 'launcher.png')
+

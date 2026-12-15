@@ -1,0 +1,73 @@
+'use strict';
+const MochiPlayShop=(()=>{
+  let prices=new Map();
+  const active=new Set();
+  const session=()=>sessionStorage.getItem('mochi-player-session');
+  const headers=token=>({Authorization:'Bearer '+token,'Content-Type':'application/json'});
+  function report(message){
+    const status=document.getElementById('playShopStatus');
+    if(status)status.textContent=message;
+  }
+  async function inventory(token){
+    const response=await playerFetch('/store/mochi',{headers:headers(token),cache:'no-store'});
+    if(!response.ok||token!==session())throw Error('Account non disponibile.');
+    return response.json();
+  }
+  window.addEventListener('play-catalog',event=>{
+    prices=new Map(event.detail);
+    for(const button of document.querySelectorAll('[data-play-id]'))setPrice(button);
+  });
+  function setPrice(button){
+    const price=prices.get(button.dataset.playId);
+    button.hidden=!price;
+    button.textContent=price?'Google Play · '+price:'';
+  }
+  window.addEventListener('play-result',event=>report(event.detail===1?'Acquisto annullato.':'Google Play non ha completato l’acquisto.'));
+  window.addEventListener('play-pending',()=>report('Pagamento in attesa di conferma da Google Play.'));
+  window.addEventListener('play-receipt',async event=>{
+    const token=session();
+    const [productId,purchaseToken,owner]=event.detail;
+    if(!token||active.has(purchaseToken)||previewMode!=='real')return;
+    active.add(purchaseToken);
+    try{
+      const data=await inventory(token);
+      if(data.accountId!==owner||token!==session())return;
+      const response=await playerFetch('/store/mochi',{method:'POST',headers:headers(token),body:JSON.stringify({productId,purchaseToken})});
+      if(!response.ok)throw Error();
+      const verified=await response.json();
+      if(token!==session())return;
+      updatePlayWardrobe(token,verified.skins);
+      if($('home').dataset.tab==='shop'&&!$('panel').open)tab('shop');
+      report('Costume disponibile in Sartoria.');
+    }catch{report('Verifica in attesa. Potrai recuperare il costume dal Bazar.')}
+    finally{active.delete(purchaseToken)}
+  });
+  function offer(item,parent){
+    if(!window.MochiPlay||!session()||previewMode!=='real'||!['moon','honey'].includes(item.id))return;
+    const button=document.createElement('button');button.className='wood';button.dataset.playId=item.id;
+    setPrice(button);parent.append(button);
+    button.onclick=async()=>{
+      const token=session(),price=prices.get(item.id);
+      if(!price||!token)return;
+      button.disabled=true;
+      try{
+        const data=await inventory(token);
+        if(!button.isConnected||token!==session())return;
+        if(data.skins.includes(item.id)){updatePlayWardrobe(token,data.skins);closePanel();tab('shop');return}
+        window.MochiPlay.buy(item.id,data.accountId,price);
+        closePanel();
+      }catch{button.textContent='Riprova con Google Play'}
+      finally{button.disabled=false}
+    };
+  }
+  let refreshedSession=null;
+  function refresh(force=false){
+    const token=session();
+    if(window.MochiPlay && token && (force||token!==refreshedSession)){
+      refreshedSession=token;
+      window.MochiPlay.refreshCatalog();
+    }
+  }
+  return {offer,refresh};
+})();
+

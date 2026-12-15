@@ -9,6 +9,7 @@ on:
       - 'scripts/write-player-origin.mjs'
       - 'PlayerTransport.java'
       - 'JourneyStore.java'
+      - 'MainActivity.java'
       - 'GamePageClient.java'
 permissions:
   contents: write
@@ -46,7 +47,7 @@ jobs:
           find radura/islands -mindepth 1 -maxdepth 1 ! -name turns46 ! -name reference-volume ! -name fitting62 ! -name coral-turn ! -name lea-volume ! -name reels ! -name spins ! -name turntable ! -name '*.wav' -exec cp -R {} build/assets/islands/ \;
           mkdir -p build/assets/islands/fitting62
           cp radura/islands/fitting62/{bounds,costumes}.js build/assets/islands/fitting62/
-          cp radura/storybook.css radura/companion-magic.js radura/album.css radura/wardrobe.js radura/wardrobe.css radura/journey.css radura/story-art.js radura/index.html radura/stage.js radura/voyage.js radura/archipelago.js radura/feedback.js radura/finish.css radura/puzzle.js radura/stage.css build/assets/
+          cp radura/storybook.css radura/companion-magic.js radura/album.css radura/wardrobe.js radura/wardrobe.css radura/journey.css radura/story-art.js radura/index.html radura/stage.js radura/play-shop.js radura/voyage.js radura/archipelago.js radura/feedback.js radura/finish.css radura/puzzle.js radura/stage.css build/assets/
           mkdir -p build/res/drawable-nodpi
           cp radura/runa-adaptive.png build/res/drawable-nodpi/app_icon.png
           mkdir -p build/res/mipmap-anydpi-v26 build/res/mipmap-nodpi
@@ -69,67 +70,7 @@ jobs:
             </application>
           </manifest>
           EOF
-          cat > build/MainActivity.java <<'EOF'
-          package com.mochiescape.puzzle;
-          import android.app.Activity;
-          import android.os.Bundle;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import android.view.View;
-          public class MainActivity extends Activity {
-            WebView game;
-            PlayerTransport players;
-            @Override protected void onDestroy(){if(players!=null)players.close();super.onDestroy();}
-            @Override public void onCreate(Bundle state) {
-              super.onCreate(state);
-              game = new WebView(this);
-              game.setWebChromeClient(new android.webkit.WebChromeClient(){
-                private boolean dialog(String message, android.webkit.JsResult result, boolean confirm){
-                  if(isFinishing() || isDestroyed()){result.cancel();return true;}
-                  android.app.AlertDialog.Builder box=new android.app.AlertDialog.Builder(MainActivity.this)
-                    .setTitle("Mochi Escape").setMessage(message)
-                    .setPositiveButton(confirm?"Conferma":"Ho capito",(d,which)->result.confirm())
-                    .setOnCancelListener(d->result.cancel());
-                  if(confirm)box.setNegativeButton("Annulla",(d,which)->result.cancel());
-                  box.show();
-                  return true;
-                }
-                @Override public boolean onJsAlert(WebView view,String url,String message,android.webkit.JsResult result){
-                  return dialog(message,result,false);
-                }
-                @Override public boolean onJsConfirm(WebView view,String url,String message,android.webkit.JsResult result){
-                  return dialog(message,result,true);
-                }
-              });
-              final String page="file:///android_asset/index.html";
-              game.setWebViewClient(new GamePageClient(page));
-              game.addJavascriptInterface(new JourneyStore(this),"MochiJourney");
-              game.addJavascriptInterface(new Object(){ @android.webkit.JavascriptInterface public void pulse(boolean strong){runOnUiThread(()->game.performHapticFeedback(strong?android.view.HapticFeedbackConstants.LONG_PRESS:android.view.HapticFeedbackConstants.VIRTUAL_KEY));} },"PipTouch");
-              game.getSettings().setJavaScriptEnabled(true);
-              game.getSettings().setDomStorageEnabled(true);
-              game.getSettings().setAllowFileAccess(true);
-              game.getSettings().setAllowContentAccess(false);
-              game.getSettings().setMediaPlaybackRequiresUserGesture(false);
-              setContentView(game);
-              getWindow().getDecorView().setSystemUiVisibility(5894);
-              try(java.io.BufferedReader reader=new java.io.BufferedReader(new java.io.InputStreamReader(getAssets().open("player-origin.txt")))){
-                String value=reader.readLine();
-                if(value!=null && value.matches("https://[a-zA-Z0-9.-]+(:[0-9]+)?")){
-                  players=new PlayerTransport(game,new java.net.URL(value));
-                  game.addJavascriptInterface(players,"MochiPlayers");
-                }
-              }catch(java.io.IOException ignored){}
-              game.loadUrl(page);
-            }
-            @Override public void onBackPressed(){
-                game.evaluateJavascript("typeof handleBack === 'function' && handleBack()", value -> {
-                  if (!"true".equals(value)) finish();
-                });
-              }
-              @Override protected void onPause(){super.onPause();if(game!=null){game.onPause();game.pauseTimers();}}
-            @Override protected void onResume(){super.onResume();if(game!=null){game.onResume();game.resumeTimers();}}
-          }
-          EOF
+          cp MainActivity.java build/MainActivity.java
           node -e 'const fs=require("fs"),vm=require("vm"); const h=fs.readFileSync("build/assets/index.html","utf8"); for(const x of h.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(x[1]);'
           javac -source 8 -target 8 -classpath "$JAR" -d build/classes build/MainActivity.java PlayerTransport.java JourneyStore.java GamePageClient.java
           "$BT/d8" --lib "$JAR" --min-api 23 --output build/dex build/classes/com/mochiescape/puzzle/*.class

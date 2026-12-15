@@ -1,0 +1,44 @@
+name: Mochi Play build
+on:
+  push:
+    branches: [codex/mochi-play-beta]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            play
+            radura/index.html
+            radura/play-shop.js
+            radura/stage.js
+            radura/runa-icon.png
+            *.java
+            scripts/write-player-origin.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Prepare app
+        env:
+          PLAYER_API_ORIGIN: ${{ vars.PLAYER_API_ORIGIN }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/martinobonda-svg/mochi-escape/releases/download/mochi-update-0.0.86-48966085055/MOCHI-ESCAPE-0.0.86.apk -o base.apk
+          python3 play/prepare.py base.apk
+          node scripts/write-player-origin.mjs play/generated/assets/player-origin.txt
+      - name: Compile Android client
+        run: gradle -p play assembleDebug bundleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mochi-play-test-0.0.87
+          path: |
+            play/build/outputs/apk/debug/*.apk
+            play/build/outputs/bundle/release/*.aab

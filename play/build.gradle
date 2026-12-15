@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' version '8.9.2' }
+android {
+    namespace 'com.mochiescape.puzzle'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.mochiescape.puzzle'
+        minSdk 23
+        targetSdk 35
+        versionCode 108
+        versionName '0.0.87'
+    }
+    sourceSets.main {
+        java.srcDirs += 'generated/java'
+        assets.srcDirs += 'generated/assets'
+        res.srcDirs += 'generated/res'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+dependencies { implementation 'com.android.billingclient:billing:8.3.0' }
