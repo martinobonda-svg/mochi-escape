@@ -2,11 +2,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const dir = path.join(__dirname, 'tailor');
-const TAILOR = Object.fromEntries(fs.readdirSync(dir).filter(name => name.endsWith('.json')).map(name => [
+const packaged = process.argv[2];
+const root = packaged ? path.resolve(packaged) : __dirname;
+const dir = path.join(root, 'tailor');
+const TAILOR = packaged ? vm.runInNewContext(fs.readFileSync(path.join(root, 'assets/wardrobe-frames.js'), 'utf8') + '\nTAILOR') : Object.fromEntries(fs.readdirSync(dir).filter(name => name.endsWith('.json')).map(name => [
   path.basename(name, '.json'), JSON.parse(fs.readFileSync(path.join(dir, name)))
 ]));
-const wardrobe = vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'wardrobe.js'), 'utf8') + '\nWardrobe', { TAILOR });
+const wardrobe = vm.runInNewContext(fs.readFileSync(path.join(root, 'wardrobe.js'), 'utf8') + '\nWardrobe', { TAILOR });
 function options(group) {
   return ['none', ...wardrobe.accessories.filter(item => item.group === group).map(item => item.id)];
 }
@@ -24,8 +26,9 @@ for (const [look] of wardrobe.costumes) {
         const direction = Math.min(step, 8 - step, 3);
         const back = step >= 3 && step <= 5;
         if (hat !== 'none') {
-          assert.equal(image.includes(TAILOR[hat][direction].texture), !back, hat + '/' + step);
-          if (back) assert.equal(image === decodeURIComponent(wardrobe.illustratedView({ look, hat: 'none', neck }, step)), true);
+          const visible = [0, 1, 6, 7].includes(step);
+          assert.equal(image.includes(TAILOR[hat][direction].texture), visible, hat + '/' + step);
+          if (!visible) assert.equal(image === decodeURIComponent(wardrobe.illustratedView({ look, hat: 'none', neck }, step)), true);
         }
         if (back && ['star', 'clover'].includes(neck)) assert.ok(!image.includes(TAILOR[neck][direction].texture));
         if (['moss', 'knit', 'rose', 'lagoon'].includes(neck)) {
@@ -45,7 +48,7 @@ for (const [look] of wardrobe.costumes) {
 }
 console.log(total + ' viste illustrate verificate');
 const [w,h]=TAILOR.turnSizes.classic[2];
-TAILOR.classic[2.5]={w,h,texture:fs.readFileSync(path.join(__dirname,'islands','turn-classic-2.webp')).toString('base64')};
+TAILOR.classic[2.5]={w,h,texture:fs.readFileSync(path.join(root,'islands','turn-classic-2.webp')).toString('base64')};
 for(const neck of ['knit','lagoon','rose','moss']){
   for(const angle of [2,2.25,2.5,2.75,3,4]){
     const image=decodeURIComponent(wardrobe.frame({look:'classic',hat:'none',neck},angle,0,384));
