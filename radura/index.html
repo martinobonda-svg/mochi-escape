@@ -45,6 +45,13 @@
     splash.classList.add('ready');
     const homeReady=gameReady.then(async()=>{
       const images=[...document.querySelectorAll('#profileButton img,#tabs img,.stop.current img')].filter(img=>img.src);
+      const home=document.getElementById('home');
+      if(!home.hidden && home.dataset.tab==='home'){
+        const region=Number(home.dataset.region)||0;
+        const landscape=new Image();
+        landscape.src='islands/horizon-'+region+'.webp';
+        images.push(landscape);
+      }
       await Promise.race([Promise.all(images.map(imageReady)),delay(2500)]);
 
     });
