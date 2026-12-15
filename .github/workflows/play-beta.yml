@@ -35,10 +35,36 @@ jobs:
           python3 play/prepare.py base.apk
           node scripts/write-player-origin.mjs play/generated/assets/player-origin.txt
       - name: Compile Android client
-        run: gradle -p play assembleDebug bundleRelease
+        run: gradle -p play assembleRelease bundleRelease
+      - name: Sign release candidate
+        env:
+          SIGNING_CONFIG: ${{ secrets.ANDROID_SIGNING_CONFIG }}
+        run: |
+          set -eu
+          BT=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
+          BT=$(dirname "$BT")
+          mkdir -p build
+          cp play/build/outputs/bundle/release/*.aab build/MOCHI-ESCAPE-0.0.87.aab
+          umask 077
+          trap 'rm -f build/signing.p12' EXIT
+          python3 - <<'PY'
+          import base64, json, os
+          cfg = json.loads(os.environ["SIGNING_CONFIG"])
+          with open("build/signing.p12", "wb") as f:
+              f.write(base64.b64decode(cfg["keystore"], validate=True))
+          PY
+          export KS_PASS="$(python3 -c 'import json, os; print(json.loads(os.environ["SIGNING_CONFIG"])["password"])')"
+          echo "::add-mask::$KS_PASS"
+          unset SIGNING_CONFIG
+          "$BT/apksigner" sign --ks build/signing.p12 --ks-key-alias game-release --ks-pass env:KS_PASS --key-pass env:KS_PASS --out build/MOCHI-ESCAPE-0.0.87.apk play/build/outputs/apk/release/*-unsigned.apk
+          jarsigner -keystore build/signing.p12 -storepass:env KS_PASS -keypass:env KS_PASS build/MOCHI-ESCAPE-0.0.87.aab game-release
+          jarsigner -verify build/MOCHI-ESCAPE-0.0.87.aab
+          unset KS_PASS
+          "$BT/apksigner" verify --verbose --print-certs build/MOCHI-ESCAPE-0.0.87.apk | tee build/cert-check.txt
+          grep -Fqi 'certificate SHA-256 digest: 1664981479dbabd55fd7801fc1251d4c17d09eee20dd32176896f3910b7016a7' build/cert-check.txt
       - uses: actions/upload-artifact@v4
         with:
           name: mochi-play-test-0.0.87
           path: |
-            play/build/outputs/apk/debug/*.apk
-            play/build/outputs/bundle/release/*.aab
+            build/MOCHI-ESCAPE-0.0.87.apk
+            build/MOCHI-ESCAPE-0.0.87.aab
