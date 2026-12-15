@@ -511,19 +511,27 @@ async function showLossBalance(panel,loss=recordLoss()){
   const {requestId,token,owner}=loss;
   const status=document.createElement('p');
   status.setAttribute('role','status');panel.append(status);
+  const dialog=panel.closest('dialog');
+  const listeners=new AbortController();
+  dialog?.addEventListener('close',()=>listeners.abort(),{once:true,signal:listeners.signal});
+  let busy=false;
   async function record(){
+    if(busy||listeners.signal.aborted||!status.isConnected||sessionStorage.getItem('mochi-player-session')!==token)return;
+    busy=true;
     status.textContent='Aggiornamento delle vite…';
     try{
       const energy=await spendAccountLife(token,requestId);
       acknowledgeAccountLoss(owner,requestId);
+      listeners.abort();
       if(!energy){status.textContent='Vite esaurite.';return}
       status.textContent='Vite rimaste: '+energy.lives+' / '+energy.capacity;
     }catch{
-      status.textContent='Aggiornamento delle vite non riuscito. ';
+      status.textContent='Conferma della vita in attesa. ';
       const retry=document.createElement('button');retry.textContent='Riprova aggiornamento';
       retry.className='wood';retry.onclick=record;status.append(retry);
-    }
+    }finally{busy=false}
   }
+  window.addEventListener('online',record,{signal:listeners.signal});
   await record();
 }
 function discardAttempt(){try{
