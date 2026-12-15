@@ -986,27 +986,50 @@ function showEmptyLives(energy,start,online){
   action('Al viaggio',()=>{closePanel();home()});
   action('Ricontrolla',()=>{closePanel();withAvailableLife(start)});
   const retry=$('panelActions').lastElementChild;
-  let timer;
+  const session=online?sessionStorage.getItem('mochi-player-session'):null;
+  let timer,busy=false,nextCheck=Date.now()+30000;
+  async function checkBalance(){
+    if(!session||busy||document.hidden||Date.now()<nextCheck)return;
+    nextCheck=Date.now()+30000;
+    busy=true;
+    try{
+      const response=await playerFetch('/lives/mochi',{headers:{Authorization:'Bearer '+session},cache:'no-store'});
+      if(!response.ok)return;
+      const latest=await response.json();
+      if(!panel.open||!message.isConnected||session!==sessionStorage.getItem('mochi-player-session'))return;
+      if(latest.lives>0){
+        message.textContent='Hai di nuovo una vita disponibile.';
+        retry.textContent='Gioca';
+        stop();
+      }else if(Number.isFinite(latest.nextAt))energy=latest;
+    }catch{}finally{busy=false}
+  }
+  function resume(){nextCheck=0;refresh()}
   function stop(){
     clearTimeout(timer);
-    document.removeEventListener('visibilitychange',refresh);
+    document.removeEventListener('visibilitychange',resume);
+    window.removeEventListener('online',resume);
     panel.removeEventListener('close',onClose);
   }
   function onClose(){if(!panel.open||!message.isConnected)stop()}
   function refresh(){
     clearTimeout(timer);
     if(!panel.open||!message.isConnected){stop();return}
+    checkBalance();
     const remaining=Math.max(0,Math.ceil((energy.nextAt-Date.now())/1000));
     if(remaining===0){
       message.textContent=online?'È il momento di verificare la prossima vita.':'Una vita si è rigenerata.';
       retry.textContent='Gioca';
-      stop();return
+      if(!online)stop();else if(!document.hidden)timer=setTimeout(refresh,1000);
+      return
     }
+    retry.textContent='Ricontrolla';
     const clock=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
     message.textContent='Prossima vita tra '+clock+'.'+(online?' Puoi anche riceverne una da un amico.':'');
     if(!document.hidden)timer=setTimeout(refresh,1000);
   }
-  document.addEventListener('visibilitychange',refresh);
+  document.addEventListener('visibilitychange',resume);
+  if(online)window.addEventListener('online',resume);
   panel.addEventListener('close',onClose);
   refresh();
 }
