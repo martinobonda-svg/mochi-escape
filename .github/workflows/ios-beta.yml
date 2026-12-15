@@ -1,7 +1,7 @@
 name: Mochi iPhone beta
 on:
   push:
-    branches: [codex/mochi-ios-086]
+    branches: [codex/mochi-ios-091]
 permissions:
   contents: write
 jobs:
@@ -14,4 +14,4 @@ jobs:
       - name: Publish beta for personal signing
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "mochi-ios-0.0.86-$GITHUB_RUN_ID" MOCHI-ESCAPE-0.0.86-da-firmare.ipa --target "$GITHUB_SHA" --prerelease --title "Mochi Escape 0.0.86 iPhone" --notes "Beta iPhone per firma personale. iOS 16 o successivo."
+        run: gh release create "mochi-ios-0.0.91-$GITHUB_RUN_ID" MOCHI-ESCAPE-0.0.91-da-firmare.ipa --target "$GITHUB_SHA" --prerelease --title "Mochi Escape 0.0.91 iPhone" --notes "Beta iPhone per firma personale. iOS 16 o successivo."

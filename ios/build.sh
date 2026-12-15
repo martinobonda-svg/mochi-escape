@@ -1,8 +1,8 @@
 set -eu
 mkdir -p tmp
 cd tmp
-curl -fsSL --retry 3 https://github.com/martinobonda-svg/mochi-escape/releases/download/mochi-update-0.0.86-48966085055/MOCHI-ESCAPE-0.0.86.apk -o game.apk
-echo '7bd5db4376b0c89b66856b054dbfa2e6fdf3628b4cb596e1a0dceaa4d2e7e7db  game.apk' | shasum -a 256 -c -
+curl -fsSL --retry 3 https://github.com/martinobonda-svg/mochi-escape/releases/download/mochi-play-beta-0.0.91/MOCHI-ESCAPE-0.0.91.apk -o game.apk
+echo 'b4fcda20f7597a2f6002ce1c84455fcf78d755be0fbea1fdf0087b3d4d342d29  game.apk' | shasum -a 256 -c -
 unzip -q game.apk 'assets/*'
 for sdk in iphoneos iphonesimulator; do
   dir="$sdk/Payload/Mochi.app"
@@ -22,8 +22,8 @@ for sdk in iphoneos iphonesimulator; do
 <key>CFBundleExecutable</key><string>Mochi</string>
 <key>CFBundleName</key><string>Mochi Escape</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.0.86</string>
-<key>CFBundleVersion</key><string>107</string>
+<key>CFBundleShortVersionString</key><string>0.0.91</string>
+<key>CFBundleVersion</key><string>112</string>
 <key>CFBundleIconFiles</key><array><string>Icon.png</string></array>
 <key>MinimumOSVersion</key><string>16.0</string>
 <key>CFBundleSupportedPlatforms</key><array><string>$platform</string></array>
@@ -43,4 +43,4 @@ container=$(xcrun simctl get_app_container "$id" com.mochiescape.puzzle data)
 for i in {1..60}; do test -f "$container/Documents/loaded" && break; sleep 2; done
 test -f "$container/Documents/loaded"
 cd iphoneos
-zip -qr ../../MOCHI-ESCAPE-0.0.86-da-firmare.ipa Payload
+zip -qr ../../MOCHI-ESCAPE-0.0.91-da-firmare.ipa Payload

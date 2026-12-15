@@ -25,7 +25,7 @@ final class Game: UIViewController, WKNavigationDelegate, WKUIDelegate {
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         #if targetEnvironment(simulator)
-        webView.evaluateJavaScript("document.readyState === 'complete' && document.body.childElementCount > 0 && typeof localStorage === 'object'") { result, _ in
+        webView.evaluateJavaScript("(() => { if (!Radura.levels.length) return false; tab('tailor'); const fox = document.querySelector('.fitting-fox'); const first = fox.src; document.querySelector('.turntable').click(); const rotated = fox.src !== first; tab('home'); return rotated && document.getElementById('home').dataset.tab === 'home'; })()") { result, _ in
             if (result as? Bool) == true {
                 let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("loaded")
                 try? "ok".write(to: url, atomically: true, encoding: .utf8)
