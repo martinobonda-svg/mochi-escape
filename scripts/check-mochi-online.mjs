@@ -50,6 +50,18 @@ try{
   const energy=await call('GET','/lives/mochi',null,recipient.token);
   assert.equal(energy.lives,5);
   assert.equal(energy.lastGiftFrom,sender.name);
+  const previousSession=sender.token;
+  const {code}=await call('POST','/account/code',{password:sender.password},previousSession);
+  const replacement=randomBytes(24).toString('hex');
+  await call('POST','/recover',{name:sender.name,code,password:replacement});
+  sender.password=replacement;
+  sender.token=(await call('POST','/login',{name:sender.name,password:replacement})).token;
+  await call('GET','/progress/mochi',null,previousSession,401);
+  await call('GET','/progress/mochi',null,second.token,401);
+  await call('POST','/recover',{name:sender.name,code,password:replacement},null,403);
+  assert.deepEqual(await call('GET','/progress/mochi',null,sender.token),{version:2,progress:improved});
+  assert.equal((await call('GET','/store/mochi',null,sender.token)).accountId,inventory.accountId);
+  console.log('Recupero monouso, chiusura delle sessioni precedenti e conservazione di viaggio e identità Play verificati.');
   console.log('Mochi: secondo accesso, copia online, invito e dono verificati.');
 }finally{
   const cleanup=await Promise.allSettled(users.map(u=>call('POST','/account/delete',{password:u.password},u.token)));
