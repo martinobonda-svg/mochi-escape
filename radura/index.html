@@ -20,7 +20,13 @@
 <script>
 (()=>{
   const splash=document.getElementById('mochiEntrance');
-  if(performance.getEntriesByType('navigation')[0]?.type==='reload'){window.MochiEntrance?.forestReady();splash.remove();return}
+  function finishEntrance(){
+    const unlock=()=>document.getElementById('home')?.removeAttribute('inert');
+    if(document.getElementById('home'))unlock();
+    else document.addEventListener('DOMContentLoaded',unlock,{once:true});
+    splash.remove();
+  }
+  if(performance.getEntriesByType('navigation')[0]?.type==='reload'){window.MochiEntrance?.forestReady();finishEntrance();return}
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const gameReady=new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
   const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -55,17 +61,17 @@
       await Promise.race([Promise.all(images.map(imageReady)),delay(2500)]);
 
     });
-    if(reduced.matches){await homeReady;splash.remove();return}
+    if(reduced.matches){await homeReady;finishEntrance();return}
     await Promise.all([homeReady,delay(4600)]);
     splash.classList.add('handoff');
     await delay(980);
     splash.classList.add('leaving');
     await delay(1680);
-    splash.remove();
+    finishEntrance();
   }
   showForest();
 })();
-</script><section id="home" aria-label="Schermata principale"><h1>Mochi Escape</h1><button id="profileButton" aria-label="Apri il profilo locale"><img alt=""></button><div class="chapter-travel"><button id="previousGate" class="region-gate" type="button" hidden><img alt=""><span aria-hidden="true">‹</span></button><button id="chapter" aria-label="Apri l’atlante delle ambientazioni"></button><button id="nextGate" class="region-gate" type="button" hidden><img alt=""><span aria-hidden="true">›</span></button></div><button class="wood" id="preferences" aria-label="Suoni e vibrazione"><svg class="emblem" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 11-4 0 2 2 0 014 0Zm5 10a2 2 0 11-4 0 2 2 0 014 0Z"/></svg></button><div id="mapVista" aria-hidden="true"><div class="atlas-sky meadow"></div><div class="atlas-sky glacier"></div><div class="atlas-sky cosmos"></div><div class="atlas-sky autumn"></div><div class="atlas-sky ash"></div><div class="atlas-sky lagoon"></div><div class="atlas-mist"></div></div><div id="scrollMap" aria-label="Percorso delle sei ambientazioni"><div id="trail"></div></div><section id="room" hidden><h2 id="roomTitle"></h2><div id="roomContent"></div></section><nav id="tabs" aria-label="Menu principale"><button id="shopTab"><img class="nav-charm" alt="" src="islands/charm-shopTab.webp">Negozio</button><button id="homeTab"><img class="nav-charm" alt="" src="islands/charm-homeTab.webp">Home</button><button id="tailorTab"><img class="nav-charm" alt="" src="islands/charm-tailorTab.webp">Sartoria</button><button id="album"><img class="nav-charm" alt="" src="islands/charm-album.webp">Mochi</button></nav></section>
+</script><section id="home" inert aria-label="Schermata principale"><h1>Mochi Escape</h1><button id="profileButton" aria-label="Apri il profilo locale"><img alt=""></button><div class="chapter-travel"><button id="previousGate" class="region-gate" type="button" hidden><img alt=""><span aria-hidden="true">‹</span></button><button id="chapter" aria-label="Apri l’atlante delle ambientazioni"></button><button id="nextGate" class="region-gate" type="button" hidden><img alt=""><span aria-hidden="true">›</span></button></div><button class="wood" id="preferences" aria-label="Suoni e vibrazione"><svg class="emblem" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 11-4 0 2 2 0 014 0Zm5 10a2 2 0 11-4 0 2 2 0 014 0Z"/></svg></button><div id="mapVista" aria-hidden="true"><div class="atlas-sky meadow"></div><div class="atlas-sky glacier"></div><div class="atlas-sky cosmos"></div><div class="atlas-sky autumn"></div><div class="atlas-sky ash"></div><div class="atlas-sky lagoon"></div><div class="atlas-mist"></div></div><div id="scrollMap" aria-label="Percorso delle sei ambientazioni"><div id="trail"></div></div><section id="room" hidden><h2 id="roomTitle"></h2><div id="roomContent"></div></section><nav id="tabs" aria-label="Menu principale"><button id="shopTab"><img class="nav-charm" alt="" src="islands/charm-shopTab.webp">Negozio</button><button id="homeTab"><img class="nav-charm" alt="" src="islands/charm-homeTab.webp">Home</button><button id="tailorTab"><img class="nav-charm" alt="" src="islands/charm-tailorTab.webp">Sartoria</button><button id="album"><img class="nav-charm" alt="" src="islands/charm-album.webp">Mochi</button></nav></section>
 <main id="stage" hidden><div id="scene" aria-hidden="true"></div><header><h1 id="stageTitle"></h1><p id="counter"></p><button id="support" class="wood" aria-label="Scegli un amico"></button></header>
 <section class="field" aria-label="Il sentiero"><div id="board" role="group" aria-label="Tavoliere di sei righe e sei colonne"></div></section>
 <section class="water"><div class="bench"><p id="message" role="status" aria-live="polite"></p><div id="pieces" aria-label="Pezzi disponibili"></div><button id="again" class="wood" hidden></button></div>
