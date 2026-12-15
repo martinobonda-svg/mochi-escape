@@ -59,6 +59,21 @@ public final class PlayActivity extends MainActivity {
         event("play-catalog", new JSONArray());
     }
 
+    private static ProductDetails.OneTimePurchaseOfferDetails costumeOffer(ProductDetails product) {
+        List<ProductDetails.OneTimePurchaseOfferDetails> list = product.getOneTimePurchaseOfferDetailsList();
+        if (list == null || list.isEmpty()) list = Collections.singletonList(product.getOneTimePurchaseOfferDetails());
+        ProductDetails.OneTimePurchaseOfferDetails best = null;
+        long now = System.currentTimeMillis();
+        for (ProductDetails.OneTimePurchaseOfferDetails offer : list) {
+            if (offer == null || offer.getRentalDetails() != null || offer.getPreorderDetails() != null) continue;
+            ProductDetails.OneTimePurchaseOfferDetails.ValidTimeWindow window = offer.getValidTimeWindow();
+            if (window != null && ((window.getStartTimeMillis() != null && now < window.getStartTimeMillis()) ||
+                    (window.getEndTimeMillis() != null && now >= window.getEndTimeMillis()))) continue;
+            if (best == null || offer.getPriceAmountMicros() < best.getPriceAmountMicros()) best = offer;
+        }
+        return best;
+    }
+
     private void loadStore() {
         final long revision = ++catalogRevision;
         List<QueryProductDetailsParams.Product> products = new ArrayList<>();
@@ -73,10 +88,10 @@ public final class PlayActivity extends MainActivity {
                 JSONArray prices = new JSONArray();
                 if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
                     for (ProductDetails product : details.getProductDetailsList()) {
-                        ProductDetails.OneTimePurchaseOfferDetails offer = product.getOneTimePurchaseOfferDetails();
+                        ProductDetails.OneTimePurchaseOfferDetails offer = costumeOffer(product);
                         if (offer == null) continue;
                         offers.put(product.getProductId(), product);
-                        prices.put(new JSONArray().put(product.getProductId()).put(offer.getFormattedPrice()));
+                        prices.put(new JSONArray().put(product.getProductId()).put(offer.getFormattedPrice()).put(Objects.toString(offer.getOfferToken(), "")));
                     }
                 }
                 event("play-catalog", prices);
@@ -187,16 +202,17 @@ public final class PlayActivity extends MainActivity {
             .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()).build();
         game.addJavascriptInterface(new Object() {
             @JavascriptInterface public void refreshCatalog() { runOnUiThread(() -> refresh()); }
-            @JavascriptInterface public void buy(String id,String account,String shownPrice) {
+            @JavascriptInterface public void buy(String id,String account,String shownPrice,String shownToken) {
                 runOnUiThread(() -> {
                     ProductDetails product = offers.get(id);
-                    if (billing == null || !billing.isReady() || product == null || account == null || !account.matches("[a-f0-9]{64}") ||
-                        !product.getOneTimePurchaseOfferDetails().getFormattedPrice().equals(shownPrice)) {
+                    ProductDetails.OneTimePurchaseOfferDetails selected = product == null ? null : costumeOffer(product);
+                    if (billing == null || !billing.isReady() || selected == null || account == null || !account.matches("[a-f0-9]{64}") ||
+                        !selected.getFormattedPrice().equals(shownPrice) || !Objects.toString(selected.getOfferToken(), "").equals(shownToken)) {
                         event("play-result", BillingClient.BillingResponseCode.ITEM_UNAVAILABLE);
                         return;
                     }
                     BillingFlowParams.ProductDetailsParams.Builder item = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(product);
-                    String offer = product.getOneTimePurchaseOfferDetails().getOfferToken();
+                    String offer = selected.getOfferToken();
                     if (offer != null && !offer.isEmpty()) item.setOfferToken(offer);
                     BillingResult result = billing.launchBillingFlow(PlayActivity.this, BillingFlowParams.newBuilder()
                         .setObfuscatedAccountId(account).setProductDetailsParamsList(Collections.singletonList(item.build())).build());

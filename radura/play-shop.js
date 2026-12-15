@@ -1,6 +1,6 @@
 'use strict';
 const MochiPlayShop=(()=>{
-  let prices=new Map();
+  let prices=new Map(),offerTokens=new Map();
   const active=new Set();
   const session=()=>sessionStorage.getItem('mochi-player-session');
   const headers=token=>({Authorization:'Bearer '+token,'Content-Type':'application/json'});
@@ -15,6 +15,7 @@ const MochiPlayShop=(()=>{
   }
   window.addEventListener('play-catalog',event=>{
     prices=new Map(event.detail);
+    offerTokens=new Map(event.detail.map(([id,,token])=>[id,token||'']));
     for(const button of document.querySelectorAll('[data-play-id]'))setPrice(button);
   });
   function pendingFor(id){
@@ -80,15 +81,15 @@ const MochiPlayShop=(()=>{
     const button=document.createElement('button');button.className='wood';button.dataset.playId=item.id;
     setPrice(button);parent.append(button);
     button.onclick=async()=>{
-      const token=session(),price=prices.get(item.id);
+      const token=session(),price=prices.get(item.id),offerToken=offerTokens.get(item.id);
       if(!price||!token||button.disabled||button.hidden)return;
       button.dataset.checking='1';button.disabled=true;
       try{
         const data=await inventory(token);
-        if(!document.getElementById('panel').open||!button.isConnected||button.hidden||token!==session()||pendingFor(item.id)||prices.get(item.id)!==price)return;
+        if(!document.getElementById('panel').open||!button.isConnected||button.hidden||token!==session()||pendingFor(item.id)||prices.get(item.id)!==price||offerTokens.get(item.id)!==offerToken)return;
         if(data.skins.includes(item.id)){updatePlayWardrobe(token,data.skins);closePanel();tab('shop');return}
         if(data.playOffersEnabled!==true){offersEnabled=false;button.hidden=true;return}
-        window.MochiPlay.buy(item.id,data.accountId,price);
+        window.MochiPlay.buy(item.id,data.accountId,price,offerToken);
         closePanel();
       }catch{button.textContent='Riprova con Google Play'}
       finally{delete button.dataset.checking;button.disabled=pendingFor(item.id)}
