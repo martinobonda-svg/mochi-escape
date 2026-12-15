@@ -24,15 +24,28 @@
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const gameReady=new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
   const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  function imageReady(img){
+    if(typeof img.decode==='function')return img.decode().catch(()=>{});
+    if(img.complete)return Promise.resolve();
+    return new Promise(resolve=>{
+      function done(){
+        img.removeEventListener('load',done);
+        img.removeEventListener('error',done);
+        resolve();
+      }
+      img.addEventListener('load',done);
+      img.addEventListener('error',done);
+    });
+  }
   async function showForest(){
     const pictures=[...splash.querySelectorAll('img')];
-    await Promise.race([Promise.all(pictures.map(img=>img.decode().catch(()=>{}))),delay(4000)]);
+    await Promise.race([Promise.all(pictures.map(imageReady)),delay(4000)]);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     window.MochiEntrance?.forestReady();
     splash.classList.add('ready');
     const homeReady=gameReady.then(async()=>{
       const images=[...document.querySelectorAll('#profileButton img,#tabs img,.stop.current img')].filter(img=>img.src);
-      await Promise.race([Promise.all(images.map(img=>img.decode().catch(()=>{}))),delay(2500)]);
+      await Promise.race([Promise.all(images.map(imageReady)),delay(2500)]);
 
     });
     if(reduced.matches){await homeReady;splash.remove();return}

@@ -1,5 +1,10 @@
 'use strict';
 const $=id=>document.getElementById(id);
+function newJourneyId(){
+  if(typeof crypto.randomUUID==='function')return crypto.randomUUID();
+  const bytes=crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+}
 if (window.MochiJourney && !window.MochiPlayers) {
   // An offline Android build can resume WebView storage from an online build.
   sessionStorage.removeItem('mochi-player-session');
@@ -211,7 +216,7 @@ const autoJourney=(()=>{
   }
   function enable(version){
     const place=locationForSession();
-    if(place)store({session:place.token,id:crypto.randomUUID(),version,pending:null,conflict:false});
+    if(place)store({session:place.token,id:newJourneyId(),version,pending:null,conflict:false});
   }
   function disable(){
     const place=locationForSession();
@@ -664,7 +669,7 @@ function arrangeTray(resume){
   for(const id of trayOrder)$('pieces').append(buttons[id]);
 }
 function reset(resume=null){
-  attemptId=resume?.attemptId || crypto.randomUUID();
+  attemptId=resume?.attemptId || newJourneyId();
   arrangeTray(resume);
   sequence++;endDrag();cells.forEach(c=>c.classList.remove('arriving'));lastMove=null;breaking=false;bonus=0;powerUsed=false;guestPosition=level().friendCell??null;
   hero.classList.remove('enterPortal');guest.classList.remove('enterPortal');
@@ -1361,7 +1366,7 @@ function openPlayerAccount(afterLogin){
       const alreadyGiven=energy.giftsSentTo?.includes(peer.name);
       if(peer.status==='friend' && alreadyGiven)row.textContent+=' · Vita donata nelle ultime 24 ore';
       if(peer.status==='friend' && !alreadyGiven && energy.giftsRemaining!==0 && energy.lives>0){
-        const requestId=crypto.randomUUID();
+        const requestId=newJourneyId();
         button('Dona una vita a '+peer.name,async()=>{
           await request('/lives/mochi/give',{name:peer.name,requestId});
           await account();
