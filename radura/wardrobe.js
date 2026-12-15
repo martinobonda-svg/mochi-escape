@@ -271,7 +271,7 @@ const Wardrobe=(()=>{
     const sheet=document.createElement('div');sheet.className='atelier';
     sheet.innerHTML='<div class="fitting"><span class="atelier-arc" aria-hidden="true"></span><img class="fitting-fox" draggable="false" alt="Lea con il completo scelto"><span class="ensemble" aria-live="polite"></span><button class="turntable" type="button" aria-label="Ruota Lea di 45 gradi">↻ Gira</button></div><div class="rack-tabs" role="group" aria-label="Tipo di decorazione"></div><div class="swatches" role="group" aria-label="Capi disponibili"></div>';
     root.append(sheet);const [fox,description,tabs,items]=['.fitting-fox','.ensemble','.rack-tabs','.swatches'].map(s=>sheet.querySelector(s));
-    let displayedOutfit,displayedHeading;
+    let displayedOutfit,displayedHeading,displayedRack;
     function showView(){
       if(outfit===displayedOutfit && heading===displayedHeading)return;
       displayedOutfit=outfit;displayedHeading=heading;
@@ -291,13 +291,19 @@ const Wardrobe=(()=>{
         b.setAttribute('aria-pressed',String(b.dataset.group===active));
       });
       tabs.style.gridTemplateColumns=outfit.look==='classic'?'':'1fr';
+      const available=options.filter(([id])=>allowCostume(id));
+      const rack=active+':'+available.map(([id])=>id).join(',');
+      if(displayedRack===rack){
+        for(const card of items.children)card.setAttribute('aria-pressed',String(card.dataset.id===outfit[active]));
+        return;
+      }
+      displayedRack=rack;
       items.setAttribute('aria-label',label);items.replaceChildren();
-      for(const [id,name] of options){
-        if(!allowCostume(id))continue;
-        const b=document.createElement('button');b.type='button';b.className='swatch';b.setAttribute('aria-pressed',String(outfit[active]===id));
+      for(const [id,name] of available){
+        const b=document.createElement('button');b.type='button';b.className='swatch';b.dataset.id=id;b.setAttribute('aria-pressed',String(outfit[active]===id));
         const art=new Image();art.alt='';art.src=active==='look'?frame({look:id,hat:'none',neck:'none'},1,0):id==='none'?frame({look:outfit.look,hat:'none',neck:'none'},1,0):accessoryIcon(id);
         const caption=document.createElement('span');caption.textContent=name;b.append(art,caption);
-        b.onclick=()=>{if(active==='look'&&!allowCostume(id))return;outfit=active==='look'?restore({look:id,...base}):restore({...outfit,[active]:id});
+        b.onclick=()=>{if(outfit[active]===id||!allowCostume(id))return;outfit=active==='look'?restore({look:id,...base}):restore({...outfit,[active]:id});
           if(outfit.look==='classic'){base.hat=outfit.hat;base.neck=outfit.neck}
           change(outfit);refresh();items.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})};items.append(b);
       }
