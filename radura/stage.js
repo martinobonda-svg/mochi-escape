@@ -749,6 +749,7 @@ async function resolveMove(serial){
     return;
   }
   const stars=starCount();
+  const previousBest=bestStars(index);
   const reward=saveVictory(stars);
   if(reward===null){
     phase='saving';
@@ -779,6 +780,13 @@ async function resolveMove(serial){
   if(together){placeGuest(level().exit);await pause(250);if(sequence!==serial)return;guest.classList.add('enterPortal')}
   await pause(350);if(sequence!==serial)return;
   Feedback.play('win');phase='ended';render();$('again').textContent='Torna al viaggio';$('message').textContent=level().friend?friends[level().friend].name+' è nella collezione!':'Lea ha raggiunto il portale!';$('pieces').hidden=true;$('again').hidden=false;$('restart').hidden=true;
+  function appendResult(target){
+    if(reward){target.append(amberAmount(reward,true));return}
+    const record=document.createElement('span');
+    record.style.display='block';
+    record.textContent=stars<previousBest?'Il tuo record resta di '+previousBest+' stelle.':'Hai eguagliato il tuo record.';
+    target.append(record);
+  }
   const nextRegion=Archipelago.at(index+1);
   if(nextRegion>=0&&nextRegion!==Archipelago.at(index)){
     const region=Archipelago.regions[nextRegion];let n=0;
@@ -787,13 +795,13 @@ async function resolveMove(serial){
     $('panel').dataset.crossing=nextRegion;
     $('panelBody').textContent=['Lea scorge il prossimo sentiero.','Una luce filtra dalle pietre.','Le rune tornano a brillare.'][n]+' '+region.name+' ti aspetta.';
     $('panelBody').prepend(starBadge(stars));
-    if(reward)$('panelBody').append(amberAmount(reward,true));
+    appendResult($('panelBody'));
     action('Esplora la mappa',()=>{closePanel();travelRegion(nextRegion)});
     action('Attraversa il portale',()=>{closePanel();travelRegion(nextRegion,true)});return;
   }
   dialog(index===Radura.levels.length-1?'Il viaggio è completo!':level().friend?friends[level().friend].name+' è al sicuro!':'Via libera!', 'win');
   $('panel').dataset.outcome=$('stage').dataset.biome;
-  const recap=document.createElement('p');recap.textContent='Percorso aperto in '+moves+(moves===1?' mossa.':' mosse.');if(reward)recap.append(amberAmount(reward,true));$('panelBody').append(starBadge(stars),recap);
+  const recap=document.createElement('p');recap.textContent='Percorso aperto in '+moves+(moves===1?' mossa.':' mosse.');appendResult(recap);$('panelBody').append(starBadge(stars),recap);
   if(level().friend){
     const pal=friends[level().friend],gift=document.createElement('p');gift.className='rescue-gift';
     gift.textContent=pal.ability+' · '+pal.description;$('panelBody').prepend(gift)
