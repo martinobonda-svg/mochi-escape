@@ -1212,7 +1212,23 @@ function openPlayerAccount(afterLogin){
     if(!box.isConnected)return;
     const accountLabel=energy.playerName?'Account · '+energy.playerName:'Account collegato';
     function showAccountName(){const heading=document.createElement('h3');heading.textContent=accountLabel;box.append(heading)}
-    box.replaceChildren();showAccountName();const balance=document.createElement('p');balance.textContent='Vite: '+energy.lives+' / '+energy.capacity;box.append(balance);
+    box.replaceChildren();showAccountName();
+    const incoming=list.players.filter(peer=>peer.status==='incoming');
+    if(incoming.length){
+      const heading=document.createElement('h4');heading.textContent='Inviti ricevuti';box.append(heading);
+      for(const peer of incoming){
+        const sender=document.createElement('p');sender.textContent=peer.name+' ti invita a diventare amici.';box.append(sender);
+        button('Accetta '+peer.name,async()=>{
+          await request('/friends/mochi/accept',{name:peer.name});await account();
+          notice.textContent='Ora tu e '+peer.name+' siete amici.';
+        });
+        button('Rifiuta invito di '+peer.name,async()=>{
+          await request('/friends/mochi/remove',{name:peer.name,expectedStatus:'incoming'});await account();
+          notice.textContent='Invito rifiutato.';
+        });
+      }
+    }
+    const balance=document.createElement('p');balance.textContent='Vite: '+energy.lives+' / '+energy.capacity;box.append(balance);
     if(energy.lastGiftFrom){
       const gift=document.createElement('p');
       gift.textContent=energy.lastGiftFrom+' ti ha donato una vita nelle ultime 24 ore.';
@@ -1324,8 +1340,8 @@ function openPlayerAccount(afterLogin){
       box.append(limits);
     }
     for(const peer of list.players){
+      if(peer.status==='incoming')continue;
       const row=document.createElement('p');row.textContent=peer.name+' · '+({incoming:'Ti ha invitato',outgoing:'Invito inviato',friend:'Amico'}[peer.status]);box.append(row);
-      if(peer.status==='incoming')button('Accetta '+peer.name,async()=>{await request('/friends/mochi/accept',{name:peer.name});await account()});
       const alreadyGiven=energy.giftsSentTo?.includes(peer.name);
       if(peer.status==='friend' && alreadyGiven)row.textContent+=' · Vita donata nelle ultime 24 ore';
       if(peer.status==='friend' && !alreadyGiven && energy.giftsRemaining!==0 && energy.lives>0){
@@ -1336,11 +1352,11 @@ function openPlayerAccount(afterLogin){
           notice.textContent='Vita donata a '+peer.name+'.';
         });
       }
-      const removeLabel={incoming:'Rifiuta invito di ',outgoing:'Ritira invito a ',friend:'Rimuovi dagli amici: '}[peer.status];
+      const removeLabel={outgoing:'Ritira invito a ',friend:'Rimuovi dagli amici: '}[peer.status];
       async function removePeer(){
         await request('/friends/mochi/remove',{name:peer.name,expectedStatus:peer.status});
         await account();
-        notice.textContent=peer.status==='friend'?'Amicizia rimossa.':peer.status==='incoming'?'Invito rifiutato.':'Invito ritirato.';
+        notice.textContent=peer.status==='friend'?'Amicizia rimossa.':'Invito ritirato.';
       }
       button(removeLabel+peer.name,()=>{
         if(peer.status!=='friend')return removePeer();
