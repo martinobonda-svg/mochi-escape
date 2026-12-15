@@ -26,6 +26,11 @@ try{
     users.push({...credentials,token});
   }
   const [sender,recipient]=users;
+  const inventory=await call('GET','/store/mochi',null,sender.token);
+  assert.deepEqual(inventory.skins,[]);
+  assert.match(inventory.accountId,/^[a-f0-9]{64}$/);
+  assert.equal(typeof inventory.playOffersEnabled,'boolean');
+  console.log(inventory.playOffersEnabled?'Bazar online con offerte Play abilitate.':'Bazar online con sola valuta di gioco.');
   const progress={complete:2,gems:3};
   await call('PUT','/progress/mochi',{version:0,progress},sender.token);
   const second=await call('POST','/login',{name:sender.name,password:sender.password});

@@ -1221,7 +1221,13 @@ function openPlayerAccount(afterLogin){
         : reviewCopy('Crea copia online','Salvare il viaggio di questo telefono in questo account?',upload));
       if(readable)button('Ripristina viaggio online',()=>reviewCopy('Usa il viaggio online',
         'La copia online sostituirà il viaggio e il tentativo in corso su questo telefono.',async()=>{
+          const confirmation=box.querySelector('button:last-of-type');
+          const local=JSON.stringify(journeySnapshot());
           const latest=await request('/progress/mochi');
+          if(!confirmation?.isConnected||!$('panel').open)return;
+          if(local!==JSON.stringify(journeySnapshot())){
+            await account();notice.textContent='Il viaggio sul telefono è cambiato. Confronta di nuovo i progressi.';return;
+          }
           if(latest.version!==cloud.version){
             await account();notice.textContent='La copia online è cambiata. Confronta di nuovo i progressi.';return;
           }

@@ -19,12 +19,12 @@ const MochiPlayShop=(()=>{
   });
   function setPrice(button){
     const price=prices.get(button.dataset.playId);
-    button.hidden=!price;
+    button.hidden=!price||!offersEnabled||ownerSession!==session();
     button.textContent=price?'Google Play · '+price:'';
   }
   window.addEventListener('play-result',event=>report(event.detail===1?'Acquisto annullato.':'Google Play non ha completato l’acquisto.'));
   let pendingOrders=[];
-  let ownerSession=null, ownerId=null;
+  let ownerSession=null, ownerId=null, offersEnabled=false;
   function showPending(parent){
     const labels={moon:'Falena lunare',honey:'Custode del miele'};
     const items=ownerSession===session()?pendingOrders.filter(([id,owner])=>owner===ownerId&&labels[id]):[];
@@ -70,6 +70,7 @@ const MochiPlayShop=(()=>{
         const data=await inventory(token);
         if(!button.isConnected||token!==session())return;
         if(data.skins.includes(item.id)){updatePlayWardrobe(token,data.skins);closePanel();tab('shop');return}
+        if(data.playOffersEnabled!==true){offersEnabled=false;button.hidden=true;return}
         window.MochiPlay.buy(item.id,data.accountId,price);
         closePanel();
       }catch{button.textContent='Riprova con Google Play'}
@@ -79,16 +80,18 @@ const MochiPlayShop=(()=>{
   let refreshedSession=null;
   function refresh(force=false){
     const token=session();
-    if(window.MochiPlay && token && (force||token!==refreshedSession||token!==ownerSession)){
-      if(token!==ownerSession){
-        ownerSession=null;ownerId=null;
+    if(window.MochiPlay && token){
+      if(force||token!==ownerSession||!offersEnabled){
+        if(token!==ownerSession){ownerSession=null;ownerId=null;offersEnabled=false}
         inventory(token).then(data=>{
           if(session()!==token)return;
-          ownerSession=token;ownerId=data.accountId;
+          ownerSession=token;ownerId=data.accountId;offersEnabled=data.playOffersEnabled===true;
+          for(const button of document.querySelectorAll('[data-play-id]'))setPrice(button);
           const element=document.getElementById('playPendingStatus');
           if(element)showPending(element);
         }).catch(()=>{});
       }
+      if(!force && token===refreshedSession)return;
       refreshedSession=token;
       window.MochiPlay.refreshCatalog();
     }
