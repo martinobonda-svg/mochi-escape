@@ -1255,7 +1255,7 @@ function openPlayerAccount(afterLogin){
         };
         const detail=await response.json().catch(()=>({}));
         checkSession();
-        if(Object.prototype.hasOwnProperty.call(reasons,detail?.giftReason))throw Error(reasons[detail.giftReason]);
+        if(Object.prototype.hasOwnProperty.call(reasons,detail?.giftReason))throw Object.assign(Error(reasons[detail.giftReason]),{status:response.status});
       }
       if(path==='/recover'&&response.status===403)throw Error('Nome giocatore o codice di recupero errato.');
       if(path.startsWith('/account/') && response.status===403)throw Error('Password errata.');
@@ -1427,8 +1427,26 @@ function openPlayerAccount(afterLogin){
       if(peer.status==='friend' && !alreadyGiven && energy.giftsRemaining!==0 && energy.lives>0){
         const requestId=newJourneyId();
         button('Dona una vita a '+peer.name,async()=>{
-          await request('/lives/mochi/give',{name:peer.name,requestId});
-          await account();
+          const sender=token, gift={name:peer.name,requestId};
+          const uncertain=error=>!error.status||error.status>=500;
+          try{
+            await request('/lives/mochi/give',gift);
+          }catch(error){
+            if(!uncertain(error)||sessionStorage.getItem(sessionKey)!==sender)throw error;
+            try{
+              await request('/lives/mochi/give',gift);
+            }catch(retryError){
+              if(!uncertain(retryError)||sessionStorage.getItem(sessionKey)!==sender)throw retryError;
+              throw Error('Conferma del dono in attesa. Quando torna la connessione, riprova per verificare.');
+            }
+          }
+          try{
+            await account();
+          }catch(error){
+            if(!uncertain(error)||sessionStorage.getItem(sessionKey)!==sender)throw error;
+            notice.textContent='Vita donata a '+peer.name+'. Riapri il passaporto per aggiornare il saldo.';
+            return;
+          }
           notice.textContent='Vita donata a '+peer.name+'.';
         });
       }
