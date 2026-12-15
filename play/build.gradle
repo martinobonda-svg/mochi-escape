@@ -1,13 +1,13 @@
 plugins { id 'com.android.application' version '8.9.2' }
 android {
     namespace 'com.mochiescape.puzzle'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'com.mochiescape.puzzle'
         minSdk 23
-        targetSdk 35
-        versionCode 124
-        versionName '0.0.103'
+        targetSdk 36
+        versionCode 125
+        versionName '0.0.104'
     }
     sourceSets.main {
         java.srcDirs += 'generated/java'

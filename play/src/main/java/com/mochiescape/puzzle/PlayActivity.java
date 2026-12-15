@@ -11,6 +11,10 @@ public final class PlayActivity extends MainActivity {
 
     @Override public void onCreate(android.os.Bundle state) {
         super.onCreate(state);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::onBackPressed);
+        }
         android.widget.FrameLayout root = findViewById(android.R.id.content);
         android.widget.ImageView panorama = new android.widget.ImageView(this);
         panorama.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
