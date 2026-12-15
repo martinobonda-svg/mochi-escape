@@ -26,6 +26,7 @@ public final class PlayActivity extends MainActivity {
     private final Map<String,ProductDetails> offers = new HashMap<>();
     private boolean connecting;
     private long catalogRevision;
+    private long purchaseQueryRevision;
 
     private void event(String name, Object data) {
         game.post(() -> {
@@ -53,6 +54,7 @@ public final class PlayActivity extends MainActivity {
 
     private void clearCatalog() {
         catalogRevision++;
+        purchaseQueryRevision++;
         offers.clear();
         event("play-catalog", new JSONArray());
     }
@@ -83,8 +85,10 @@ public final class PlayActivity extends MainActivity {
     }
 
     private void refreshPurchases() {
+        final long revision = ++purchaseQueryRevision;
         billing.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build(),
-            (result, list) -> {
+            (result, list) -> runOnUiThread(() -> {
+                if (billing == null || !billing.isReady() || revision != purchaseQueryRevision) return;
                 if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
                     JSONArray pending = new JSONArray();
                     for (Purchase purchase : list) {
@@ -97,9 +101,9 @@ public final class PlayActivity extends MainActivity {
                         }
                     }
                     event("play-pending-list", pending);
+                    purchases(result, list);
                 }
-                purchases(result, list);
-            });
+            }));
     }
 
     private void refresh() {
