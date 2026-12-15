@@ -59,7 +59,7 @@ jobs:
           BT=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
           BT=$(dirname "$BT")
           mkdir -p build
-          cp play/build/outputs/bundle/release/*.aab build/MOCHI-ESCAPE-0.0.100.aab
+          cp play/build/outputs/bundle/release/*.aab build/MOCHI-ESCAPE-0.0.101.aab
           umask 077
           trap 'rm -f build/signing.p12' EXIT
           python3 - <<'PY'
@@ -71,11 +71,11 @@ jobs:
           export KS_PASS="$(python3 -c 'import json, os; print(json.loads(os.environ["SIGNING_CONFIG"])["password"])')"
           echo "::add-mask::$KS_PASS"
           unset SIGNING_CONFIG
-          "$BT/apksigner" sign --ks build/signing.p12 --ks-key-alias game-release --ks-pass env:KS_PASS --key-pass env:KS_PASS --out build/MOCHI-ESCAPE-0.0.100.apk play/build/outputs/apk/release/*-unsigned.apk
-          jarsigner -keystore build/signing.p12 -storepass:env KS_PASS -keypass:env KS_PASS build/MOCHI-ESCAPE-0.0.100.aab game-release
-          java play/VerifyBundle.java build/MOCHI-ESCAPE-0.0.100.aab 1664981479dbabd55fd7801fc1251d4c17d09eee20dd32176896f3910b7016a7
+          "$BT/apksigner" sign --ks build/signing.p12 --ks-key-alias game-release --ks-pass env:KS_PASS --key-pass env:KS_PASS --out build/MOCHI-ESCAPE-0.0.101.apk play/build/outputs/apk/release/*-unsigned.apk
+          jarsigner -keystore build/signing.p12 -storepass:env KS_PASS -keypass:env KS_PASS build/MOCHI-ESCAPE-0.0.101.aab game-release
+          java play/VerifyBundle.java build/MOCHI-ESCAPE-0.0.101.aab 1664981479dbabd55fd7801fc1251d4c17d09eee20dd32176896f3910b7016a7
           unset KS_PASS
-          "$BT/apksigner" verify --verbose --print-certs build/MOCHI-ESCAPE-0.0.100.apk | tee build/cert-check.txt
+          "$BT/apksigner" verify --verbose --print-certs build/MOCHI-ESCAPE-0.0.101.apk | tee build/cert-check.txt
           grep -Fqi 'certificate SHA-256 digest: 1664981479dbabd55fd7801fc1251d4c17d09eee20dd32176896f3910b7016a7' build/cert-check.txt
       - name: Verify packaged account destination
         env:
@@ -87,7 +87,7 @@ jobs:
           python3 play/check_packaged_origin.py build/*.apk build/*.aab "${options[@]}"
       - uses: actions/upload-artifact@v4
         with:
-          name: mochi-play-test-0.0.100
+          name: mochi-play-test-0.0.101
           path: |
-            build/MOCHI-ESCAPE-0.0.100.apk
-            build/MOCHI-ESCAPE-0.0.100.aab
+            build/MOCHI-ESCAPE-0.0.101.apk
+            build/MOCHI-ESCAPE-0.0.101.aab
