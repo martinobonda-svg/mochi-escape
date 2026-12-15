@@ -7,6 +7,8 @@ import org.json.JSONObject;
 import java.util.*;
 
 public final class PlayActivity extends MainActivity {
+    private android.widget.ImageView launchCover;
+
     @Override public void onCreate(android.os.Bundle state) {
         super.onCreate(state);
         android.widget.FrameLayout root = findViewById(android.R.id.content);
@@ -14,7 +16,8 @@ public final class PlayActivity extends MainActivity {
         panorama.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
         panorama.setImageResource(R.drawable.mochi_launch_panorama);
         panorama.setImportantForAccessibility(android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        root.addView(panorama, 0, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        launchCover = panorama;
+        root.addView(panorama, new android.widget.FrameLayout.LayoutParams(-1, -1));
         root.setAlpha(0f);
         root.animate().alpha(1f).setDuration(950).start();
     }
@@ -108,6 +111,17 @@ public final class PlayActivity extends MainActivity {
     }
 
     @Override protected void configureShop() {
+        game.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void forestReady() {
+                runOnUiThread(() -> game.postVisualStateCallback(1L, new android.webkit.WebView.VisualStateCallback() {
+                    @Override public void onComplete(long id) {
+                        if (launchCover == null) return;
+                        ((android.view.ViewGroup) launchCover.getParent()).removeView(launchCover);
+                        launchCover = null;
+                    }
+                }));
+            }
+        }, "MochiEntrance");
         if (players == null) return;
         billing = BillingClient.newBuilder(this).setListener((result, list) -> {
             purchases(result, list);

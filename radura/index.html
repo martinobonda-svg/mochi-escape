@@ -20,7 +20,7 @@
 <script>
 (()=>{
   const splash=document.getElementById('mochiEntrance');
-  if(performance.getEntriesByType('navigation')[0]?.type==='reload'){splash.remove();return}
+  if(performance.getEntriesByType('navigation')[0]?.type==='reload'){window.MochiEntrance?.forestReady();splash.remove();return}
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const gameReady=new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
   const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
@@ -28,6 +28,7 @@
     const pictures=[...splash.querySelectorAll('img')];
     await Promise.race([Promise.all(pictures.map(img=>img.decode().catch(()=>{}))),delay(4000)]);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    window.MochiEntrance?.forestReady();
     splash.classList.add('ready');
     const homeReady=gameReady.then(async()=>{
       const images=[...document.querySelectorAll('#profileButton img,#tabs img,.stop.current img')].filter(img=>img.src);
