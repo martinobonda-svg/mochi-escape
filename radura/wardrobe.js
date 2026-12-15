@@ -285,6 +285,14 @@ const Wardrobe=(()=>{
     }
     for(const [key,label] of groups){const b=document.createElement('button');b.type='button';b.dataset.group=key;b.textContent=label;b.onclick=()=>{active=key;refresh()};tabs.append(b)}
     refresh();
+    return next=>{
+      if(!sheet.isConnected)return;
+      if(next.look!==outfit.look||next.hat!==outfit.hat||next.neck!==outfit.neck){
+        outfit=next;
+        active='look';
+      }
+      refresh();
+    };
   }
   return {restore,frame,illustratedView,show,costumes:coats,accessories:groups.slice(1).flatMap(([group,,items])=>items.filter(([id])=>id!=='none').map(([id,name])=>({group,id,name,get image(){return accessoryIcon(id)}}))),companionFrame};
 })();

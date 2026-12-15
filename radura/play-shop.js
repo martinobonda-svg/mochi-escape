@@ -32,11 +32,15 @@ const MochiPlayShop=(()=>{
     try{
       const data=await inventory(token);
       if(data.accountId!==owner||token!==session())return;
+      const previous=playWardrobe;
       const response=await playerFetch('/store/mochi',{method:'POST',headers:headers(token),body:JSON.stringify({productId,purchaseToken})});
       if(!response.ok)throw Error();
       const verified=await response.json();
       if(token!==session())return;
-      updatePlayWardrobe(token,verified.skins);
+      if(!Array.isArray(verified.skins)||!verified.skins.includes(productId))throw Error();
+      const skins=playWardrobe!==previous && playWardrobe.session===token
+        ? [...new Set([...playWardrobe.skins,...verified.skins])] : verified.skins;
+      updatePlayWardrobe(token,skins);
       if($('home').dataset.tab==='shop'&&!$('panel').open)tab('shop');
       report('Costume disponibile in Sartoria.');
     }catch{report('Verifica in attesa. Potrai recuperare il costume dal Bazar.')}

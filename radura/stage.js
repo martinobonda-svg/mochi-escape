@@ -106,6 +106,7 @@ function starBadge(count){
 }
 let trinkets=[];
 const trinketPrices={leaf:2,flower:3,lagoon:3,rose:4,knit:5,moss:5,star:3,clover:3};
+let refreshTailorInventory=null;
 let playWardrobe = {session:null, skins:new Set()};
 function ownsItem(id){
   return id==='none'||owned.includes(id)||trinkets.includes(id)||
@@ -117,6 +118,7 @@ function updatePlayWardrobe(session, skins){
     ({look,hat,neck}=Wardrobe.restore({...baseAccessories,look:'classic'}));
     document.body.dataset.look=look;
   }
+  refreshTailorInventory?.({look,hat,neck});
 }
 let playRecovery=null;
 function refreshPlayOnEntry(){
@@ -127,10 +129,11 @@ function refreshPlayOnEntry(){
   job.result.then(()=>{
     if(job.manual)return;
     const room=$('home').dataset.tab;
-    if((room==='shop'||room==='tailor')&&!$('panel').open)tab(room);
+    if(room==='shop'&&!$('panel').open)tab(room);
   }).catch(()=>{}).finally(()=>{if(playRecovery===job)playRecovery=null});
 }
 async function recoverPlayWardrobe(){
+  const previous=playWardrobe;
   const session=sessionStorage.getItem('mochi-player-session');
   if(!session||previewMode!=='real')throw Error('Accedi al tuo account per recuperare i costumi.');
   const response=await playerFetch('/store/mochi',{headers:{Authorization:'Bearer '+session},cache:'no-store'});
@@ -138,7 +141,7 @@ async function recoverPlayWardrobe(){
   const result=await response.json();
   if(session!==sessionStorage.getItem('mochi-player-session'))throw Error('L’account è cambiato. Riapri il Bazar.');
   if(!Array.isArray(result.skins))throw Error('Inventario non disponibile.');
-  updatePlayWardrobe(session,result.skins);
+  if(playWardrobe===previous)updatePlayWardrobe(session,result.skins);
   return playWardrobe.skins.size;
 }
 try{const current=readJourneyItem(saveKey);let data;
@@ -900,6 +903,7 @@ function home(){
 }
 let profileLifeTimer;
 function tab(name){
+  refreshTailorInventory=null;
   clearTimeout(profileLifeTimer);
   Feedback.landscape(mapRegion,name==='home'?'home':'room');
   if($('home').dataset.tab==='home'&&name!=='home')mapBookmark={region:mapRegion,top:$('scrollMap').scrollTop};
@@ -1263,7 +1267,7 @@ function emporium(){
   $('roomContent').append(scene);
 }
 function tailor(){
-  Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save()},baseAccessories,ownsItem);
+  refreshTailorInventory=Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save()},baseAccessories,ownsItem);
 }
 const outcomeTurn={win:0,lost:0};
 for(const kind of Object.keys(outcomeTurn)){

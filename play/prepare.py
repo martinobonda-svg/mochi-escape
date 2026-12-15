@@ -16,7 +16,7 @@ with ZipFile(apk) as archive:
             dest = target / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(archive.read(name))
-for name in ['index.html','stage.js','play-shop.js']:
+for name in ['index.html','stage.js','wardrobe.js','play-shop.js']:
     copy2(repo / 'radura' / name, target / 'assets' / name)
 java = target / 'java'
 java.mkdir(parents=True, exist_ok=True)
