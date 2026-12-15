@@ -1479,7 +1479,7 @@ function openPlayerAccount(afterLogin){
     button('Elimina account',()=>{
       box.replaceChildren();
       const explanation=document.createElement('p');
-      explanation.textContent='Eliminerai definitivamente il profilo condiviso di Mochi Escape e Morphies, insieme a progressi online, vite, amicizie e inviti in entrambi i giochi.';
+      explanation.textContent='Eliminerai definitivamente il profilo condiviso di Mochi Escape e Morphies, insieme a progressi online, vite, amicizie e inviti in entrambi i giochi. Perderai anche i costumi Google Play associati al profilo di Mochi. Un nuovo account con lo stesso nome avrà un inventario vuoto. I dati del viaggio su questo telefono si gestiscono separatamente.';
       box.append(explanation);
       const password=input('Conferma la password','password');
       button('Annulla',account);
