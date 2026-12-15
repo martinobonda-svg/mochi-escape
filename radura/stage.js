@@ -131,23 +131,29 @@ function updatePlayWardrobe(session, skins){
   refreshTailorInventory?.({look,hat,neck});
 }
 let playRecovery=null;
+let playWardrobeNeedsRefresh=false;
 function refreshPlayOnEntry(){
   const session=sessionStorage.getItem('mochi-player-session');
-  if(previewMode!=='real'||!session||playWardrobe.session===session||playRecovery?.session===session)return;
+  if(previewMode!=='real'||!session||(!playWardrobeNeedsRefresh&&playWardrobe.session===session)||playRecovery?.session===session)return;
   const job={session,manual:false,result:recoverPlayWardrobe()};
   playRecovery=job;
   job.result.then(()=>{
+    if(session!==sessionStorage.getItem('mochi-player-session'))return;
+    playWardrobeNeedsRefresh=false;
     if(job.manual)return;
     const room=$('home').dataset.tab;
     if(room==='shop'&&!$('panel').open)tab(room);
   }).catch(()=>{}).finally(()=>{if(playRecovery===job)playRecovery=null});
 }
-window.addEventListener('online',()=>{
+function refreshPlayAfterReturn(){
+  playWardrobeNeedsRefresh=true;
   const room=$('home').dataset.tab;
   if($('home').hidden||previewMode!=='real'||(room!=='tailor'&&room!=='shop'))return;
   refreshPlayOnEntry();
   if(room==='shop'&&window.MochiPlay)MochiPlayShop.refresh(true);
-});
+}
+window.addEventListener('online',refreshPlayAfterReturn);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPlayAfterReturn()});
 async function recoverPlayWardrobe(){
   const previous=playWardrobe;
   const session=sessionStorage.getItem('mochi-player-session');
