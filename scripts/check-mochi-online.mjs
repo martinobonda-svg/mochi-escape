@@ -30,6 +30,7 @@ try{
   assert.deepEqual(inventory.skins,[]);
   assert.match(inventory.accountId,/^[a-f0-9]{64}$/);
   assert.equal(typeof inventory.playOffersEnabled,'boolean');
+  if(process.env.REQUIRE_PLAY_OFFERS==='true' && !inventory.playOffersEnabled)throw Error('Candidata commerciale: le offerte Google Play sono disattivate.');
   console.log(inventory.playOffersEnabled?'Bazar online con offerte Play abilitate.':'Bazar online con sola valuta di gioco.');
   const progress={journey45:true,complete:2,gems:3,levelStars:{0:1,1:2},owned:['classic'],look:'classic',hat:'none',neck:'none'};
   await call('PUT','/progress/mochi',{version:0,progress},sender.token);

@@ -8,6 +8,10 @@ on:
         description: Verifica il servizio giocatori per una candidata online
         type: boolean
         default: false
+      commercial_candidate:
+        description: Verifica anche che il servizio accetti acquisti Google Play
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -45,9 +49,10 @@ jobs:
           node radura/verifica-viste.cjs play/generated/assets
           node scripts/write-player-origin.mjs play/generated/assets/player-origin.txt
       - name: Verify live player journeys
-        if: inputs.online_candidate
+        if: inputs.online_candidate || inputs.commercial_candidate
         env:
           PLAYER_API_ORIGIN: ${{ vars.PLAYER_API_ORIGIN }}
+          REQUIRE_PLAY_OFFERS: ${{ inputs.commercial_candidate }}
         run: node scripts/check-mochi-online.mjs
       - name: Compile Android client
         run: gradle -p play assembleRelease bundleRelease
@@ -80,7 +85,7 @@ jobs:
       - name: Verify packaged account destination
         env:
           PLAYER_API_ORIGIN: ${{ vars.PLAYER_API_ORIGIN }}
-          ONLINE_CANDIDATE: ${{ inputs.online_candidate }}
+          ONLINE_CANDIDATE: ${{ inputs.online_candidate || inputs.commercial_candidate }}
         run: |
           options=()
           if [[ "$ONLINE_CANDIDATE" == "true" ]]; then options+=(--online); fi
