@@ -4,6 +4,7 @@ from zipfile import ZipFile
 from shutil import copy2
 import sys
 import json
+import re
 
 project = Path(__file__).resolve().parent
 repo = project.parent
@@ -35,6 +36,13 @@ java = target / 'java'
 java.mkdir(parents=True, exist_ok=True)
 for name in ['MainActivity','JourneyStore','PlayerTransport','GamePageClient']:
     copy2(repo / (name+'.java'), java)
+# Catch drift between the account actions exercised by release QA and the Android bridge.
+transport = (java / 'PlayerTransport.java').read_text(encoding='utf-8')
+allowed = re.search(r'path\.matches\("([^"]+)"\)', transport).group(1)
+required = {'/account/code', '/recover', '/login', '/register', '/logout', '/account/delete', '/account/password'}
+for route in required:
+    if not re.fullmatch(allowed, route):
+        raise ValueError(f'Android account bridge rejects {route}')
 icons = target / 'res' / 'drawable-nodpi'
 icons.mkdir(parents=True, exist_ok=True)
 copy2(repo / 'radura/runa-icon.png', icons / 'launcher.png')
