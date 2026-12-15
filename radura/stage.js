@@ -1217,6 +1217,7 @@ function openPlayerAccount(afterLogin){
         checkSession();
         if(Object.prototype.hasOwnProperty.call(reasons,detail?.giftReason))throw Error(reasons[detail.giftReason]);
       }
+      if(path==='/recover'&&response.status===403)throw Error('Nome giocatore o codice di recupero errato.');
       if(path.startsWith('/account/') && response.status===403)throw Error('Password errata.');
       throw Object.assign(Error(messages[response.status]||'Servizio account non disponibile.'),{status:response.status});
     }
@@ -1232,6 +1233,18 @@ function openPlayerAccount(afterLogin){
         if(typeof afterLogin==='function' && box.isConnected){closePanel();await afterLogin();return}
         await openConnected()});
     }
+    button('Password dimenticata?',()=>{
+      box.replaceChildren();
+      const player=input('Nome giocatore'),code=input('Codice di recupero'),next=input('Nuova password (12–128 caratteri)','password');
+      player.autocomplete='username';next.autocomplete='new-password';code.autocomplete='off';
+      notice.textContent='Inserisci il codice che hai conservato dal passaporto.';
+      button('Indietro',login);
+      button('Reimposta password',async()=>{
+        await request('/recover',{name:player.value,code:code.value,password:next.value});
+        login();notice.textContent='Password aggiornata. Accedi con la nuova password e crea un nuovo codice.';
+      });
+      box.append(notice);
+    });
     box.append(notice);
   }
   async function account(){
@@ -1394,11 +1407,27 @@ function openPlayerAccount(afterLogin){
       });
     }
     button('Aggiorna',account);
+    button('Codice di recupero',()=>{
+      box.replaceChildren();
+      const password=input('Conferma la password','password');password.autocomplete='current-password';
+      notice.textContent='Conserva il codice fuori dal telefono. Crearne uno nuovo sostituisce il precedente.';
+      button('Indietro',account);
+      button('Genera codice',async()=>{
+        const result=await request('/account/code',{password:password.value});
+        if(!password.isConnected)return;
+        box.replaceChildren();
+        const code=input('Il tuo codice di recupero');code.readOnly=true;code.value=result.code;
+        code.onclick=()=>code.select();
+        notice.textContent='Copia questo codice e conservalo in un posto sicuro. Puoi usarlo una sola volta.';
+        button('Fine',account);box.append(notice);
+      });
+      box.append(notice);
+    });
     button('Cambia password',()=>{
       box.replaceChildren();
       const old=input('Password attuale','password'),next=input('Nuova password (12–128 caratteri)','password');
       old.autocomplete='current-password';next.autocomplete='new-password';
-      notice.textContent='Gli altri dispositivi dovranno accedere di nuovo.';
+      notice.textContent='Gli altri dispositivi dovranno accedere di nuovo. Dopo il cambio potrai generare un nuovo codice di recupero.';
       button('Annulla',account);
       button('Salva password',async()=>{
         await request('/account/password',{password:old.value,newPassword:next.value});
