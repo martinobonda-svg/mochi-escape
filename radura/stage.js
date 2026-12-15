@@ -1,6 +1,9 @@
 'use strict';
 const $=id=>document.getElementById(id);
-if (typeof window.MochiPlayers?.sessionHandle === 'function') {
+if (window.MochiJourney && !window.MochiPlayers) {
+  // An offline Android build can resume WebView storage from an online build.
+  sessionStorage.removeItem('mochi-player-session');
+} else if (typeof window.MochiPlayers?.sessionHandle === 'function') {
   const restored = window.MochiPlayers.sessionHandle();
   if (restored) sessionStorage.setItem('mochi-player-session', restored);
   else if (sessionStorage.getItem('mochi-player-session')?.startsWith('device.')) sessionStorage.removeItem('mochi-player-session');
@@ -986,6 +989,42 @@ function home(){
   loadSerial++;$('travelLoad').hidden=true;
   sequence++;phase='home';endDrag();$('stage').hidden=true;$('home').hidden=false;tab('home');
 }
+let socialNoticeRevision=0;
+let socialNoticeTimer;
+async function refreshSocialNotice(){
+  const revision=++socialNoticeRevision;
+  clearTimeout(socialNoticeTimer);
+  const home=$('home'),button=$('profileButton');
+  const session=sessionStorage.getItem('mochi-player-session');
+  const visible=()=>!document.hidden&&!home.hidden&&home.dataset.tab==='home'&&previewMode==='real';
+  const reset=()=>{
+    delete button.dataset.socialNotice;
+    button.setAttribute('aria-label','Apri il profilo locale');
+  };
+  if(!session||!visible()){reset();return}
+  try{
+    const options={headers:{Authorization:'Bearer '+session},cache:'no-store'};
+    const [friendsResponse,lifeResponse]=await Promise.all([
+      playerFetch('/friends/mochi',options),playerFetch('/lives/mochi',options)
+    ]);
+    if(!friendsResponse.ok||!lifeResponse.ok)throw Error();
+    const [list,energy]=await Promise.all([friendsResponse.json(),lifeResponse.json()]);
+    if(revision!==socialNoticeRevision||session!==sessionStorage.getItem('mochi-player-session')||!visible())return;
+    const invites=list.players.filter(peer=>peer.status==='incoming').length;
+    const messages=[];
+    if(invites)messages.push(invites===1?'Un invito di amicizia':invites+' inviti di amicizia');
+    if(energy.lastGiftFrom)messages.push('Vita ricevuta da '+energy.lastGiftFrom);
+    if(messages.length){
+      button.dataset.socialNotice=String(invites+(energy.lastGiftFrom?1:0));
+      button.setAttribute('aria-label','Apri il profilo. '+messages.join('. '));
+    }else reset();
+  }catch{if(revision===socialNoticeRevision)reset()}
+  finally{
+    if(revision===socialNoticeRevision&&visible()&&session===sessionStorage.getItem('mochi-player-session'))
+      socialNoticeTimer=setTimeout(refreshSocialNotice,60000);
+  }
+}
+document.addEventListener('visibilitychange',refreshSocialNotice);
 let profileLifeTimer;
 function tab(name){
   refreshTailorInventory=null;
@@ -994,6 +1033,7 @@ function tab(name){
   if($('home').dataset.tab==='home'&&name!=='home')mapBookmark={region:mapRegion,top:$('scrollMap').scrollTop};
   $('home').dataset.tab=name;$('scrollMap').hidden=name!=='home';$('room').hidden=name==='home';
   if(name==='home')$('profileButton').firstChild.src=outfitFrame(1,0);
+  refreshSocialNotice();
   const title=name==='account'?'Il tuo profilo':name==='home'?'Mochi Escape':name==='mochi'?'Gli amici di Lea':name==='shop'?'Il Bazar di Lea':'La sartoria di Lea';
   $('home').querySelector('h1').textContent=title;
   for(const [id,t] of [['album','mochi'],['shopTab','shop'],['tailorTab','tailor'],['homeTab','home']])$(id).setAttribute('aria-current',t===name?'page':'false');
@@ -1257,7 +1297,10 @@ function showProfile(){
   const portrait=new Image();portrait.src=outfitFrame(1,0);portrait.alt='Lea';
   const name=document.createElement('h3');name.textContent=Archipelago.regions[Archipelago.at(current-1)].name;
   const stats=document.createElement('p');stats.textContent='Livello '+current+' · '+Object.values(friends).filter(isSaved).length+' di '+Object.keys(friends).length+' amici salvati';
-  const note=document.createElement('small');note.textContent=previewMode==='real'?'Viaggio salvato su questo telefono':'Profilo di prova · Salvataggio personale separato';
+  const note=document.createElement('small');
+  const accountAvailable=Boolean(window.MochiPlayers)||location.protocol==='https:'||(['localhost','127.0.0.1'].includes(location.hostname)&&location.protocol==='http:');
+  if(previewMode!=='real')note.textContent='Profilo di prova · Salvataggio personale separato';
+  else note.textContent=accountAvailable?'Viaggio salvato su questo telefono':'Gioco offline · I progressi sono salvati su questo telefono.';
   const reset=document.createElement('button');reset.className='wood';reset.textContent='Ricomincia dal livello 1';
   reset.onclick=()=>{
     dialog('Un nuovo viaggio?');$('panelBody').textContent='Ripartirai dal Bosco con Lea. I livelli completati, gli amici salvati e il completo scelto su questo dispositivo verranno azzerati.';
@@ -1290,7 +1333,7 @@ function showProfile(){
   }
   refreshGuestLives();
   card.append(portrait,name,stats,companion,note);
-  if(window.MochiPlayers||location.protocol==='https:'||(['localhost','127.0.0.1'].includes(location.hostname)&&location.protocol==='http:')){
+  if(accountAvailable){
     const accountButton=document.createElement('button');accountButton.className='wood';accountButton.textContent='Account e amici';accountButton.onclick=()=>{openPlayerAccount();document.getElementById('panel').addEventListener('close',()=>{if(card.isConnected){clearTimeout(profileLifeTimer);refreshGuestLives()}},{once:true})};card.append(accountButton);
   }
 
@@ -1300,7 +1343,11 @@ function showProfile(){
   }
   if(previewMode==='real')card.append(reset);$('roomContent').append(card);
 }
-$('profileButton').onclick=()=>tab('account');
+$('profileButton').onclick=()=>{
+  const hasSocialNotice=Boolean($('profileButton').dataset.socialNotice);
+  tab('account');
+  if(hasSocialNotice)openPlayerAccount();
+};
 
 function emporium(){
   $('roomTitle').textContent='Il bazar del viaggio';
