@@ -18,6 +18,22 @@ async function call(method,path,body,token,status=200){
 const health=await call('GET','/health');
 assert.equal(health.service,'mochi-morphies-accounts');
 assert.equal(health.version,1);
+// Check the public deletion route through the same HTTPS ingress as the APK.
+const deletionPage=new URL('/player-api/elimina-account',origin);
+const page=await fetch(deletionPage,{redirect:'error',signal:AbortSignal.timeout(15000)});
+assert.equal(page.status,200,'Pagina pubblica di eliminazione account');
+assert.match(page.headers.get('content-type')||'',/^text\/html\b/i);
+const html=await page.text();
+assert.match(html,/<form\b/i);
+assert.match(html,/Mochi Escape/);
+const script=html.match(/<script\b[^>]*\bsrc=["']([^"']+)["']/i);
+assert.ok(script,'Script del modulo di eliminazione mancante');
+const scriptUrl=new URL(script[1],deletionPage);
+assert.equal(scriptUrl.origin,origin.origin);
+const formScript=await fetch(scriptUrl,{redirect:'error',signal:AbortSignal.timeout(15000)});
+assert.equal(formScript.status,200,'Script della pagina di eliminazione');
+assert.match(formScript.headers.get('content-type')||'',/^(?:text|application)\/javascript\b/i);
+console.log('Pagina e modulo di eliminazione raggiungibili senza accesso.');
 const users=[];
 try{
   for(let i=0;i<2;i++){
