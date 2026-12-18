@@ -109,7 +109,8 @@ public final class PlayerTransport {
                         return;
                     }
                 }
-                connection = (HttpsURLConnection) new URL(origin, "/player-api" + path).openConnection();
+                String api = origin.getHost().endsWith(".supabase.co") ? "/functions/v1/player-api" : "/player-api";
+                connection = (HttpsURLConnection) new URL(origin, api + path).openConnection();
                 connection.setInstanceFollowRedirects(false);
                 connection.setConnectTimeout(8000);
                 connection.setReadTimeout(10000);

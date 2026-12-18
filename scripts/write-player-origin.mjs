@@ -4,7 +4,8 @@ const origin=process.env.PLAYER_API_ORIGIN ?? '';
 if(origin){
   if(!/^https:\/\/[a-zA-Z0-9.-]+(:[0-9]+)?$/.test(origin)||origin.trim()!==origin)
     throw Error('PLAYER_API_ORIGIN deve contenere soltanto una origine HTTPS, senza percorso.');
-  const url=new URL('/player-api/health',origin);
+  const prefix=new URL(origin).hostname.endsWith('.supabase.co')?'/functions/v1':'';
+  const url=new URL(prefix+'/player-api/health',origin);
   const response=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw Error('Servizio account non raggiungibile: HTTP '+response.status);
   const health=await response.json();

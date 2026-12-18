@@ -6,8 +6,9 @@ const origin=new URL(process.env.PLAYER_API_ORIGIN);
 if(origin.protocol!=='https:'||origin.username||origin.password||origin.href!==origin.origin+'/'){
   throw Error('Indicare soltanto l’origine HTTPS del servizio account.');
 }
+const api=origin.hostname.endsWith('.supabase.co')?'/functions/v1/player-api':'/player-api';
 async function call(method,path,body,token,status=200){
-  const res=await fetch(new URL('/player-api'+path,origin),{
+  const res=await fetch(new URL(api+path,origin),{
     method,redirect:'error',signal:AbortSignal.timeout(15000),
     headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},
     body:body?JSON.stringify(body):undefined
@@ -18,22 +19,6 @@ async function call(method,path,body,token,status=200){
 const health=await call('GET','/health');
 assert.equal(health.service,'mochi-morphies-accounts');
 assert.equal(health.version,1);
-// Check the public deletion route through the same HTTPS ingress as the APK.
-const deletionPage=new URL('/player-api/elimina-account',origin);
-const page=await fetch(deletionPage,{redirect:'error',signal:AbortSignal.timeout(15000)});
-assert.equal(page.status,200,'Pagina pubblica di eliminazione account');
-assert.match(page.headers.get('content-type')||'',/^text\/html\b/i);
-const html=await page.text();
-assert.match(html,/<form\b/i);
-assert.match(html,/Mochi Escape/);
-const script=html.match(/<script\b[^>]*\bsrc=["']([^"']+)["']/i);
-assert.ok(script,'Script del modulo di eliminazione mancante');
-const scriptUrl=new URL(script[1],deletionPage);
-assert.equal(scriptUrl.origin,origin.origin);
-const formScript=await fetch(scriptUrl,{redirect:'error',signal:AbortSignal.timeout(15000)});
-assert.equal(formScript.status,200,'Script della pagina di eliminazione');
-assert.match(formScript.headers.get('content-type')||'',/^(?:text|application)\/javascript\b/i);
-console.log('Pagina e modulo di eliminazione raggiungibili senza accesso.');
 const users=[];
 try{
   for(let i=0;i<2;i++){
@@ -85,4 +70,26 @@ try{
   for(const [index,result] of cleanup.entries()){
     if(result.status==='rejected')throw Error('Verificare la rimozione dell’account di prova '+users[index].name,{cause:result.reason});
   }
+}
+// Check the public deletion route through the same HTTPS ingress as the APK.
+const deletionPage=new URL(api+'/elimina-account',origin);
+const page=await fetch(deletionPage,{redirect:'error',signal:AbortSignal.timeout(15000)});
+assert.equal(page.status,200,'Pagina pubblica di eliminazione account');
+if(origin.hostname.endsWith('.supabase.co') && process.env.REQUIRE_PLAY_OFFERS!=='true'){
+  assert.match(page.headers.get('content-type')||'',/^text\/plain\b/i);
+  assert.match(await page.text(),/Mochi Escape[\s\S]+Elimina account[\s\S]+Elimina definitivamente/);
+  console.log('Beta: istruzioni pubbliche e cancellazione in app verificate.');
+}else{
+assert.match(page.headers.get('content-type')||'',/^text\/html\b/i);
+const html=await page.text();
+assert.match(html,/<form\b/i);
+assert.match(html,/Mochi Escape/);
+const script=html.match(/<script\b[^>]*\bsrc=["']([^"']+)["']/i);
+assert.ok(script,'Script del modulo di eliminazione mancante');
+const scriptUrl=new URL(script[1],deletionPage);
+assert.equal(scriptUrl.origin,origin.origin);
+const formScript=await fetch(scriptUrl,{redirect:'error',signal:AbortSignal.timeout(15000)});
+assert.equal(formScript.status,200,'Script della pagina di eliminazione');
+assert.match(formScript.headers.get('content-type')||'',/^(?:text|application)\/javascript\b/i);
+console.log('Pagina e modulo di eliminazione raggiungibili senza accesso.');
 }
