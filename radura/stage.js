@@ -2455,62 +2455,74 @@ function openComic(ending=false,score=null){
   const short=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let page=0,press=null;
   let turning=false;
-  // Keep the printed area rigid. Only the free edge rolls up from the corner.
+  const artwork=new Map();
+  function prepare(n){
+    if(n<0||n>=scenes.length)return;
+    if(!artwork.has(n)){
+      const image=new Image();
+      image.src='story111/leaf-'+(n+(ending?8:0))+'.webp';
+      artwork.set(n,{image,ready:image.decode?.().catch(()=>{})});
+    }
+    return artwork.get(n);
+  }
+  function warmNeighbours(){
+    for(const n of artwork.keys())if(Math.abs(n-page)>1)artwork.delete(n);
+    prepare(page-1);prepare(page+1);
+  }
+  const transformAt=(direction,travel,angle,scale=1)=>
+    'translate3d('+(-direction*travel)+'px,0,0) rotate('+(direction*angle)+'rad) scaleX('+scale+')';
   function paperEdge(direction){
     const edge=document.createElement('div');
     edge.className='page-roll';
     edge.setAttribute('aria-hidden','true');
     edge.dataset.edge=direction;
-    positionEdge(edge,direction,0,1,1);
+    edge.style.left=direction>0?'100%':'0';
+    edge.style.transform=transformAt(direction,0,Math.PI/4,direction);
     return edge;
   }
-  function positionEdge(edge,direction,travel,slope,scale){
-    edge.style.left=direction>0?'100%':'0';
-    edge.style.transform='translate3d('+(-direction*travel)+'px,0,0) scaleX('+direction+') rotate('+Math.atan(slope)+'rad) scaleX('+scale+')';
-  }
   function curl(front,direction,roll,other){
-    turning=true;
-    comic.classList.add('turning');
-    front.setAttribute('aria-hidden','true');
-    comic.append(front,roll);
-    if(other){comic.append(other);other.animate([{opacity:1},{opacity:0}],{duration:180,fill:'forwards'})}
-    const w=comic.clientWidth,h=comic.clientHeight;
-    let start;
-    function tick(now){
-      if(!comic.isConnected)return;
-      if(start===undefined)start=now;
-      const t=Math.min(1,(now-start)/1080);
-      if(t>=1){
-        front.remove();roll.remove();other?.remove();
-        comic.classList.remove('turning');turning=false;
-        return;
-      }
-      // Unroll the very same dog-ear. For the first quarter only the
-      // lower triangle opens, then the crease straightens across the leaf.
-      const k=t*t*(3-2*t),lift=Math.sin(Math.PI*t);
-      const slope=(1-t)**3+.06*lift;
-      const travel=w*1.22*k;
-      const bottom=w-travel,top=bottom+h*slope;
-      const x=v=>direction>0?v:w-v;
-      front.style.clipPath='polygon('+x(0)+'px 0,'+x(top)+'px 0,'+x(bottom)+'px 100%,'+x(0)+'px 100%)';
-      positionEdge(roll,direction,travel,slope,1+lift*w/145);
-      requestAnimationFrame(tick);
+    const width=comic.clientWidth,duration=1280;
+    const mask=[],print=[],edge=[];
+    // The mask and artwork move by inverse transforms around the same
+    // corner. The scene stays registered even between sampled keyframes.
+    for(let i=0;i<=64;i++){
+      const t=i/64,k=t*t*(3-2*t),lift=Math.sin(Math.PI*t);
+      const travel=width*1.17*k,angle=Math.atan((1-t)**3+.06*lift);
+      mask.push({transform:transformAt(direction,travel,angle)});
+      print.push({transform:'rotate('+(-direction*angle)+'rad) translate3d('+(direction*travel)+'px,0,0)'});
+      edge.push({transform:transformAt(direction,travel,angle,direction*(1+lift*width/225))});
     }
-    tick(performance.now());
+    front.setAttribute('aria-hidden','true');
+    front.dataset.turn=direction;
+    const motion={duration,fill:'both'};
+    const fold=roll.animate(edge,motion);
+    front.animate(mask,motion);
+    front.firstElementChild.animate(print,motion);
+    other?.animate([{opacity:1},{opacity:0}],{duration:260,fill:'both'});
+    fold.finished.then(()=>{
+      front.remove();roll.remove();other?.remove();
+      comic.classList.remove('turning');
+      turning=false;
+      warmNeighbours();
+    },()=>{});
   }
   async function draw(delta){
+    const art=prepare(page);
+    const animate=delta&&!short;
+    if(animate){
+      turning=true;
+      await art.ready;
+      if(!comic.isConnected)return;
+    }
+    const leaf=document.createElement('div');
+    leaf.className='paper-leaf';
+    if(animate)leaf.classList.add('arriving-page');
     const sheet=document.createElement('article');
     sheet.className='leaf-page';
     sheet.dataset.scene=page+(ending?8:0);
     if(ending&&!page)sheet.classList.add('homecoming');
-    const url='story111/leaf-'+(page+(ending?8:0))+'.webp';
-    if(delta&&!short){
-      turning=true;
-      const art=new Image();
-      art.src=url;
-      await art.decode?.().catch(()=>{});
-      if(!comic.isConnected)return;
-    }
+    leaf.append(sheet);
+    const url=art.image.src;
     sheet.style.setProperty('--illustration','url("'+url+'")');
     sheet.innerHTML='<div class="leaf-art"></div><div class="leaf-light" aria-hidden="true"></div><p></p><blockquote></blockquote>';
     sheet.querySelector('p').textContent=scenes[page][0];
@@ -2537,11 +2549,17 @@ function openComic(ending=false,score=null){
     const front=comic.firstElementChild;
     const roll=comic.querySelector('[data-edge="'+delta+'"]');
     const other=comic.querySelector('[data-edge="'+(-delta)+'"]');
-    comic.replaceChildren(sheet,prev,turn);
-    if(!prev.hidden)comic.append(paperEdge(-1));
-    comic.append(paperEdge(1));
-    if(page+1<scenes.length){const preload=new Image();preload.src='story111/leaf-'+(page+(ending?9:1))+'.webp';preload.decode?.().catch(()=>{})}
-    if(!short&&delta)curl(front,delta,roll,other);
+    const corners=prev.hidden?[paperEdge(1)]:[paperEdge(-1),paperEdge(1)];
+    if(animate){
+      // Never detach the outgoing page. Reparenting restarts CSS animations.
+      comic.classList.add('turning');
+      comic.querySelectorAll('.fold').forEach(button=>button.remove());
+      comic.prepend(leaf,prev,turn,...corners);
+      curl(front,delta,roll,other);
+    }else{
+      comic.replaceChildren(leaf,prev,turn,...corners);
+      warmNeighbours();
+    }
     comic.focus({preventScroll:true});
   }
   function next(){if(turning)return;if(page===scenes.length-1)return comic.removeComic();page++;draw(1)}
