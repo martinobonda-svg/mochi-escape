@@ -2396,8 +2396,8 @@ function openComic(ending=false,score=null){
     ['Gli otto amici di Lea si divisero i compiti. Ago raccolse i fiori, Timo portò le more. Mancavano le ghiande per fermare il filo.','«Ne bastano due. Una per ogni capo!»'],
     ['Appena Lea aprì il cestino, le ghiande saltarono fuori. Una dopo l’altra, presero il sentiero della collina.','Oria spalancò le ali. «Da quando le ghiande rotolano in salita?»'],
     ['In cima al sentiero, le ghiande si fermarono sotto un arco di pietra. Tra le pietre brillava una foglia uguale a quella di Lea.','«Sentite anche voi? Sembra che il bosco stia prendendo fiato…»'],
-    ['Un vortice sollevò tutti. Lea e Timo si sfiorarono appena, poi la corrente li separò.','«Lea! Tienimi forte!»'],
-    ['Lea ricadde ai piedi dell’arco. Dall’altra parte, otto voci sempre più lontane. A terra, la sua foglia brillava ancora.','«La festa può aspettare. Non torno a casa senza di voi.»'],
+    ['Una raffica trascinò gli amici oltre l’arco. Lea puntò i piedi e tese la zampa a Timo.','«Lea! Non riesco a raggiungerti!»'],
+    ['L’arco si spense. Lea cadde in ginocchio. Dall’altra parte, otto voci sempre più lontane. A terra, la sua foglia brillava ancora.','«La festa può aspettare. Non torno a casa senza di voi.»'],
     ['Lea posò la foglia sulla pietra. L’arco si riaprì su un mare di isole. La strada di casa era alle sue spalle.','Lea fece il primo passo. Aiutala ad aprire i sentieri e a ritrovare tutti e otto i Mochi.']
   ];
   const comic=document.createElement('section'),origin=document.activeElement;
@@ -2406,60 +2406,50 @@ function openComic(ending=false,score=null){
   const short=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let page=0,press=null;
   let turning=false;
-  // Reflect the lifted corner across the moving crease in screen coordinates.
+  // Keep the printed area rigid. Only the free edge rolls up from the corner.
   function curl(front,direction){
     turning=true;
     comic.classList.add('turning');
     front.setAttribute('aria-hidden','true');
-    const flap=document.createElement('div'),shade=document.createElement('div');
-    flap.className='page-back';shade.className='page-shadow';
-    comic.append(shade,front,flap);
+    const roll=document.createElement('div');
+    roll.className='page-roll';
+    roll.setAttribute('aria-hidden','true');
+    comic.append(front,roll);
     const w=comic.clientWidth,h=comic.clientHeight;
     let start;
-    const corners=[[0,0],[w,0],[w,h],[0,h]];
     function tick(now){
       if(!comic.isConnected)return;
       if(start===undefined)start=now;
-      const t=Math.min(1,Math.max(0,(now-start)/820));
-      if(t===1){
-        front.remove();flap.remove();shade.remove();
+      const t=Math.min(1,(now-start)/910);
+      if(t>=1){
+        front.remove();roll.remove();
         comic.classList.remove('turning');turning=false;
         return;
       }
-      const k=t*t*(3-2*t);
-      const angle=.76*(1-t)**3+.035;
-      const nx=Math.cos(angle)*direction,ny=Math.sin(angle);
-      const edge=nx*(direction>0?w:0)+ny*h;
-      const c=edge-(w*Math.abs(nx)+h*ny)*k-16*(1-k);
-      const distance=([x,y])=>x*nx+y*ny-c;
-      const fixed=[],lifted=[];
-      corners.forEach((v,i)=>{
-        const u=corners[(i+1)%4],a=distance(v),b=distance(u);
-        (a<=0?fixed:lifted).push(v);
-        if((a<=0)!==(b<=0)){
-          const cut=v.map((z,j)=>z+(u[j]-z)*a/(a-b));
-          fixed.push(cut);lifted.push(cut);
-        }
-      });
-      const clip=pts=>'polygon('+pts.map(([x,y])=>x+'px '+y+'px').join(',')+')';
-      front.style.clipPath=clip(fixed);
-      flap.style.clipPath=clip(lifted);
-      const cross=-2*nx*ny;
-      flap.style.transform='matrix('+[1-2*nx*nx,cross,cross,1-2*ny*ny,2*nx*c,2*ny*c].join(',')+')';
-      const axis='linear-gradient('+Math.atan2(nx,-ny)+'rad,';
-      const line=c-Math.min(nx*w,0);
-      flap.style.backgroundImage=axis+'#af7949 '+line+'px,#fff8df '+(line+16)+'px,#f6dfb4 '+(line+54)+'px,#dfbd89 '+(line+w*.8)+'px)';
-      shade.style.backgroundImage=axis+'transparent '+(line-1)+'px,#34160778 '+line+'px,transparent '+(line+42)+'px)';
+      const k=t*t*(3-2*t),lift=Math.sin(Math.PI*t);
+      const slope=.76*(1-t)**5+.11*lift;
+      const width=w*(.065+.18*lift);
+      const bottom=w*(.92-1.11*k),top=bottom+h*slope;
+      const x=v=>direction>0?v:w-v;
+      front.style.clipPath='polygon('+x(0)+'px 0,'+x(top)+'px 0,'+x(bottom)+'px 100%,'+x(0)+'px 100%)';
+      roll.style.transform='translate3d('+x(bottom)+'px,0,0) scaleX('+direction+') rotate('+Math.atan(slope)+'rad) scaleX('+(width/100)+')';
       requestAnimationFrame(tick);
     }
-    requestAnimationFrame(tick);
+    tick(performance.now());
   }
-  function draw(delta){
+  async function draw(delta){
     const sheet=document.createElement('article');
     sheet.className='leaf-page';
     sheet.dataset.scene=page+(ending?8:0);
     if(ending&&!page)sheet.classList.add('homecoming');
     const url='story111/leaf-'+(page+(ending?8:0))+'.webp';
+    if(delta&&!short){
+      turning=true;
+      const art=new Image();
+      art.src=url;
+      await art.decode?.().catch(()=>{});
+      if(!comic.isConnected)return;
+    }
     sheet.style.setProperty('--illustration','url("'+url+'")');
     sheet.innerHTML='<div class="leaf-art"></div><div class="leaf-light" aria-hidden="true"></div><p></p><blockquote></blockquote>';
     sheet.querySelector('p').textContent=scenes[page][0];
