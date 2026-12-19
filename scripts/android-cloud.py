@@ -309,7 +309,7 @@ def buy_hint(token):
     tap("^Home$")
     tap("Livello 2 .*felci")
     for remaining in (3,2,1):
-        tap("Indizi gratuiti rimasti in questo livello: "+str(remaining))
+        tap(r"^Indizio\. Indizi gratuiti rimasti in questo livello: "+str(remaining)+"$")
         find("Rivedi lo stesso indizio gratuitamente")
         tap("^Riprova$")
         find("Riparti dalla prima mossa")
