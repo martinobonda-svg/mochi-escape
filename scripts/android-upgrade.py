@@ -59,10 +59,11 @@ def launch():
 def exercise():
     shell("input","keyevent","82")
     shell("wm","dismiss-keyguard")
-    shell("wm","size","720x1560")
-    shell("wm","density","320")
+    print(shell("wm","size"),shell("wm","density"),flush=True)
     first = install(sys.argv[1])
     launch()
+    time.sleep(14)
+    capture("00-apertura")
     find("Inizia il viaggio")
     capture("01-fumetto")
     tap("Inizia il viaggio")

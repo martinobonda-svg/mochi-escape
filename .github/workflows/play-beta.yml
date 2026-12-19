@@ -136,7 +136,7 @@ jobs:
           printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-34\n' "$ANDROID_AVD_HOME/MochiTest.avd" > "$ANDROID_AVD_HOME/MochiTest.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx MochiTest
           adb start-server
-          "$ANDROID_HOME/emulator/emulator" -avd MochiTest -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect -cores 4 > emulator.log 2>&1 &
+          "$ANDROID_HOME/emulator/emulator" -avd MochiTest -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu software -feature -Vulkan -skin 720x1560 -dpi-device 320 -memory 3072 -cores 2 > emulator.log 2>&1 &
           pid=$!
           trap 'tail -20 emulator.log; adb -s emulator-5554 emu kill || true' EXIT
           until timeout 5 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do
