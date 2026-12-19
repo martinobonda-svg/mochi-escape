@@ -265,6 +265,46 @@ def check_album():
     find("Vite 5/5")
     print("PASS level 3, Timo rescue and eight steps in the album",flush=True)
 
+def buy_leaf(token):
+    tap("^Negozio$")
+    find("^3 bottoni d.ambra$")
+    tap("^Custode del miele, 4 bottoni")
+    find("^Vai alla mappa$")
+    tap("^Indietro$")
+    # Scroll the actual shop in small increments, keeping the footer clear.
+    for step in range(6):
+        try:
+            pos=find("^Foglia del bosco, 2 bottoni", seconds=5)
+            if 310 < int(pos[1]) < 1290:
+                break
+        except RuntimeError as err:
+            if not str(err).startswith("Missing UI:"):
+                raise
+        shell("input","swipe","360","1070","360","705","680")
+    else:
+        raise RuntimeError("Leaf accessory inaccessible")
+    shell("input","tap",*pos)
+    find("^Acquista$")
+    capture("cloud-leaf-price")
+    tap("^Indietro$")
+    tap("^Foglia del bosco, 2 bottoni")
+    tap("^Acquista$")
+    tap("^Sartoria$")
+    tap("^Copricapi$")
+    tap("^Foglia del bosco$")
+    find("Lea .*Foglia del bosco")
+    capture("cloud-leaf-equipped")
+    for _ in range(20):
+        progress=call("/progress/mochi",token)["progress"]
+        if progress.get("hat")=="leaf":
+            break
+        time.sleep(2)
+    assert progress["gems"]==1 and progress["trinkets"]==["leaf"]
+    assert progress["hat"]==progress["baseAccessories"]["hat"]=="leaf"
+    assert progress["complete"]==1 and progress["levelStars"]["0"]==3
+    print("PASS insufficient funds, cancelled order, single debit and equipped accessory synced",flush=True)
+    return progress
+
 def check_reminder(token):
     pkg=ui["pkg"]
     permission="android.permission.POST_NOTIFICATIONS: granted=true"
@@ -311,6 +351,9 @@ with ExitStack() as stack:
         tap("Salvataggi")
         find("Copia online aggiornata")
         print("PASS first device saved, native session restored",flush=True)
+        shell("input","keyevent","KEYCODE_BACK")
+        tap("^Home$")
+        progress=buy_leaf(token)
     with phone("MochiTwo"):
         find("Livello 2 .*Isola da scoprire")
         token=recover_on_new_phone(player,token,progress)
@@ -319,8 +362,15 @@ with ExitStack() as stack:
         find("Livello 1 .*3 stelle su 3")
         restart()
         tap("Negozio")
-        find("3 bottoni")
+        find("^1 bottone d.ambra$")
         capture("cloud-second")
+        tap("^Sartoria$")
+        find("Lea .*Foglia del bosco")
+        for angle in range(45,361,45):
+            tap("^Ruota Lea di 45 gradi$")
+            find("vista "+str(angle%360)+"°")
+            capture("cloud-leaf-"+str(angle))
+        print("PASS second phone restored balance and outfit, full turn in eight steps",flush=True)
         tap("^Home$")
         peer,peer_token=stack.enter_context(temporary_player())
         check_invitation(player,token,peer,peer_token)
