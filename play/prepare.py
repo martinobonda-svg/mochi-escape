@@ -1,7 +1,7 @@
 from pathlib import Path
 from hashlib import sha256
 from zipfile import ZipFile
-from shutil import copy2, copytree
+from shutil import copy2, copytree, ignore_patterns
 import sys
 import json
 import re
@@ -32,7 +32,7 @@ atlas['companions'] = {}
 atlas_file.write_text('const TAILOR=' + encode(atlas) + ';', encoding='utf-8')
 for name in ['index.html','storybook.css','feedback.js','stage.js','puzzle.js','wardrobe.js','play-shop.js','companion-magic.js']:
     copy2(repo / 'radura' / name, target / 'assets' / name)
-copytree(repo / 'radura/story111', target / 'assets/story111', dirs_exist_ok=True)
+copytree(repo / 'radura/story111', target / 'assets/story111', dirs_exist_ok=True, ignore=ignore_patterns('leaf-*.webp', '[1235].webp'))
 java = target / 'java'
 java.mkdir(parents=True, exist_ok=True)
 for name in ['MainActivity','JourneyStore','PlayerTransport','GamePageClient']:
