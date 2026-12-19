@@ -1326,7 +1326,7 @@ function playerDataGuide(){
     ['Sul telefono','Puoi giocare senza account. Livelli, stelle, bottoni e guardaroba restano sul telefono.'],
     ['Il tuo soprannome','Gli altri giocatori possono cercarlo e invitarti. Per giocare insieme basta il soprannome. Tieni per te password e codice di recupero.'],
     ['Con un account','Il servizio conserva il profilo, gli inviti, le amicizie e le vite scambiate. Per trasferire il viaggio scegli Salvataggi e salva una copia online.'],
-    ['Se perdi la password','Genera prima un codice monouso in Sicurezza e conservalo fuori dal telefono. Non arriva via email.'],
+    ['Se perdi la password','Conserva il codice monouso della registrazione fuori dal telefono. In Sicurezza puoi sostituirlo. Non arriva via email.'],
     ['Se vuoi cancellare i dati','In Sicurezza puoi eliminare l’account e il viaggio online. I progressi sul telefono restano. Per ripartire da zero apri Gestisci dati locali nel profilo.']
   ]){
     const row=document.createElement('p'),heading=document.createElement('strong');
@@ -1341,7 +1341,9 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
   box.className='player-desk';
   $('panelBody').append(box);
   const title=$('panelTitle');
+  let clearRecovery,hideRecovery;
   const hideSecrets=()=>{
+    hideRecovery?.();
     for(const eye of box.querySelectorAll('.reveal-secret[aria-pressed="true"]'))eye.click();
   };
   const onVisibility=()=>{if(document.hidden)hideSecrets()};
@@ -1351,6 +1353,7 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
     $('panel').removeEventListener('close',clearFields);
     document.removeEventListener('visibilitychange',onVisibility);
     hideSecrets();
+    clearRecovery?.();
     for(const field of box.querySelectorAll('input'))field.value='';
   }
   $('panel').addEventListener('close',clearFields);
@@ -1440,6 +1443,39 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
     checkSession();
     return result;
   }
+  function showRecovery(value,done,player=''){
+    box.replaceChildren();notice.textContent='';
+    $('panel').scrollTop=0;
+    title.textContent='Codice di recupero';
+    if(player)explain('Account creato per '+player+'.');
+    explain('Se dimentichi la password, ti serviranno il nome giocatore e questo codice monouso. Conservali in un posto sicuro.');
+    const display=document.createElement('div');
+    display.className='recovery-slip';
+    let seen=false;
+    const toggle=button('Mostra codice',()=>reveal(toggle.getAttribute('aria-pressed')!=='true'));
+    toggle.classList.add('reveal-secret-code','primary');
+    box.insertBefore(display,toggle);
+    function reveal(visible){
+      if(visible&&!seen){
+        seen=true;
+        toggle.classList.remove('primary');
+        proceed.classList.add('primary');
+      }
+      toggle.textContent=visible?'Nascondi codice':'Mostra codice';
+      toggle.setAttribute('aria-pressed',String(visible));
+      display.textContent=visible?value:'••••-••••-••••-••••-••••-••••-••••-••••';
+      display.classList.toggle('readable',visible);
+    }
+    hideRecovery=()=>reveal(false);
+    hideRecovery();
+    clearRecovery=()=>{value='';display.textContent='';clearRecovery=hideRecovery=null};
+    const proceed=button('Continua',async()=>{
+      hideRecovery?.();
+      await done();
+      if(!display.isConnected)clearRecovery?.();
+    });
+    box.append(notice);
+  }
   function login(create=false){
     title.textContent=section==='Amici'?'Gioca con gli amici':'Il tuo account';
     box.replaceChildren();notice.textContent='';
@@ -1453,25 +1489,53 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
     const submit=button(create?'Crea il mio account':'Entra',async()=>{
         if(!/^[a-z0-9_]{3,32}$/i.test(name.value.trim()))throw Error('Usa 3–32 caratteri tra lettere A–Z, numeri e _.');
         if(password.value.length<12)throw Error('Usa almeno 12 caratteri per la password.');
-        const result=await request(path,{name:name.value.trim(),password:password.value});
+        const credentials={name:name.value.trim(),password:password.value};
+        const result=await request(path,credentials);
+        if(!create)credentials.password='';
         token=result.token;sessionStorage.setItem(sessionKey,token);password.value='';
-        if(typeof afterLogin==='function' && box.isConnected){closePanel();await afterLogin();return}
-        await openConnected()});
+        if(!box.isConnected||!$('panel').open)return;
+        const finish=async()=>{
+          if(typeof afterLogin==='function'){closePanel();await afterLogin();return}
+          await openConnected();
+        };
+        if(!create)return finish();
+        box.replaceChildren(notice);
+        notice.textContent='Account creato. Preparo il codice di recupero…';
+        let code;
+        try{
+          ({code}=await request('/account/code',{password:credentials.password}));
+        }catch{
+          if(!box.isConnected||!$('panel').open||token!==result.token)return;
+          notice.textContent='Account creato. Per ottenere il codice, apri Sicurezza e scegli Codice di recupero.';
+          button('Continua',finish);
+          return;
+        }finally{credentials.password=''}
+        if(box.isConnected&&$('panel').open&&token===result.token)showRecovery(code,finish,credentials.name);
+      });
     submit.classList.add('primary');
     name.enterKeyHint='next';name.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();password.focus()}};
     password.enterKeyHint='go';password.onkeydown=e=>{if(e.key==='Enter')submit.click()};
-    if(create)explain('Niente email. Salva il codice di recupero in Sicurezza.');
+    if(create)explain('Riceverai il codice di recupero qui, senza email.');
     else button('Password dimenticata?',()=>{
       title.textContent='Recupera l’accesso';
       box.replaceChildren();
-      const player=input('Nome giocatore'),code=input('Codice di recupero'),next=input('Nuova password (12–128 caratteri)','password');
+      const player=input('Nome giocatore'),code=input('Codice di recupero','password'),next=input('Nuova password (12–128 caratteri)','password');
+      player.value=name.value.trim();next.maxLength=128;
       player.autocomplete='username';next.autocomplete='new-password';code.autocomplete='off';
-      notice.textContent='Inserisci il codice salvato in Sicurezza. Non arriva via email.';
-      button('Indietro',login);
-      button('Reimposta password',async()=>{
-        await request('/recover',{name:player.value,code:code.value,password:next.value});
-        login();notice.textContent='Password aggiornata. Accedi con la nuova password e crea un nuovo codice.';
+      notice.textContent='Usa il codice ricevuto alla registrazione o in Sicurezza.';
+      const reset=button('Reimposta password',async()=>{
+        const clean=code.value.replace(/[\s-]/g,'');
+        if(!/^[a-z0-9_]{3,32}$/i.test(player.value.trim()))throw Error('Controlla il nome giocatore.');
+        if(!/^[a-f0-9]{32}$/i.test(clean))throw Error('Inserisci tutti gli otto gruppi del codice.');
+        if(next.value.length<12)throw Error('Usa almeno 12 caratteri per la nuova password.');
+        await request('/recover',{name:player.value.trim(),code:clean,password:next.value});
+        if(!next.isConnected||!$('panel').open)return;
+        code.value='';next.value='';
+        login();box.querySelector('input').value=player.value.trim();
+        notice.textContent='Password aggiornata. Accedi con la nuova password e crea un nuovo codice.';
       });
+      reset.classList.add('primary');
+      button('Indietro',login).classList.add('quiet');
       box.append(notice);
     });
     box.append(notice,playerDataGuide());
@@ -1707,13 +1771,9 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
       button('Indietro',account);
       button('Genera codice',async()=>{
         const result=await request('/account/code',{password:password.value});
-        if(!password.isConnected)return;
-        box.replaceChildren();
-        const code=input('Il tuo codice di recupero','password');code.readOnly=true;code.autocomplete='off';code.value=result.code;
-        if(!document.hidden)box.querySelector('.reveal-secret').click();
-        code.onclick=()=>code.select();
-        notice.textContent='Copia questo codice e conservalo in un posto sicuro. Puoi usarlo una sola volta.';
-        button('Fine',account);box.append(notice);
+        password.value='';
+        if(!password.isConnected||!$('panel').open)return;
+        showRecovery(result.code,account);
       });
       box.append(notice);
     });

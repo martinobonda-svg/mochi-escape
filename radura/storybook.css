@@ -571,6 +571,13 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 #home:not([data-tab=home]) #homeLives{display:none}
 .secret-field{position:relative}
 #panel .player-desk .secret-field input{padding-right:46px}
+#panel .player-desk .recovery-slip{
+  justify-self:center;box-sizing:content-box;width:20ch;max-width:90%;
+  font:700 clamp(15px,4.6vw,19px)/1.65 monospace;text-align:center;
+  color:#735437;background:#fff9e7;border:1px dashed #bb8d53;
+  border-radius:12px;padding:8px;direction:ltr;user-select:none
+}
+#panel .player-desk .recovery-slip.readable{color:#234e44;user-select:all;-webkit-user-select:all}
 #panel .player-desk .reveal-secret{position:absolute;right:1px;bottom:1px;width:44px;height:43px;display:grid;place-items:center;padding:0;background:none;color:#33594b;border:0;box-shadow:none}
 .reveal-secret svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;width:24px}
 .reveal-secret[aria-pressed=false] .slash{display:none}
