@@ -1,5 +1,5 @@
 """Black-box test of signed APKs on the disposable CI emulator."""
-import pathlib, re, subprocess, sys, time
+import csv, json, pathlib, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
 pkg = "com.mochiescape.puzzle"
@@ -61,7 +61,33 @@ def find(pattern, seconds=38, field=None):
 def tap(pattern):
     shell("input","tap",*find(pattern))
 
-def read_story(ending=False, first_capture=None):
+def measure_turn(label, position):
+    # Keep UI dumps and screenshots out of the timed interval. These are HWUI
+    # completion intervals on this emulator, not display timestamps on a phone.
+    shell("dumpsys","gfxinfo",pkg,"reset")
+    shell("input","tap",*position)
+    time.sleep(2.25)
+    report=shell("dumpsys","gfxinfo",pkg,"framestats")
+    (out/(label+".txt")).write_text(report)
+    stamps=set()
+    for section in report.split("---PROFILEDATA---")[1::2]:
+        for row in csv.DictReader(section.strip().splitlines()):
+            try:
+                complete=int(row["FrameCompleted"])
+                if int(row["Flags"])==0 and 0<int(row["IntendedVsync"])<=complete<2**62:
+                    stamps.add(complete)
+            except (KeyError,ValueError,TypeError):
+                continue
+    times=sorted(stamps)
+    gaps=sorted(round((b-a)/1e6,2) for a,b in zip(times,times[1:]))
+    metrics={"sample":label,"frames":len(times),"gaps_ms":gaps}
+    if gaps:
+        metrics.update(median_ms=gaps[len(gaps)//2],p95_ms=gaps[int(.95*len(gaps))],
+                       worst_ms=gaps[-1],over_100ms=sum(x>100 for x in gaps))
+    (out/(label+".json")).write_text(json.dumps(metrics))
+    print("HWUI",{k:v for k,v in metrics.items() if k!="gaps_ms"},flush=True)
+
+def read_story(ending=False, first_capture=None, benchmark=None):
     final = "Entra nel Parco dell’amicizia" if ending else "Inizia il viaggio"
     pages = 4 if ending else 8
     for attempt in range(pages + 3):
@@ -76,6 +102,9 @@ def read_story(ending=False, first_capture=None):
                 raise RuntimeError("Story ended too early")
             if ending:
                 capture("08-epilogue")
+        if benchmark and not last:
+            measure_turn(benchmark+"-"+str(attempt+1),position)
+            continue
         shell("input","tap",*position)
         if last:
             print("Story completed in",attempt+1,"taps",flush=True)
@@ -104,7 +133,7 @@ def exercise():
     time.sleep(14)
     capture("00-apertura")
     find("Volta pagina",seconds=85)
-    read_story()
+    read_story(benchmark="before")
     find("Apri il profilo",seconds=85)
     tap("Livello 1 .*radura")
     tap("Mostrami la prima mossa")
@@ -156,7 +185,7 @@ def exercise():
     tap("^Pagina precedente$")
     time.sleep(2.4)
     capture("comic-back")
-    read_story()
+    read_story(benchmark="candidate")
     find("Storia e tutorial")
     tap("Anteprima del finale")
     find("Volta pagina")

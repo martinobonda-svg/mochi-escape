@@ -596,7 +596,7 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 
 .nut-shadow{position:absolute;width:min(6vw,3dvh);height:min(2vw,1dvh);background:radial-gradient(ellipse,#431d07,transparent 71%);transform:translate(-50%,35%);pointer-events:none}
 .leaf-page{position:absolute;inset:0;isolation:isolate;overflow:hidden;background:#503621;transform-origin:left center}
-.leaf-page:before{content:"";position:absolute;inset:-8%;background:var(--illustration) center/cover no-repeat;filter:blur(4vw);opacity:.88}
+.leaf-page:before{content:"";position:absolute;inset:35.5%;background:var(--illustration) center/cover no-repeat;filter:blur(1vw);transform:scale(4);opacity:.88}
 .leaf-art{position:absolute;inset:0;background:var(--illustration) center/100% auto no-repeat;mask-image:linear-gradient(transparent calc(50% - 75vw),black calc(50% - 65vw),black calc(50% + 65vw),transparent calc(50% + 75vw));animation:read-in 3s ease-out both}
 @keyframes read-in{from{transform:scale(1.075)}to{transform:scale(1)}}
 .leaf-light{position:absolute;inset:0;pointer-events:none}
@@ -628,11 +628,10 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 
 #leaComic.turning .fold{visibility:hidden}
 .paper-leaf{position:absolute;inset:0}
-.paper-leaf[data-turn]{overflow:hidden;pointer-events:none}
-.paper-leaf[data-turn="1"]{inset:-150% 0 -150% -300%;transform-origin:100% 62.5%}
-.paper-leaf[data-turn="-1"]{inset:-150% -300% -150% 0;transform-origin:0 62.5%}
-.paper-leaf[data-turn]>.leaf-page{inset:37.5% 0 37.5% 75%;transform-origin:right bottom}
-.paper-leaf[data-turn="-1"]>.leaf-page{inset:37.5% 75% 37.5% 0;transform-origin:left bottom}
+.paper-leaf[data-turn]{pointer-events:none}
+.paper-leaf[data-turn="1"]{clip-path:inset(-150% 0 -150% -300%);transform-origin:right bottom}
+.paper-leaf[data-turn="-1"]{clip-path:inset(-150% -300% -150% 0);transform-origin:left bottom}
+.paper-leaf[data-turn]>.leaf-page{transform-origin:inherit}
 .arriving-page{--caption-wait:820ms;--speech-wait:1110ms}
 .arriving-page ~ .fold + .page-roll,.arriving-page ~ .fold + .page-roll + .page-roll{animation:corner-in .4s 1s both}
 @keyframes corner-in{from{opacity:0}to{opacity:1}}
