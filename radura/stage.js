@@ -2040,7 +2040,21 @@ function emporium(){
   $('roomContent').append(scene);
 }
 function tailor(){
-  refreshTailorInventory=Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{({look,hat,neck}=outfit);document.body.dataset.look=look;save()},baseAccessories,ownsItem);
+  refreshTailorInventory=Wardrobe.show($('roomContent'),$('roomTitle'),{look,hat,neck},outfit=>{
+    const previous={look,hat,neck},accessories={...baseAccessories};
+    ({look,hat,neck}=outfit);
+    if(look==='classic')Object.assign(baseAccessories,{hat,neck});
+    if(!save()){
+      ({look,hat,neck}=previous);
+      Object.assign(baseAccessories,accessories);
+      dialog('Cambio non salvato');
+      $('panelBody').textContent='Lea ha tenuto il completo di prima. Controlla lo spazio sul telefono e riprova.';
+      action('Torna in sartoria',closePanel);
+      return false;
+    }
+    document.body.dataset.look=look;
+    return true;
+  },baseAccessories,ownsItem);
 }
 const outcomeTurn={win:0,lost:0};
 for(const kind of Object.keys(outcomeTurn)){
