@@ -1,5 +1,5 @@
 """Use the published APK, two isolated AVDs and disposable player accounts."""
-import json, os, pathlib, runpy, secrets, subprocess, sys, time, urllib.request, uuid, zipfile
+import json, os, pathlib, runpy, secrets, subprocess, sys, time, urllib.error, urllib.request, uuid, zipfile
 import xml.etree.ElementTree as ET
 from contextlib import contextmanager, ExitStack
 
@@ -27,12 +27,15 @@ def temporary_player(in_app=False):
     token=None
     try:
         if in_app:
-            login(credentials,create=True)
+            register_on_phone(credentials)
             token=call("/login",data=credentials)["token"]
         else:
             token=call("/register",data=credentials)["token"]
         yield credentials,token
     finally:
+        # A successful reset revokes the cleanup session too. If the UI was
+        # interrupted after submitting, the replacement may already be active.
+        replacement=credentials.pop("submitted_password",None)
         for attempt in range(3):
             try:
                 if token is None:
@@ -40,9 +43,13 @@ def temporary_player(in_app=False):
                 call("/account/delete",token,{"password":credentials["password"]})
                 print("Removed temporary player",flush=True)
                 break
-            except OSError:
+            except OSError as error:
                 if attempt==2:
                     raise
+                if getattr(error,"code",None)==401:
+                    token=None
+                    if replacement:
+                        credentials["password"]=replacement
                 time.sleep(2)
 
 @contextmanager
@@ -81,11 +88,54 @@ def phone(name):
                     emu.terminate()
                     emu.wait(15)
 
-def login(credentials,create=False):
+def enter_field(index,value):
+    shell("input","tap",*find("account field",field=index))
+    time.sleep(.5)
+    shell("input","text",value)
+    time.sleep(.8)
+    if "mInputShown=true" in shell("dumpsys","input_method"):
+        shell("input","keyevent","KEYCODE_BACK")
+
+def recover_on_new_phone(player,token,progress):
+    # Use the normal replacement endpoint for this disposable account. Keep
+    # the registration code hidden and never capture the filled reset form.
+    code=call("/account/code",token,{"password":player["password"]})["code"]
+    replacement=secrets.token_hex(12)
+    for secret in (code,code.replace("-",""),replacement):
+        print("::add-mask::"+secret,flush=True)
+    tap("Apri il profilo")
+    tap("Ho già un account Mochi")
+    tap("^Password dimenticata")
+    find("^Reimposta password$")
+    enter_field(0,player["name"])
+    enter_field(1,code)
+    enter_field(2,replacement)
+    player["submitted_password"]=replacement
+    tap("^Reimposta password$")
+    find("Password aggiornata")
+    player["password"]=player.pop("submitted_password")
+    # The user name must survive the reset. Only enter the new password.
+    enter_field(1,replacement)
+    tap("^Entra$")
+    wait_for_login()
+    find("Ripristina viaggio online")
+    try:
+        call("/progress/mochi",token)
+    except urllib.error.HTTPError as error:
+        if error.code!=401:
+            raise
+    else:
+        raise RuntimeError("Pre-reset test session is still active")
+    fresh=call("/login",data=player)["token"]
+    assert call("/progress/mochi",fresh)["progress"]==progress
+    print("PASS Android password recovery, prefilled name, prior session revoked and saved journey intact",flush=True)
+    return fresh
+
+def register_on_phone(credentials):
     tap("Apri il profilo")
     # "Amici e vite" also contains "Accedi" in its guest subtitle.
-    tap("Salva online senza email" if create else "Ho già un account Mochi")
-    submit="^Crea il mio account$" if create else "^Entra$"
+    tap("Salva online senza email")
+    submit="^Crea il mio account$"
     find(submit)
     shell("input","tap",*find("player name",field=0))
     time.sleep(.8)
@@ -97,15 +147,15 @@ def login(credentials,create=False):
     if "mInputShown=true" in shell("dumpsys","input_method"):
         shell("input","keyevent","KEYCODE_BACK")
     tap(submit)
-    if create:
-        find("^Mostra codice$")
-        find("Account creato per ")
-        # Only record the concealed state. Never reveal a real recovery code in CI.
-        capture("cloud-recovery-hidden")
-        tap("^Continua$")
-        find("Salva viaggio online")
-        print("PASS registration and masked recovery step",flush=True)
-        return
+    find("^Mostra codice$")
+    find("Account creato per ")
+    # Only record the concealed state. Never reveal a real recovery code in CI.
+    capture("cloud-recovery-hidden")
+    tap("^Continua$")
+    find("Salva viaggio online")
+    print("PASS registration and masked recovery step",flush=True)
+
+def wait_for_login():
     try:
         try:
             find("Salva viaggio online",seconds=20)
@@ -263,7 +313,7 @@ with ExitStack() as stack:
         print("PASS first device saved, native session restored",flush=True)
     with phone("MochiTwo"):
         find("Livello 2 .*Isola da scoprire")
-        login(player)
+        token=recover_on_new_phone(player,token,progress)
         tap("Ripristina viaggio online")
         tap("Usa il viaggio online")
         find("Livello 1 .*3 stelle su 3")
