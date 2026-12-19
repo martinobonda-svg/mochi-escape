@@ -15,7 +15,7 @@ def shell(*args):
 def capture(name):
     (out / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
 
-def find(pattern, seconds=38):
+def find(pattern, seconds=38, field=None):
     end = time.monotonic() + seconds
     labels = []
     while time.monotonic() < end:
@@ -41,17 +41,22 @@ def find(pattern, seconds=38):
                 shell("input","tap",str((left+right)//2),str((top+bottom)//2))
                 continue
         labels = []
+        inputs = []
         for node in nodes.iter("node"):
+            if node.get("package")==pkg and node.get("class")=="android.widget.EditText":
+                inputs.append(node)
             label = node.get("text") or node.get("content-desc") or ""
             if label:
                 labels.append(label)
-            if node.get("package")==pkg and re.search(pattern,label,re.I):
+            match = re.search(pattern,label,re.I) if field is None else (
+                len(inputs)==field+1 and inputs[-1] is node)
+            if node.get("package")==pkg and match:
                 bounds = list(map(int,re.findall(r"-?\d+",node.get("bounds"))))
                 x,y,r,b = bounds
                 if r>x and b>y:
-                    print("Found",label,bounds,flush=True)
+                    print("Found",pattern,bounds,flush=True)
                     return str((x+r)//2),str((y+b)//2)
-    raise RuntimeError((pattern,labels[:55]))
+    raise RuntimeError("Missing UI: "+pattern)
 
 def tap(pattern):
     shell("input","tap",*find(pattern))
@@ -114,8 +119,9 @@ def exercise():
         raise RuntimeError("Mochi crash or ANR")
     print("PASS signed upgrade, resume, replay, level, stars and amber",flush=True)
 
-try:
-    exercise()
-except Exception:
-    capture("failure")
-    raise
+if __name__ == "__main__":
+    try:
+        exercise()
+    except Exception:
+        capture("failure")
+        raise

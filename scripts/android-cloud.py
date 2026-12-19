@@ -1,0 +1,142 @@
+"""Use the published APK, two isolated AVDs and disposable player accounts."""
+import json, os, pathlib, runpy, secrets, subprocess, sys, time, urllib.request, uuid, zipfile
+from contextlib import contextmanager, ExitStack
+
+ui = runpy.run_path(str(pathlib.Path(__file__).with_name("android-upgrade.py")))
+adb, shell, tap, find, launch, install, capture = (
+    ui[key] for key in ("adb","shell","tap","find","launch","install","capture"))
+apk = sys.argv[1]
+with zipfile.ZipFile(apk) as archive:
+    origin = archive.read("assets/player-origin.txt").decode().strip()
+assert origin == os.environ["PLAYER_API_ORIGIN"] and origin.startswith("https://")
+api = origin + ("/functions/v1/player-api" if origin.endswith(".supabase.co") else "/player-api")
+
+def call(path, token=None, data=None):
+    headers = {"Content-Type":"application/json"}
+    if token:
+        headers["Authorization"]="Bearer "+token
+    req = urllib.request.Request(api+path, None if data is None else json.dumps(data).encode(), headers)
+    with urllib.request.urlopen(req,timeout=15) as result:
+        return json.load(result)
+
+@contextmanager
+def temporary_player():
+    credentials = {"name":"qa"+secrets.token_hex(5),"password":secrets.token_hex(12)}
+    print("::add-mask::"+credentials["password"],flush=True)
+    token=call("/register",data=credentials)["token"]
+    try:
+        yield credentials,token
+    finally:
+        for attempt in range(3):
+            try:
+                call("/account/delete",token,{"password":credentials["password"]})
+                print("Removed temporary player",flush=True)
+                break
+            except OSError:
+                if attempt==2:
+                    raise
+                time.sleep(2)
+
+@contextmanager
+def phone(name):
+    binary=os.environ["ANDROID_HOME"]+"/emulator/emulator"
+    with open(name+".log","w") as log:
+        emu=subprocess.Popen([binary,"-avd",name,"-port","5554","-no-window","-no-snapshot",
+            "-no-boot-anim","-no-audio","-gpu","software","-feature","-Vulkan",
+            "-skin","720x1560","-memory","3072","-cores","2"],stdout=log,stderr=subprocess.STDOUT)
+        try:
+            for _ in range(90):
+                if emu.poll() is not None:
+                    raise RuntimeError("Emulator exited before boot")
+                if subprocess.run(["adb","-s","emulator-5554","shell","getprop","sys.boot_completed"],
+                        capture_output=True,timeout=10).stdout.strip()==b"1":
+                    break
+                time.sleep(2)
+            else:
+                raise TimeoutError("Boot")
+            shell("input","keyevent","82")
+            shell("wm","dismiss-keyguard")
+            shell("wm","density","320")
+            print("Starting",name,flush=True)
+            install(apk)
+            launch()
+            time.sleep(14)
+            tap("Inizia il viaggio")
+            yield
+        finally:
+            if emu.poll() is None:
+                subprocess.run(["adb","-s","emulator-5554","emu","kill"],timeout=12,check=False)
+                try:
+                    emu.wait(25)
+                except subprocess.TimeoutExpired:
+                    emu.terminate()
+                    emu.wait(15)
+
+def login(credentials):
+    tap("Apri il profilo")
+    tap("Accedi")
+    find("^Entra$")
+    shell("input","tap",*find("player name",field=0))
+    time.sleep(.8)
+    shell("input","text",credentials["name"])
+    shell("input","keyevent","KEYCODE_TAB")
+    time.sleep(.4)
+    shell("input","text",credentials["password"])
+    shell("input","keyevent","KEYCODE_ENTER")
+    find("Salva viaggio online")
+
+def restart():
+    shell("am","force-stop",ui["pkg"])
+    launch()
+    time.sleep(11)
+    find("Livello 1 .*3 stelle su 3")
+    find("Livello 2 .*felci")
+
+with ExitStack() as stack:
+    with phone("MochiOne"):
+        tap("Livello 1 .*radura")
+        tap("Mostrami la prima mossa")
+        tap("Riga 3, colonna 3")
+        find(r"\+3 bottoni")
+        tap("Al viaggio")
+        player,token=stack.enter_context(temporary_player())
+        login(player)
+        tap("Attiva salvataggio automatico")
+        tap("Attiva e salva")
+        find("Copia online aggiornata")
+        progress=call("/progress/mochi",token)["progress"]
+        assert progress["complete"]==1 and progress["levelStars"]["0"]==3 and progress["gems"]==3
+        capture("cloud-first")
+        restart()
+        tap("Apri il profilo")
+        tap("Salvataggi")
+        find("Copia online aggiornata")
+        print("PASS first device saved, native session restored",flush=True)
+    with phone("MochiTwo"):
+        find("Livello 2 .*Isola da scoprire")
+        login(player)
+        tap("Ripristina viaggio online")
+        tap("Usa il viaggio online")
+        find("Livello 1 .*3 stelle su 3")
+        restart()
+        tap("Negozio")
+        find("3 bottoni")
+        capture("cloud-second")
+        tap("^Home$")
+        peer,peer_token=stack.enter_context(temporary_player())
+        call("/friends/mochi/invite",peer_token,{"name":player["name"]})
+        call("/lives/mochi/spend",peer_token,{"requestId":str(uuid.uuid4())})
+        assert call("/lives/mochi",peer_token)["lives"]==4
+        tap("Apri il profilo")
+        try:
+            find("Accetta "+peer["name"],seconds=6)
+        except RuntimeError:
+            tap("Amici e vite")
+        tap("Accetta "+peer["name"])
+        tap("Dona una vita a "+peer["name"])
+        find("Vita donata")
+        capture("cloud-gift")
+        assert call("/lives/mochi",token)["lives"]==4
+        received=call("/lives/mochi",peer_token)
+        assert received["lives"]==5 and received["lastGiftFrom"]==player["name"]
+        print("PASS second device restored, friend accepted and life delivered",flush=True)
