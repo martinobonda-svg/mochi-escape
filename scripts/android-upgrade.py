@@ -21,8 +21,10 @@ def find(pattern, seconds=38):
     while time.monotonic() < end:
         time.sleep(.8)
         try:
-            raw = adb("exec-out", "uiautomator", "dump", "/dev/tty", timeout=16)
-            xml = raw[raw.index(b"<?xml"):raw.index(b"</hierarchy>")+12]
+            result = shell("uiautomator", "dump", "/sdcard/journey.xml")
+            if "dumped" not in result.lower():
+                continue
+            xml = adb("exec-out","cat","/sdcard/journey.xml")
             nodes = ET.fromstring(xml)
         except (ValueError, ET.ParseError, subprocess.TimeoutExpired):
             continue
