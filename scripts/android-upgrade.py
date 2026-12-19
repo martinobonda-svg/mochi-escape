@@ -114,6 +114,15 @@ def exercise():
     tap("Apri il profilo")
     find("Livello 2 .*Mochi salvati")
     capture("06-profilo")
+    tap("Storia e tutorial")
+    tap("Rivedi l.inizio")
+    for page in [1,2,3]:
+        label="^Avanti$" if page<3 else "Inizia il viaggio"
+        find(label)
+        capture("comic-"+str(page))
+        tap(label)
+    find("Storia e tutorial")
+    print("PASS three comic pages and return to profile",flush=True)
     events = shell("logcat","-b","events","-d")
     if re.search(r"am_(crash|anr).*com\.mochiescape\.puzzle",events):
         raise RuntimeError("Mochi crash or ANR")

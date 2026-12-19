@@ -552,7 +552,10 @@ async function showLossBalance(panel,loss=recordLoss()){
   status.setAttribute('role','status');panel.append(status);
   const dialog=panel.closest('dialog');
   const listeners=new AbortController();
-  dialog?.addEventListener('close',()=>listeners.abort(),{once:true,signal:listeners.signal});
+  // A queued close from the previous use of this dialog can arrive after reopening.
+  dialog?.addEventListener('close',()=>{
+    if(!dialog.open||!status.isConnected)listeners.abort();
+  },{signal:listeners.signal});
   let busy=false;
   async function record(){
     if(busy||listeners.signal.aborted||!status.isConnected||sessionStorage.getItem('mochi-player-session')!==token)return;
@@ -1164,6 +1167,15 @@ function unreadGift(session,energy){
   if(!energy.lastGiftFrom){seenGift=null;return false}
   return seenGift?.session!==session||seenGift.sender!==energy.lastGiftFrom||Date.now()>=seenGift.until;
 }
+const lifeBadge=document.createElement('span');
+lifeBadge.id='homeLives';
+lifeBadge.innerHTML='<svg viewBox="0 0 32 30" aria-hidden="true"><path d="M16 28C11 24 1 17 1 9C1 0 12 -2 16 6C20 -2 31 0 31 9C31 17 21 24 16 28Z" fill="#d95242"/><path d="M16 24Q4 15 4 9Q6 -1 16 10Q26 -1 28 9Q28 15 16 24Z" fill="none" stroke="#ffe0a6" stroke-dasharray="3 2" stroke-width="1.5"/></svg><b></b>';
+$('profileButton').after(lifeBadge);
+function homeLives(energy){
+  const count=energy?energy.lives+'/'+(energy.capacity||5):'–';
+  lifeBadge.lastChild.textContent=count;
+  lifeBadge.setAttribute('aria-label',energy?'Vite '+count:'Vite non disponibili');
+}
 let socialNoticeRevision=0;
 let socialNoticeTimer;
 async function refreshSocialNotice(){
@@ -1176,16 +1188,27 @@ async function refreshSocialNotice(){
     delete button.dataset.socialNotice;
     button.setAttribute('aria-label',session?'Apri il profilo':'Apri il profilo locale');
   };
-  if(!session)seenGift=null;
-  if(!session||!visible()){reset();return}
+  if(!session){seenGift=null;lifeBadge.ownerSession=null}
+  if(!visible()){reset();return}
+  if(!session){
+    reset();
+    const local=guestEnergy();homeLives(local);clearUnusedReminder(local);
+    if(local.nextAt)socialNoticeTimer=setTimeout(refreshSocialNotice,Math.max(100,local.nextAt-Date.now()));
+    return;
+  }
+  if(lifeBadge.ownerSession!==session)homeLives(null);
+  lifeBadge.ownerSession=session;
+  let delay=60000;
   try{
     const options={headers:{Authorization:'Bearer '+session},cache:'no-store'};
     const [friendsResponse,lifeResponse]=await Promise.all([
-      playerFetch('/friends/mochi',options),playerFetch('/lives/mochi',options)
+      playerFetch('/friends/mochi',options).catch(()=>null),playerFetch('/lives/mochi',options)
     ]);
-    if(!friendsResponse.ok||!lifeResponse.ok)throw Error();
-    const [list,energy]=await Promise.all([friendsResponse.json(),lifeResponse.json()]);
+    if(!lifeResponse.ok)throw Error();
+    const [list,energy]=await Promise.all([friendsResponse?.ok?friendsResponse.json():{players:[]},lifeResponse.json()]);
     if(revision!==socialNoticeRevision||session!==sessionStorage.getItem('mochi-player-session')||!visible())return;
+    homeLives(energy);
+    if(energy.nextAt)delay=Math.min(delay,Math.max(5000,energy.nextAt-Date.now()));
     const invites=list.players.filter(peer=>peer.status==='incoming').length;
     const messages=[];
     if(invites)messages.push(invites===1?'Un invito di amicizia':invites+' inviti di amicizia');
@@ -1196,14 +1219,15 @@ async function refreshSocialNotice(){
       button.dataset.socialNotice=String(invites+Number(gift));
       button.setAttribute('aria-label','Apri il profilo. '+messages.join('. '));
     }else reset();
-  }catch{if(revision===socialNoticeRevision)reset()}
+  }catch{if(revision===socialNoticeRevision){reset();homeLives(null)}}
   finally{
     if(revision===socialNoticeRevision&&visible()&&session===sessionStorage.getItem('mochi-player-session'))
-      socialNoticeTimer=setTimeout(refreshSocialNotice,60000);
+      socialNoticeTimer=setTimeout(refreshSocialNotice,delay);
   }
 }
 document.addEventListener('visibilitychange',refreshSocialNotice);
 window.addEventListener('online',refreshSocialNotice);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const eye of document.querySelectorAll('.reveal-secret[aria-pressed=true]'))eye.click()});
 let profileLifeTimer,refreshProfileLives;
 function resumeProfileLives(){refreshProfileLives?.()}
 document.addEventListener('visibilitychange',resumeProfileLives);
@@ -1297,7 +1321,20 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
     const el=document.createElement('input');el.type=type;el.placeholder=label;
     const field=document.createElement('label');field.textContent=label;
     el.setAttribute('aria-label',label);el.placeholder=label==='Nome giocatore'?'Es. volpe_27':'';
-    el.autocapitalize='none';el.spellcheck=false;field.append(el);box.append(field);return el;
+    el.autocapitalize='none';el.spellcheck=false;field.append(el);box.append(field);
+    if(type==='password'){
+      const wrap=document.createElement('div'),eye=document.createElement('button');
+      wrap.className='secret-field';field.replaceWith(wrap);wrap.append(field,eye);
+      eye.type='button';eye.className='reveal-secret';
+      eye.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3L21 21"/></svg>';
+      function reveal(show){
+        el.type=show?'text':'password';
+        eye.setAttribute('aria-label',(show?'Nascondi ':'Mostra ')+label.toLowerCase());
+        eye.setAttribute('aria-pressed',String(show));
+      }
+      eye.onclick=()=>reveal(el.type==='password');reveal(false);
+    }
+    return el;
   }
   function button(label,fn){
     const el=document.createElement('button');el.className='wood';el.textContent=label;
@@ -1345,11 +1382,11 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
     title.textContent=section==='Amici'?'Gioca con gli amici':'Il tuo account';
     box.replaceChildren();notice.textContent='';
     tabs(['Accedi','Registrati'],create?'Registrati':'Accedi',label=>login(label==='Registrati'));
-    explain(create?'Scegli un nome pubblico per farti trovare dagli amici. Non serve un’email.':'Usa il nome giocatore e la password. Se è la prima volta, scegli Registrati.');
+    if(create)explain('Scegli il nome che vedranno gli amici.');
     const name=input('Nome giocatore'),password=input('Password','password');
     name.autocomplete='username';name.maxLength=32;
     password.autocomplete=create?'new-password':'current-password';password.maxLength=128;
-    if(create)explain('Nome di 3–32 caratteri (A–Z, 0–9 o _). Password di almeno 12 caratteri.');
+    if(create){name.placeholder='3–32 lettere, numeri o _';password.placeholder='Almeno 12 caratteri'}
     const path=create?'/register':'/login';
     const submit=button(create?'Crea account':'Entra',async()=>{
         if(!/^[a-z0-9_]{3,32}$/i.test(name.value.trim()))throw Error('Usa 3–32 caratteri tra lettere A–Z, numeri e _.');
@@ -1360,13 +1397,13 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
         await openConnected()});
     submit.classList.add('primary');
     password.onkeydown=e=>{if(e.key==='Enter')submit.click()};
-    if(create)explain('Dopo l’iscrizione crea il codice in Sicurezza. Ti servirà se perdi la password.');
+    if(create)explain('Senza email. Crea un codice di recupero in Sicurezza.');
     else button('Password dimenticata?',()=>{
       title.textContent='Recupera l’accesso';
       box.replaceChildren();
       const player=input('Nome giocatore'),code=input('Codice di recupero'),next=input('Nuova password (12–128 caratteri)','password');
       player.autocomplete='username';next.autocomplete='new-password';code.autocomplete='off';
-      notice.textContent='Usa il codice generato in Sicurezza. Non viene inviata alcuna email.';
+      notice.textContent='Inserisci il codice salvato in Sicurezza. Non arriva via email.';
       button('Indietro',login);
       button('Reimposta password',async()=>{
         await request('/recover',{name:player.value,code:code.value,password:next.value});
@@ -1397,7 +1434,7 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
     notice.textContent='';
     $('panel').scrollTop=0;
     if(section==='Amici'){
-    explain('Cerca un giocatore e premi Invita. Quando accetta, puoi donargli una delle tue vite.');
+    if(!list.players.length)explain('Invita un amico per scambiarvi vite.');
     const incoming=list.players.filter(peer=>peer.status==='incoming');
     if(incoming.length){
       const heading=document.createElement('h4');heading.textContent='Inviti ricevuti';box.append(heading);
@@ -1699,7 +1736,7 @@ function showProfile(){
   const mate=friends[equipped];companion.textContent=mate?'In squadra · '+mate.name:'Libro dei Mochi';
   if(mate){const img=new Image();img.src='assets/'+equipped+'.webp';img.alt='';companion.prepend(img)}
   companion.onclick=()=>{const cast=Object.keys(friends).sort((a,b)=>friends[a].at-friends[b].at);albumPage=Math.max(0,Math.floor(cast.indexOf(equipped)/4));tab('mochi')};
-  const progressText=stats.textContent;
+  const lifeStrip=document.createElement("div");lifeStrip.className="profile-lives";lifeStrip.hidden=true;
   let requestId=0;
   async function updateLives(){
     if(refreshProfileLives!==updateLives)return;
@@ -1717,7 +1754,7 @@ function showProfile(){
         if(!Number.isInteger(energy.lives))throw Error();
       }catch{
         if(active()){
-          stats.textContent=progressText+' · Saldo vite non disponibile';
+          lifeStrip.hidden=false;lifeStrip.textContent='Saldo vite non disponibile';
           profileLifeTimer=setTimeout(updateLives,60000);
         }
         return;
@@ -1725,22 +1762,37 @@ function showProfile(){
     }else energy=guestEnergy();
     if(!active())return;
     clearUnusedReminder(energy);
-    stats.textContent=progressText+' · Vite '+energy.lives+'/'+(energy.capacity||5);
-    if(energy.nextAt){
-      const left=energy.nextAt-Date.now();
-      if(left<=0)stats.textContent+=' · Verifica in corso';
-      else stats.textContent+=' · Prossima vita tra '+Math.ceil(left/60000)+' min';
-      if(!session){
-        profileLifeTimer=setTimeout(updateLives,left<=0?1000:(left-1)%60000+1);
+    const total=document.createElement('strong');
+    total.textContent='Vite '+energy.lives+'/'+(energy.capacity||5);
+    lifeStrip.hidden=false;lifeStrip.replaceChildren(total);
+    if(!energy.nextAt){
+      if(session)profileLifeTimer=setTimeout(updateLives,60000);
+      return;
+    }
+    const timer=document.createElement('span'),pollAt=Date.now()+60000;
+    timer.setAttribute('role','timer');
+    lifeStrip.append(timer);
+    function tick(){
+      if(!active())return;
+      const now=Date.now(),left=energy.nextAt-now;
+      if(left<=0){
+        timer.textContent='Verifica in corso';
+        profileLifeTimer=setTimeout(updateLives,session?5000:1000);
         return;
       }
+      const seconds=Math.ceil(left/1000);
+      timer.textContent='Prossima vita tra '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+      const refreshAt=session?Math.min(pollAt,energy.nextAt):energy.nextAt;
+      if(now>=refreshAt){updateLives();return}
+      const delay=(left-1)%1000+1;
+      profileLifeTimer=setTimeout(now+delay>=refreshAt?updateLives:tick,Math.min(delay,refreshAt-now));
     }
-    if(session)profileLifeTimer=setTimeout(updateLives,energy.nextAt?Math.min(60000,Math.max(5000,energy.nextAt-Date.now())):60000);
+    tick();
   }
   card.className='travel-pass';
   $('roomTitle').textContent='';
   const cover=document.createElement('header');
-  const label=document.createElement('div');label.append(name,stats,companion);
+  const label=document.createElement('div');label.append(name,stats,lifeStrip,companion);
   cover.append(portrait,label);card.append(cover);
   const linked=!!sessionStorage.getItem('mochi-player-session');
   function entry(icon,title,detail,fn){
@@ -2207,46 +2259,70 @@ function openComic(){
   comic.innerHTML=`
     <div class="comic-page">
       <header><span>Il viaggio di Lea</span><button>Salta</button></header>
-      <div class="comic-grid" aria-live="polite">
-        <article class="picnic"><strong>Nel Bosco dei Mochi…</strong>
-          <img alt="Lea"><img alt="Timo" src="assets/mochi.webp">
-          <p>Lea, ho portato le more!</p>
-        </article>
-        <article class="gust"><img src="islands/door-0.webp" alt="Il portale si apre"><b>FWOOSH!</b>
-          <img src="assets/mochi.webp" alt="Timo viene risucchiato"></article>
-        <article class="call"><img alt="Lea"><p>Timo?!</p></article>
-        <article class="trail"><strong>Il vento disperse gli otto Mochi tra le isole.</strong>
-          <img alt="Lea davanti al portale"><p>Tenete duro!<br>Vi ritroverò tutti!</p>
-        </article>
-      </div>
+      <div class="comic-grid" aria-live="polite"></div>
       <footer><span aria-hidden="true">◆ ◆ ◆ ◆</span><button class="wood">Inizia il viaggio</button></footer>
     </div>`;
-  const panels=[...comic.querySelectorAll('article')];
-  panels[0].firstElementChild.nextElementSibling.src=outfitFrame(1,0);
-  panels[2].firstElementChild.src=outfitFrame(0,0);
-  panels[3].querySelector('img').src=outfitFrame(3,0);
-  const [skip,begin]=comic.querySelectorAll('button');
-  let shown=0,timer;
+  const grid=comic.querySelector('.comic-grid'),[skip,begin]=comic.querySelectorAll('button');
+  const footer=comic.querySelector('footer'),prev=document.createElement('button');
+  prev.className='wood';prev.textContent='Indietro';footer.prepend(prev);
+  const fox=n=>'<img alt="Lea" src="'+outfitFrame(n,0)+'">';
+  const pet=k=>'<img alt="'+friends[k].name+'" src="assets/'+k+'.webp">';
+  const crowd='<div class="friends-in-ink">'+Object.keys(friends).map((k,i)=>'<span style="--i:'+i+'">'+pet(k)+'</span>').join('')+'</div>';
+  const pages=[
+    [
+      ['picnic','<strong>Nel Bosco dei Mochi…</strong>'+fox(1)+pet('mochi')+'<p>Lea, ho portato le more!</p>'],
+      ['call',fox(0)+'<p>Per la festa!</p>'],
+      ['call',pet('riccio')+'<p>Io cerco i fiori!</p>'],
+      ['trail gathering','<strong>Chi raccoglieva foglie, chi cercava ghiande per le ghirlande.</strong>'+crowd+'<p>Ci vediamo alla radura!</p>']
+    ],[
+      ['picnic','<strong>Lungo il sentiero…</strong>'+fox(1)+pet('luma')+'<p>Lea! Le ghiande rotolano in salita!</p>'],
+      ['call',pet('mochi')+'<p>Le mie more!</p>'],
+      ['gust','<img src="islands/door-0.webp" alt="Il portale si accende"><b>VRUUM!</b>'],
+      ['trail gathering enchanted','<strong>Gli otto amici seguirono la scia fino al vecchio portale.</strong>'+crowd+'<p>Chi l’ha acceso?</p>']
+    ],[
+      ['trail vortex','<strong>Un soffio li sollevò tutti e otto!</strong>'+crowd+'<b>FWOOSH!</b>'],
+      ['call',fox(0)+'<p>Timo?!</p>'],
+      ['gust','<img src="islands/door-0.webp" alt="Timo nel portale"><b>Leaaa!</b>'+pet('mochi')],
+      ['trail enchanted','<strong>Il portale li aveva sparsi tra le isole. Lea si lanciò sulle loro tracce.</strong>'+fox(3)+'<p>Tenete duro!<br>Vi ritroverò tutti!</p>']
+    ]
+  ];
+  let page=0,shown=0,timer,panels=[];
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function showNext(){
     clearTimeout(timer);
-    if(shown>=panels.length)return;
+    if(!comic.isConnected||shown>=panels.length)return;
     panels[shown++].classList.add('inked');
-    comic.querySelector('footer span').textContent='◆ '.repeat(shown)+'◇ '.repeat(4-shown);
-    if(shown===panels.length){begin.hidden=false;skip.style.visibility='hidden';begin.focus({preventScroll:true})}
-    else timer=setTimeout(showNext,[0,2400,1250,1600][shown]);
+    if(shown===panels.length){
+      begin.hidden=false;
+      if(page===pages.length-1)skip.style.visibility='hidden';
+    }else if(!reduced)timer=setTimeout(showNext,shown===1?(page===2?4300:3000):1800);
+  }
+  function drawPage(n,waiting=false){
+    clearTimeout(timer);page=n;shown=0;
+    grid.innerHTML=pages[n].map(([cls,body])=>'<article class="'+cls+'">'+body+'</article>').join('');
+    panels=[...grid.children];
+    prev.style.visibility=n?'visible':'hidden';
+    skip.style.visibility='visible';
+    footer.querySelector('span').textContent=(n+1)+' / '+pages.length;
+    begin.textContent=n===pages.length-1?'Inizia il viaggio':'Avanti';
+    begin.hidden=true;
+    if(reduced){for(let i=0;i<4;i++)showNext()}
+    else if(waiting){panels[0].classList.add('inked');window.addEventListener('forestShown',showNext,{once:true})}
+    else showNext();
   }
   comic.removeComic=()=>{
-    clearTimeout(timer);comic.remove();$('home').inert=false;
+    clearTimeout(timer);window.removeEventListener('forestShown',showNext);
+    comic.remove();$('home').inert=false;
     if(origin?.isConnected)origin.focus({preventScroll:true});
     try{localStorage.setItem('lea-prologue','seen')}catch{}
   };
-  skip.onclick=begin.onclick=comic.removeComic;
-  begin.hidden=true;
-  comic.querySelector('.comic-grid').onclick=showNext;
+  skip.onclick=comic.removeComic;
+  prev.onclick=()=>drawPage(page-1);
+  begin.onclick=()=>page===pages.length-1?comic.removeComic():drawPage(page+1);
+  grid.onclick=showNext;
   $('home').inert=true;document.body.append(comic);
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)while(shown<4)showNext();
-  else if($('mochiEntrance')){panels[0].classList.add('inked');window.addEventListener('forestShown',showNext,{once:true})}
-  else showNext();
+  drawPage(0,!!$('mochiEntrance'));
+
 }
 
 function stopCelebration(){
