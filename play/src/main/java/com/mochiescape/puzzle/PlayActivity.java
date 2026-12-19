@@ -231,6 +231,7 @@ public final class PlayActivity extends MainActivity {
                 });
             }
         }, "MochiPlay");
+        refresh();
     }
 
     @Override protected void onResume() { super.onResume(); refresh(); }
