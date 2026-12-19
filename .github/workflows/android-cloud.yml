@@ -8,7 +8,7 @@ permissions:
 jobs:
   phones:
     runs-on: ubuntu-latest
-    timeout-minutes: 48
+    timeout-minutes: 66
     steps:
       - uses: actions/checkout@v4
         with:

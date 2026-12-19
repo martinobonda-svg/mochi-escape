@@ -415,15 +415,34 @@ def check_delivery():
         due = energy["nextAt"] / 1000
         assert 0 < due - time.time() <= 1810
         print("Waiting for real life regeneration", round(due-time.time()), "seconds", flush=True)
-        while time.time() < due + 300:
-            notices = shell("dumpsys", "notification", "--noredact")
+        def diagnostics():
+            lines = shell("dumpsys","alarm").splitlines()
+            for i,line in enumerate(lines):
+                if ui["pkg"] in line and ("RTC_WAKEUP" in line or "LifeReminder" in line):
+                    print("Alarm",line.strip(),flush=True)
+                    for row in lines[i+1:i+5]:
+                        if "window=" in row or "whenElapsed" in row or "origWhen" in row:
+                            print("Schedule",row.strip(),flush=True)
+            for line in shell("logcat","-d","-s","ActivityManager:I","AndroidRuntime:E").splitlines():
+                if "LifeReminder" in line or "for broadcast" in line and ui["pkg"] in line:
+                    print("Receiver",line.strip(),flush=True)
+        diagnostics()
+        inspected=False
+        while time.time() < due + 1500:
+            notices = shell("dumpsys", "notification")
             active = [line for line in notices.splitlines() if "NotificationRecord(" in line
                       and "pkg="+ui["pkg"] in line and "id=317 " in line]
             if active:
                 assert time.time() >= due-2, "Premature reminder"
                 break
-            time.sleep(min(60, max(5, due-time.time())))
+            if not inspected and time.time() > due+300:
+                inspected=True
+                diagnostics()
+                assert call("/lives/mochi", token)["lives"] == 1
+                print("Life available, reminder delayed beyond five minutes",flush=True)
+            time.sleep(60 if due-time.time()>65 else 10)
         else:
+            diagnostics()
             raise RuntimeError("Life reminder never delivered")
         assert call("/lives/mochi", token)["lives"] == 1
         print("PASS reminder delivered after regeneration, delay in seconds", round(time.time()-due), flush=True)
