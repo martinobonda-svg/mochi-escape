@@ -558,7 +558,7 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 #leaComic{position:fixed;inset:0;z-index:2147483645;background:#573c27;overflow:hidden;touch-action:none;user-select:none;outline:0;animation:ink-in .55s both}
 @keyframes ink-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 /* La festa si svolge sull'isola iniziale, con navigazione sempre attiva. */
-#homeParty{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+#homeParty{position:absolute;inset:0;z-index:2;touch-action:manipulation;overflow:hidden}
 #home #scrollMap{transition:opacity .8s}
 #home.celebrating #scrollMap{opacity:0}
 #homeParty .reunion{position:absolute;width:min(98%,65dvh,590px);aspect-ratio:1.52;top:60%;left:50%;translate:-50% -50%;background:url(islands/isle-0.webp) center/contain no-repeat}

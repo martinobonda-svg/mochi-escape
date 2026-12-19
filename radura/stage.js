@@ -2420,6 +2420,8 @@ function openPark(){
       node.style.left=n.x+'%';node.style.top=n.y+'%';
     }
     n.el.style.zIndex=Math.round(n.y*10);
+    const scale=.77+n.y*.003;
+    n.el.style.width="min("+(7.6*scale)+"vw,"+(3.8*scale)+"dvh)";
     n.height=.35+n.y*.0056;
     n.start=now;n.drift=(Math.random()-.5)*16;n.flying=!short;
     if(!short)fly(n,now);
@@ -2441,7 +2443,13 @@ function openPark(){
     for(const nut of nuts){
       if(nut.due>now)continue;
       if(nut.due){
-        nut.due=0;nut.x=13+Math.random()*74;nut.y=18+Math.random()*68;
+        nut.due=0;
+        // Look for open grass outside the animals' footprints.
+        for(let attempt=0;attempt<24;attempt++){
+          nut.x=13+Math.random()*74;nut.y=18+Math.random()*68;
+          if(pets.every(p=>Math.hypot(nut.x-p.x,nut.y-p.y+5)>12)&&
+             nuts.every(other=>other===nut||other.due||Math.hypot(other.x-nut.x,other.y-nut.y)>12))break;
+        }
         drop(nut,now);
       }
       if(nut.flying)fly(nut,now);
@@ -2475,7 +2483,7 @@ function openPark(){
           const reached=d<(p.goal.el?5:1);
           if(reached||blocked){
             if(reached&&p.goal.el){
-              p.goal.due=now+4500;p.goal.el.hidden=p.goal.shadow.hidden=true;
+              p.goal.due=now+3500+Math.random()*3200;p.goal.el.hidden=p.goal.shadow.hidden=true;
               const acorn=p.goal.el.cloneNode();acorn.hidden=false;acorn.style.cssText='left:50%;top:65%';p.el.append(acorn);
               acorn.animate([{opacity:1,translate:'0 0'},{opacity:1,translate:'0 -20%'},{opacity:0,translate:'0 -120%'}],{duration:1450}).onfinish=()=>acorn.remove();
               p.art.animate([{rotate:'0deg'},{rotate:'14deg'},{rotate:'0deg'}],{duration:660});
@@ -2534,11 +2542,15 @@ function celebrateHome(stars,reward,preview=false){
   host.classList.add('celebrating');
   const short=matchMedia('(prefers-reduced-motion:reduce)').matches;
   if(!short)tree.classList.add('arrive');
+  // A tap on the reunion advances once, without reaching a level behind it.
+  function epilogue(){
+    if(!party.isConnected)return;
+    stopCelebration();openComic(true);
+  }
+  party.onclick=epilogue;
   party.finishTimer=setTimeout(()=>{
     if(!short){tree.classList.replace('arrive','returning');party.classList.add('fade-party')}
     host.classList.remove('celebrating');
-    party.finishTimer=setTimeout(()=>{stopCelebration();openComic(true)},short?0:900);
+    party.finishTimer=setTimeout(epilogue,short?0:900);
   },short?5000:9400);
 }
-$('home').addEventListener('pointerdown',stopCelebration,{passive:true,capture:true});
-$('scrollMap').addEventListener('wheel',stopCelebration,{passive:true});
