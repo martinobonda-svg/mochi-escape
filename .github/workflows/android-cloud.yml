@@ -1,14 +1,14 @@
 name: Mochi Android cloud
 on:
   push:
-    branches: [codex/mochi-account-qa]
+    branches: [codex/mochi-account-qa, codex/mochi-reminder-qa]
     paths: ['scripts/android-cloud.py', 'scripts/android-upgrade.py', '.github/workflows/android-cloud.yml']
 permissions:
   contents: read
 jobs:
   phones:
     runs-on: ubuntu-latest
-    timeout-minutes: 28
+    timeout-minutes: 48
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,6 +20,7 @@ jobs:
       - name: Test two separate Android installations of the public beta
         env:
           PLAYER_API_ORIGIN: ${{ vars.PLAYER_API_ORIGIN }}
+          CHECK_REMINDER: ${{ github.ref_name == 'codex/mochi-reminder-qa' }}
         run: |
           set -eu
           curl -fsSL --retry 3 https://github.com/martinobonda-svg/mochi-escape/releases/download/mochi-play-beta-0.0.132/MOCHI-ESCAPE-0.0.132.apk -o game.apk
@@ -31,13 +32,19 @@ jobs:
           export ANDROID_USER_HOME="$RUNNER_TEMP/mochi-android"
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          for name in MochiOne MochiTwo; do
+          devices=(MochiOne MochiTwo)
+          if [[ "$CHECK_REMINDER" == true ]]; then devices=(MochiOne); fi
+          for name in "${devices[@]}"; do
             echo no | avdmanager create avd -n "$name" -k "$image" --force -p "$ANDROID_AVD_HOME/$name.avd"
             test -s "$ANDROID_AVD_HOME/$name.avd/config.ini"
             printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-34\n' "$ANDROID_AVD_HOME/$name.avd" > "$ANDROID_AVD_HOME/$name.ini"
           done
           adb start-server
-          python3 scripts/android-cloud.py game.apk
+          if [[ "$CHECK_REMINDER" == true ]]; then
+            python3 scripts/android-cloud.py game.apk --reminder
+          else
+            python3 scripts/android-cloud.py game.apk
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: android-cloud-proof

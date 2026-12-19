@@ -379,6 +379,78 @@ def check_reminder(token):
     capture("cloud-cancelled")
     print("PASS notification opt-in, scheduled reminder, reopen and cancellation",flush=True)
 
+def check_delivery():
+    # This dedicated run uses the production timeout and a disposable Android
+    # installation. No clock changes, alarm injection or debug APK.
+    with phone("MochiOne"), temporary_player(in_app=True) as (user, token), temporary_player() as (friend, peer):
+        shell("input", "keyevent", "KEYCODE_BACK")
+        tap("^Home$")
+        call("/friends/mochi/invite", peer, {"name": user["name"]})
+        call("/friends/mochi/accept", token, {"name": friend["name"]})
+        for _ in range(5):
+            call("/lives/mochi/spend", token, {"requestId": str(uuid.uuid4())})
+        assert call("/lives/mochi", token)["lives"] == 0
+        tap("Livello 1 .*radura")
+        tap("^Avvisami$")
+        reminder_permission()
+        find("^Annulla promemoria$")
+        call("/lives/mochi/give", peer, {"name": user["name"], "requestId": str(uuid.uuid4())})
+        find("Hai di nuovo una vita disponibile", seconds=75)
+        capture("cloud-life-arrived")
+        tap("^Al viaggio$")
+        find("^1/5$")
+        call("/lives/mochi/spend", token, {"requestId": str(uuid.uuid4())})
+        energy = call("/lives/mochi", token)
+        assert energy["lives"] == 0
+        tap("Livello 1 .*radura")
+        find("^Avvisami$")
+        print("PASS gift while waiting cleared the scheduled reminder", flush=True)
+        tap("^Avvisami$")
+        find("^Annulla promemoria$")
+        tap("^Al viaggio$")
+        find("^0/5$")
+        shell("input", "keyevent", "KEYCODE_HOME")
+        time.sleep(5)
+        shell("am", "kill", ui["pkg"])
+        due = energy["nextAt"] / 1000
+        assert 0 < due - time.time() <= 1810
+        print("Waiting for real life regeneration", round(due-time.time()), "seconds", flush=True)
+        while time.time() < due + 300:
+            notices = shell("dumpsys", "notification", "--noredact")
+            active = [line for line in notices.splitlines() if "NotificationRecord(" in line
+                      and "pkg="+ui["pkg"] in line and "id=317 " in line]
+            if active:
+                assert time.time() >= due-2, "Premature reminder"
+                break
+            time.sleep(min(60, max(5, due-time.time())))
+        else:
+            raise RuntimeError("Life reminder never delivered")
+        assert call("/lives/mochi", token)["lives"] == 1
+        print("PASS reminder delivered after regeneration, delay in seconds", round(time.time()-due), flush=True)
+        shell("input","keyevent","KEYCODE_WAKEUP")
+        shell("wm","dismiss-keyguard")
+        shell("cmd","statusbar","expand-notifications")
+        for _ in range(6):
+            time.sleep(2)
+            adb("shell","uiautomator","dump","/sdcard/notice.xml",timeout=20)
+            tree=ET.fromstring(adb("exec-out","cat","/sdcard/notice.xml"))
+            title=tree.find(".//node[@text='Il viaggio di Lea']")
+            if title is not None:
+                import re
+                x,y,r,b=map(int,re.findall(r"\d+",title.get("bounds")))
+                capture("cloud-life-delivered")
+                shell("input","tap",str((x+r)//2),str((y+b)//2))
+                break
+        else:
+            raise RuntimeError("Notification title not visible")
+        find("^1/5$",seconds=60)
+        capture("cloud-life-return")
+        print("PASS opening the notification restored the home with one life",flush=True)
+
+if sys.argv[2:] == ["--reminder"]:
+    check_delivery()
+    sys.exit(0)
+
 with ExitStack() as stack:
     with phone("MochiOne"):
         tap("Livello 1 .*radura")
