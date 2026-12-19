@@ -116,6 +116,38 @@ def login(credentials):
         print("Visible status:",[key for key in known if key in report])
         raise
 
+def check_invitation(player, token, peer, peer_token):
+    def relationship(owner, name):
+        friends = call("/friends/mochi", owner)["players"]
+        return next((entry["status"] for entry in friends if entry["name"] == name), None)
+
+    tap("^Apri il profilo$")
+    tap("Amici e vite")
+    find("Cerca giocatori")
+    shell("input", "tap", *find("friend name", field=0))
+    time.sleep(.8)
+    shell("input", "text", peer["name"])
+    time.sleep(.8)
+    if "mInputShown=true" in shell("dumpsys", "input_method"):
+        shell("input", "keyevent", "KEYCODE_BACK")
+    tap("Cerca giocatori")
+    find("Invita "+peer["name"])
+    capture("cloud-search")
+    tap("Invita "+peer["name"])
+    cancel = "Ritira invito a "+peer["name"]
+    find(cancel)
+    capture("cloud-invited")
+    assert relationship(token, peer["name"]) == "outgoing"
+    assert relationship(peer_token, player["name"]) == "incoming"
+    tap(cancel)
+    find("Invito ritirato")
+    assert relationship(token, peer["name"]) is None
+    assert relationship(peer_token, player["name"]) is None
+    shell("input", "keyevent", "KEYCODE_BACK")
+    tap("^Home$")
+    find("Livello 1 .*3 stelle su 3")
+    print("PASS player search, invitation and withdrawal confirmed by both accounts", flush=True)
+
 def restart():
     shell("am","force-stop",ui["pkg"])
     launch()
@@ -198,6 +230,7 @@ with ExitStack() as stack:
         capture("cloud-second")
         tap("^Home$")
         peer,peer_token=stack.enter_context(temporary_player())
+        check_invitation(player,token,peer,peer_token)
         call("/friends/mochi/invite",peer_token,{"name":player["name"]})
         call("/lives/mochi/spend",peer_token,{"requestId":str(uuid.uuid4())})
         assert call("/lives/mochi",peer_token)["lives"]==4
