@@ -2265,19 +2265,19 @@ else firstChapter();
 function openComic(ending=false,score=null){
   if($('leaComic'))return;
   const scenes=ending?[
-    ['Oltre il portale, la quercia! Lea contò le voci.','«Sei, sette… otto! Siamo tutti a casa!»'],
+    ['Al di là dell’ultimo portale c’era la vecchia quercia. Lea contò le voci dietro di sé.','«Sei, sette… otto! Siamo tutti a casa!»'],
     ['Timo vide le zampe stanche di Lea. «Hai fatto tutta quella strada per noi?»','«Il primo giorno, sotto questa quercia, tu mi hai fatto posto. Come potevo lasciarti solo?»'],
-    ['Sotto la quercia c’era una tavola illuminata dalle lanterne. Timo portò a Lea una tortina con una foglia d’oro.','«Stavolta la Festa del Benvenuto è per te!»'],
-    ['Il mattino dopo decisero di tenere la radura aperta a tutti. La chiamarono Parco dell’amicizia.','«Timo, tieni pronta una foglia. Magari domani arriva qualcuno con una valigia.»']
+    ['Sotto la quercia Timo portò a Lea una tortina con una foglia d’oro.','«Stavolta la Festa del Benvenuto è per te!»'],
+    ['Quella sera decisero di tenere la radura aperta a tutti. La chiamarono Parco dell’amicizia.','«Timo, tieni pronta una foglia. Magari domani arriva qualcuno con una valigia.»']
   ]:[
     ['Quando arrivò nel Bosco dei Mochi, Lea aveva una valigia e nessuno a cui chiedere la strada.','Timo le porse una foglia dorata. «Vieni, sotto la quercia c’è posto anche per te.»'],
-    ['Un anno dopo, Lea volle festeggiare il giorno in cui aveva trovato casa. Nacque così la Festa del Benvenuto.','«Una ghirlanda sotto la quercia! Così chi arriva saprà dove trovarci.»'],
-    ['Gli otto amici di Lea si misero al lavoro. Ago raccolse fiori e Timo trovò due ghiande.','«Perfette, Timo! Leghiamone una a ogni capo del filo.»'],
-    ['Prima che Lea potesse legarle, le ghiande presero a saltellare. Una dopo l’altra, presero il sentiero della collina.','Oria spalancò le ali. «Da quando le ghiande rotolano in salita?»'],
-    ['Sotto un arco di pietra le ghiande si fermarono. In alto brillava una foglia come quella di Lea.','«Sentite anche voi? Sembra che il bosco stia prendendo fiato…»'],
-    ['Le ghiande scattarono nella pietra. Un vortice sollevò i Mochi. Lea si aggrappò a una radice.','«Timo, dammi la zampa!» Si sfiorarono appena. Poi la corrente li separò.'],
-    ['Il portale si richiuse. Otto scie di luce correvano verso isole lontane. Tra le zampe di Lea la foglia si accese.','«La festa può aspettare. Non torno a casa senza di voi.»'],
-    ['Lea alzò la foglia verso l’arco. Il portale si riaprì su un mare di isole. La strada di casa era alle sue spalle.','Lea fece il primo passo. Aiutala ad aprire i sentieri e a ritrovare tutti e otto i Mochi.']
+    ['Un anno dopo, Lea volle festeggiare il giorno in cui aveva trovato casa. Nacque così la Festa del Benvenuto.','«Facciamo una ghirlanda, Timo! Così chi arriva saprà dove trovarci.»'],
+    ['Gli otto amici di Lea si divisero i compiti. Ago raccolse i fiori, Timo portò le more. Mancavano le ghiande per fermare il filo.','«Ne bastano due. Una per ogni capo!»'],
+    ['Appena Lea aprì il cestino, le ghiande saltarono fuori. Una dopo l’altra, presero il sentiero della collina.','Oria spalancò le ali. «Da quando le ghiande rotolano in salita?»'],
+    ['In cima al sentiero, le ghiande si fermarono sotto un arco di pietra. Tra le pietre brillava una foglia uguale a quella di Lea.','«Sentite anche voi? Sembra che il bosco stia prendendo fiato…»'],
+    ['Un vortice sollevò tutti. Lea e Timo si sfiorarono appena, poi la corrente li separò.','«Lea! Tienimi forte!»'],
+    ['Lea ricadde ai piedi dell’arco. Dall’altra parte, otto voci sempre più lontane. A terra, la sua foglia brillava ancora.','«La festa può aspettare. Non torno a casa senza di voi.»'],
+    ['Lea posò la foglia sulla pietra. L’arco si riaprì su un mare di isole. La strada di casa era alle sue spalle.','Lea fece il primo passo. Aiutala ad aprire i sentieri e a ritrovare tutti e otto i Mochi.']
   ];
   const comic=document.createElement('section'),origin=document.activeElement;
   comic.id='leaComic';comic.tabIndex=-1;
@@ -2338,7 +2338,7 @@ function openComic(ending=false,score=null){
     sheet.className='leaf-page';
     sheet.dataset.scene=page+(ending?8:0);
     if(ending&&!page)sheet.classList.add('homecoming');
-    const url='story111/hd-'+(page+(ending?8:0))+'.webp';
+    const url='story111/leaf-'+(page+(ending?8:0))+'.webp';
     sheet.style.setProperty('--illustration','url("'+url+'")');
     sheet.innerHTML='<div class="leaf-art"></div><div class="leaf-light" aria-hidden="true"></div><p></p><blockquote></blockquote>';
     sheet.querySelector('p').textContent=scenes[page][0];
@@ -2364,7 +2364,7 @@ function openComic(ending=false,score=null){
     prev.setAttribute('aria-label','Pagina precedente');prev.onclick=back;
     const front=comic.firstElementChild;
     comic.replaceChildren(sheet,prev,turn);
-    if(page+1<scenes.length){const preload=new Image();preload.src='story111/hd-'+(page+(ending?9:1))+'.webp';preload.decode?.().catch(()=>{})}
+    if(page+1<scenes.length){const preload=new Image();preload.src='story111/leaf-'+(page+(ending?9:1))+'.webp';preload.decode?.().catch(()=>{})}
     if(!short&&delta)curl(front,delta);
     comic.focus({preventScroll:true});
   }
