@@ -68,7 +68,7 @@ def phone(name):
                 if page == 7:
                     find("Inizia il viaggio")
                 shell("input","tap","680","1510")
-                time.sleep(.8)
+                time.sleep(2.4)
             find("Apri il profilo")
             yield
         finally:
