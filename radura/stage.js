@@ -1062,11 +1062,23 @@ function showEmptyLives(energy,recheck,online){
     window.addEventListener('mochi-reminder',paintReminder);
   }
   function paintReminder(){
-    if(reminderButton)reminderButton.textContent=reminder.scheduled()>Date.now()?'Annulla promemoria':'Avvisami';
+    if(!reminderButton)return;
+    const active=reminder.scheduled()>Date.now();
+    const label=active?'Annulla promemoria':'Avvisami';
+    if(reminderButton.textContent!==label)reminderButton.textContent=label;
+    return active;
   }
 
   const session=online?sessionStorage.getItem('mochi-player-session'):null;
   let timer,busy=false,checkedDeadline=null,nextCheck=Date.now()+30000;
+  function readyToPlay(balance){
+    $('panelTitle').textContent='Si riparte!';
+    message.textContent=online?'Hai di nuovo una vita disponibile.':'Una vita si è rigenerata.';
+    retry.textContent='Gioca';
+    homeLives(balance);
+    if(reminderButton){reminderButton.hidden=true;reminder.cancel()}
+    stop();
+  }
   async function checkBalance(){
     if(!session||busy||document.hidden||Date.now()<nextCheck)return;
     nextCheck=Date.now()+30000;
@@ -1076,12 +1088,8 @@ function showEmptyLives(energy,recheck,online){
       if(!response.ok)return;
       const latest=await response.json();
       if(!panel.open||!message.isConnected||session!==sessionStorage.getItem('mochi-player-session'))return;
-      if(latest.lives>0){
-        message.textContent='Hai di nuovo una vita disponibile.';
-        retry.textContent='Gioca';
-        if(reminderButton){reminderButton.hidden=true;reminder.cancel()}
-        stop();
-      }else if(Number.isFinite(latest.nextAt))energy=latest;
+      if(latest.lives>0)readyToPlay(latest);
+      else if(Number.isFinite(latest.nextAt))energy=latest;
     }catch{}finally{busy=false}
   }
   function resume(){nextCheck=0;refresh()}
@@ -1102,16 +1110,18 @@ function showEmptyLives(energy,recheck,online){
     }
     checkBalance();
     if(remaining===0){
+      if(!online){readyToPlay(guestEnergy());return}
       if(reminderButton)reminderButton.hidden=true;
-      message.textContent=online?'È il momento di verificare la prossima vita.':'Una vita si è rigenerata.';
-      retry.textContent=online?'Ricontrolla':'Gioca';
-      if(!online)stop();else if(!document.hidden)timer=setTimeout(refresh,1000);
+      message.textContent='È il momento di verificare la prossima vita.';
+      retry.textContent='Ricontrolla';
+      if(!document.hidden)timer=setTimeout(refresh,1000);
       return
     }
-    if(reminderButton){reminderButton.hidden=false;paintReminder()}
+    if(reminderButton)reminderButton.hidden=false;
+    const active=paintReminder();
     retry.textContent='Ricontrolla';
     const clock=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
-    message.textContent='Prossima vita tra '+clock+'.'+(online?' Puoi anche riceverne una da un amico.':'');
+    message.textContent='Prossima vita tra '+clock+'.'+(active?' La notifica può arrivare più tardi.':online?' Puoi anche riceverne una da un amico.':'');
     if(!document.hidden)timer=setTimeout(refresh,1000);
   }
   document.addEventListener('visibilitychange',resume);
