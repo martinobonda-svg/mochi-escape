@@ -95,6 +95,11 @@ let complete=0,equipped=null,owned=['classic'],look='classic',hat='none',neck='n
 const prices={classic:0,honey:4,moon:8,copper:12,silver:16,umber:20,dawn:24,aurora:28};
 const coats=Wardrobe.costumes.map(([id,name])=>({id,name,price:prices[id]}));
 let gems=0,hintsByRoom={},levelStars={},hintReceipt=null;
+const paidHints=new Set();
+function validPaidHint(key){
+  return typeof key==='string'&&/^(?:0|[1-9]\d?):[1-7]:[0-7]:[0-9ab]{36}$/.test(key)
+    &&Number(key.split(':',1)[0])<Radura.levels.length;
+}
 function amberButtons(amount){return amount+(amount===1?' bottone':' bottoni')+' d’ambra'}
 function amberAmount(amount,reward=false){
   const label=document.createElement('span');
@@ -175,7 +180,9 @@ if(current){data=JSON.parse(current)}else{
     const end=localStorage.getItem('mochi-complete-v03')==='1'?30:old===19&&localStorage.getItem('mochi-complete-v02')==='1'?20:old;
     data={complete:[0,1,2,3,4,10,11,12,13,19,20,21,23,26,29].filter(i=>i<end).length};
   }
-}hintReceipt=typeof data.hintReceipt==='string'?data.hintReceipt:null;complete=Math.max(0,Math.min(Radura.levels.length,parseInt(data.complete)||0));owned=coats.filter(c=>!c.price||data.owned?.includes(c.id)).map(c=>c.id);gems=Number.isSafeInteger(data.gems)?Math.max(0,data.gems):Math.max(0,complete-(owned.includes('honey')?2:0)-(owned.includes('moon')?4:0));if(data.hintsByRoom&&typeof data.hintsByRoom==='object'){
+}
+if(Array.isArray(data.paidHints))for(const key of data.paidHints)if(validPaidHint(key))paidHints.add(key);
+hintReceipt=typeof data.hintReceipt==='string'?data.hintReceipt:null;complete=Math.max(0,Math.min(Radura.levels.length,parseInt(data.complete)||0));owned=coats.filter(c=>!c.price||data.owned?.includes(c.id)).map(c=>c.id);gems=Number.isSafeInteger(data.gems)?Math.max(0,data.gems):Math.max(0,complete-(owned.includes('honey')?2:0)-(owned.includes('moon')?4:0));if(data.hintsByRoom&&typeof data.hintsByRoom==='object'){
   for(const room of Radura.levels){const n=data.hintsByRoom[room.originalIndex];if(Number.isInteger(n)&&n>=0&&n<=3)hintsByRoom[room.originalIndex]=n}
 }else if(Number.isInteger(data.freeHints)&&Radura.levels[complete]){
   hintsByRoom[Radura.levels[complete].originalIndex]=Math.max(0,Math.min(3,data.freeHints));
@@ -186,7 +193,7 @@ trinkets=Object.keys(trinketPrices).filter(id=>data.trinkets?.includes(id)||Obje
   if((!data.journey45&&Array.isArray(data.legacyFriends)&&5+Object.values(friends).indexOf(f)*10<=complete)||data.legacyFriends?.includes(f.name)||(!Array.isArray(data.legacyFriends)&&f.legacyAt<=complete))legacyFriends.add(f.name);
 }
 if(isSaved(friends[data.friend]))equipped=data.friend}catch{}
-function journeySnapshot(){return {journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,hintsByRoom,levelStars,owned,trinkets,look:owned.includes(look)?look:'classic',hat,neck,baseAccessories,knownBlocks:[...learned],bookReveals:[...rescued]}}
+function journeySnapshot(){return {journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,hintsByRoom,paidHints:[...paidHints],levelStars,owned,trinkets,look:owned.includes(look)?look:'classic',hat,neck,baseAccessories,knownBlocks:[...learned],bookReveals:[...rescued]}}
 // Postgres jsonb may reorder object fields. Preserve array order and JSON types.
 function journeyContent(value){
   return JSON.stringify(value,(_,item)=>item && typeof item==='object' && !Array.isArray(item)
@@ -912,7 +919,7 @@ function findHint(){
 }
 function updateHintAllowance(){
   const remaining=hintsByRoom[level().originalIndex]??3;
-  const repeat=hintReceipt!==null && hintReceipt===hintPosition();
+  const repeat=hintReceipt===hintPosition()||paidHints.has(paidHintKey());
   const badge=$('hintAllowance');
   badge.textContent=repeat?'Rivedi':remaining?remaining+' gratis':'1 bottone';
   $('hint').setAttribute('aria-label',repeat?'Rivedi lo stesso indizio gratuitamente':
@@ -920,6 +927,12 @@ function updateHintAllowance(){
 }
 function hintPosition(){
   return JSON.stringify([attemptId,index,moves,bonus,[...spent].sort(),board]);
+}
+// Match the solver inputs, independent of the attempt and visual tray order.
+function paidHintKey(){
+  let used=0;
+  for(const slot of spent)used|=1<<slot;
+  return [level().originalIndex,6+bonus-moves,used,board.map(v=>(v+1).toString(12)).join('')].join(':');
 }
 $('hint').onclick=()=>{
   if(phase!=='ready'||breaking||$('panel').open)return;
@@ -929,7 +942,8 @@ $('hint').onclick=()=>{
   function reveal(){
     Feedback.play('hint');showHintMove(move);updateHintAllowance();
   }
-  if(position===hintReceipt){reveal();return}
+  const key=paidHintKey();
+  if(position===hintReceipt||paidHints.has(key)){reveal();return}
   const room=level().originalIndex;
   const freeHints=hintsByRoom[room]??3;
   function recordHint(){
@@ -937,12 +951,12 @@ $('hint').onclick=()=>{
     if(!rememberAttempt())return false;
     const previousReceipt=hintReceipt;
     if(freeHints>0)hintsByRoom[room]=freeHints-1;
-    else gems--;
+    else {gems--;paidHints.add(key)}
     hintReceipt=position;
     if(save())return true;
     hintReceipt=previousReceipt;
     if(freeHints>0)hintsByRoom[room]=freeHints;
-    else gems++;
+    else {gems++;paidHints.delete(key)}
     return false;
   }
   const saveError='Non riesco a salvare questo indizio. Il saldo e gli indizi gratuiti sono intatti. Riprova.';
@@ -961,7 +975,7 @@ $('hint').onclick=()=>{
   body.append('Costo: ',amberAmount(1),document.createElement('br'),'Dopo l’indizio: ',amberAmount(gems-1));
   action('Annulla',closePanel);
   action('Usa un bottone',()=>{
-    if(!$('panel').open||phase!=='ready'||position!==hintPosition()||hintReceipt===position||gems<1)return;
+    if(!$('panel').open||phase!=='ready'||position!==hintPosition()||hintReceipt===position||paidHints.has(key)||gems<1)return;
     if(!recordHint()){body.textContent=saveError;return}
     closePanel();reveal();
   });
@@ -1308,6 +1322,7 @@ function readableJourney(data){
     !(Array.isArray(data[k])&&data[k].every(v=>typeof v==='string'))))return false;
   if('knownBlocks' in data&&!(Array.isArray(data.knownBlocks)&&data.knownBlocks.every(
     value=>typeof value==='string'||count(value))))return false;
+  if('paidHints' in data&&(!Array.isArray(data.paidHints)||!data.paidHints.every(validPaidHint)))return false;
   if('hintsByRoom' in data&&(!record(data.hintsByRoom)||!Object.entries(data.hintsByRoom).every(
     ([key,n])=>Radura.levels.some(room=>String(room.originalIndex)===key)&&count(n)&&n<=3)))return false;
   if('levelStars' in data&&(!record(data.levelStars)||!Object.entries(data.levelStars).every(
