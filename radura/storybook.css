@@ -528,6 +528,11 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 .travel-pass details{color:#fff3d4;background:#301c13a6;border-radius:13px;font:600 14px system-ui;padding:0 14px}
 .travel-pass summary{padding:12px 0;cursor:pointer}
 .travel-pass details button{display:block;width:100%;margin-bottom:10px}
+.travel-pass>button.sync-warning,#panel .player-desk p.sync-warning{background:#ffdf91;color:#602f1c;border:2px solid #bc6e35;border-radius:14px;padding:9px 12px}
+.journey-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.journey-pair section{background:#fff7e2;border-radius:13px;border:1px solid #c7a77e;padding:8px;font:500 13px/1.6 system-ui}
+.journey-pair strong{display:block;text-align:center;font:700 17px Georgia;color:#25564d;border-bottom:1px dashed #c7a77e;margin-bottom:4px;padding-bottom:5px}
+.journey-pair div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px}
 #panel:has(.player-desk){width:min(94vw,420px);max-width:94vw;max-height:88dvh;overflow:auto;padding:16px 16px 12px;color:#422c22}
 #panel:has(.player-desk) #panelTitle{font:700 24px Georgia;overflow-wrap:anywhere;margin:0 0 12px}
 #panel:has(.player-desk) #panelBody{font:500 15px/1.38 system-ui;max-height:none;overflow:visible;margin:0}

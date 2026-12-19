@@ -212,15 +212,34 @@ const autoJourney=(()=>{
     return record?.session===place.token?record:null;
   }
   function statusText(record){
-    if(record.conflict)return 'Il viaggio online è cambiato su un altro dispositivo. Scegli quale copia conservare.';
+    if(record.conflict)return 'Salvataggio automatico in pausa. Scegli quale copia conservare.';
     return record.pending?'Salvataggio automatico · aggiornamento in attesa.':'Copia online aggiornata · salvataggio automatico attivo.';
   }
   function store(record){
     const place=locationForSession();
     if(place?.token!==record.session)return;
     place.storage.setItem(place.key,JSON.stringify(record));
+    const tile=document.getElementById('profileSync');
+    if(tile?.dataset.syncId===record.id)describeTile(tile,record);
     const label=document.getElementById('journeySyncStatus');
     if(label?.dataset.syncId===record.id && label.textContent!==statusText(record))label.textContent=statusText(record);
+  }
+  function describeTile(tile,record){
+    tile.dataset.syncId=record.id;
+    tile.classList.toggle('sync-warning',record.conflict);
+    tile.querySelector('strong').textContent=record.conflict?'Confronta salvataggi':'Salvataggi';
+    tile.querySelector('small').textContent=record.conflict?'Due copie diverse · invio in pausa':
+      record.pending?'Aggiornamento in attesa':'Salvataggio automatico attivo';
+  }
+  function observeCloud(id,cloud,current){
+    const record=state();
+    // A read may finish after a new login, a save or a restore. The writer
+    // reconciles its own pending acknowledgements, including lost responses.
+    if(!record||record.id!==id||record.pending||record.sending||
+      !Number.isSafeInteger(cloud.version)||cloud.version<=record.version)return;
+    record.conflict=journeyContent(cloud.progress)!==journeyContent(current);
+    if(!record.conflict)record.version=cloud.version;
+    store(record);
   }
   function schedule(delay=400){
     clearTimeout(timer);timer=setTimeout(()=>flush().catch(()=>schedule(30000)),delay);
@@ -258,7 +277,10 @@ const autoJourney=(()=>{
         if(journeyContent(remote.progress)===journeyContent(sent))version=remote.version;
         else{
           const latest=state();
-          if(latest?.id===record.id){latest.conflict=true;store(latest)}
+          if(latest?.id===record.id){
+            latest.conflict=true;store(latest);
+            document.getElementById('journeySyncStatus')?.refreshConflict?.(remote);
+          }
           return;
         }
       }else if(put.status===401){
@@ -278,7 +300,7 @@ const autoJourney=(()=>{
   window.addEventListener('online',()=>schedule(0));
   window.addEventListener('pageshow',()=>schedule(0));
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')schedule(0)});
-  return {state,enable,disable,changed,statusText,retry:()=>schedule(0)};
+  return {state,enable,disable,changed,statusText,describeTile,observeCloud,retry:()=>schedule(0)};
 })();
 function save(){
   const snapshot=journeySnapshot();
@@ -1332,13 +1354,19 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
     box.append(notice);
   }
   async function account(){
-    const [list,energy,cloud]=await Promise.all([request('/friends/mochi'),request('/lives/mochi'),previewMode==='real'?request('/progress/mochi'):null]);
-    if(!box.isConnected)return;
+    const syncId=autoJourney.state()?.id;
+    let [list,energy,cloud]=await Promise.all([request('/friends/mochi'),request('/lives/mochi'),previewMode==='real'?request('/progress/mochi'):null]);
+    if(!box.isConnected||sessionStorage.getItem(sessionKey)!==token)return;
+    if(syncId&&cloud)autoJourney.observeCloud(syncId,cloud,journeySnapshot());
     const accountLabel=energy.playerName?'Account · '+energy.playerName:'Account collegato';
     function showAccountName(){const heading=document.createElement('h3');heading.textContent=accountLabel;box.append(heading)}
     title.textContent=energy.playerName||'Il tuo account';
     box.replaceChildren();
-    tabs(['Viaggio','Amici','Sicurezza'],section,label=>{section=label;draw()});
+    tabs(['Viaggio','Amici','Sicurezza'],section,label=>{
+      if(label===section)return;
+      section=label;
+      if(label==='Viaggio')openConnected();else draw();
+    });
     function draw(){
     box.replaceChildren(box.firstElementChild);
     for(const b of box.querySelectorAll('nav button'))b.setAttribute('aria-pressed',String(b.textContent===section));
@@ -1369,16 +1397,31 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
     }
     }
     if(section==='Viaggio'){
-    explain('I progressi restano sul telefono. Salva una copia online per ritrovarli su un altro dispositivo.');
+    if(!autoJourney.state())explain('I progressi restano sul telefono. Salva una copia online per ritrovarli su un altro dispositivo.');
     if(cloud){
       const backup=document.createElement('p');
       const readable=readableJourney(cloud.progress);
       backup.textContent=cloud.progress&&!readable?'Copia online incompatibile. Puoi sostituirla con il viaggio su questo telefono.':cloud.progress?'Copia online · livelli completati: '+cloud.progress.complete:'Nessuna copia online del viaggio.';
-      box.append(backup);
+      function compareJourneys(){
+        const grid=document.createElement('div');grid.className='journey-pair';
+        for(const [name,data] of [['Telefono',journeySnapshot()],['Online',cloud.progress]]){
+          const card=document.createElement('section'),heading=document.createElement('strong');
+          heading.textContent=name;card.append(heading);
+          const stars=Object.values(data.levelStars||{}).reduce((a,b)=>a+b,0);
+          for(const [label,value] of [['Livelli',data.complete],['Stelle',stars],['Bottoni',data.gems??0],['Costumi',data.owned?.length??0],['Accessori',data.trinkets?.length??0]]){
+            const row=document.createElement('div'),number=document.createElement('b');
+            number.textContent=value;row.append(label,number);card.append(row);
+          }
+          grid.append(card);
+        }
+        box.append(grid);
+      }
+      if(readable)compareJourneys();else box.append(backup);
       function reviewCopy(label, description, apply){
         box.replaceChildren();
         showAccountName();
-        for(const text of [description,
+        if(readable){explain(description);compareJourneys()}
+        else for(const text of [description,
           'Su questo telefono · '+complete+' livelli completati · '+amberButtons(gems),
           readable?'Copia online · '+cloud.progress.complete+' livelli completati · '+amberButtons(cloud.progress.gems??0):cloud.progress?'Copia online incompatibile':'Prima copia online']){
           const line=document.createElement('p');line.textContent=text;box.append(line);
@@ -1422,14 +1465,15 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
         const label=document.createElement('p');
         label.id='journeySyncStatus';label.dataset.syncId=sync.id;label.setAttribute('role','status');
         label.textContent=autoJourney.statusText(sync);
+        label.refreshConflict=remote=>{if(remote.version>cloud.version){cloud=remote;draw()}};
+        if(sync.conflict)label.className='sync-warning';
         box.append(label);
-        button('Disattiva salvataggio automatico',async()=>{autoJourney.disable();await account()});
       }else button('Attiva salvataggio automatico',()=>reviewCopy('Attiva e salva',
         'Usare il viaggio di questo telefono come copia online e aggiornarlo dopo i prossimi progressi?',()=>upload(true)));
-      button('Salva viaggio online',()=>cloud.progress
+      button(sync?.conflict?'Conserva la copia del telefono':'Salva viaggio online',()=>cloud.progress
         ? reviewCopy('Sostituisci copia online','Il viaggio su questo telefono sostituirà la copia online.',upload)
         : reviewCopy('Crea copia online','Salvare il viaggio di questo telefono in questo account?',upload));
-      if(readable)button('Ripristina viaggio online',()=>reviewCopy('Usa il viaggio online',
+      if(readable)button(sync?.conflict?'Conserva la copia online':'Ripristina viaggio online',()=>reviewCopy('Usa il viaggio online',
         'La copia online sostituirà il viaggio e il tentativo in corso su questo telefono.',async()=>{
           const confirmation=box.querySelector('button:last-of-type');
           const local=JSON.stringify(journeySnapshot());
@@ -1445,6 +1489,7 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
           if(autoJourney.state())autoJourney.enable(latest.version);
           discardAttempt();location.reload();
         }));
+      if(sync)button('Disattiva salvataggio automatico',async()=>{autoJourney.disable();await account()}).classList.add('quiet');
     }
     }
     if(section==='Amici'){
@@ -1653,13 +1698,16 @@ function showProfile(){
     art.src='islands/charm-'+icon+'.webp';art.alt='';
     heading.textContent=title;caption.textContent=detail;copy.append(heading,caption);
     item.append(art,copy);item.onclick=fn;card.append(item);
+    return item;
   }
   function visit(section,create=false){
     openPlayerAccount(null,section,create);
     $('panel').addEventListener('close',()=>{if(card.isConnected)tab('account')},{once:true});
   }
   if(accountAvailable){
-    entry('homeTab',linked?'Salvataggi':'Crea account',linked?'Salva o recupera il viaggio online':'Salva online senza email',()=>visit('Viaggio',!linked));
+    const tile=entry('homeTab',linked?'Salvataggi':'Crea account',linked?'Salva o recupera il viaggio online':'Salva online senza email',()=>visit('Viaggio',!linked));
+    const sync=autoJourney.state();
+    if(sync){tile.id='profileSync';autoJourney.describeTile(tile,sync)}
     entry('friends','Amici e vite',linked?'Invita giocatori e dona vite':'Accedi per giocare con gli amici',()=>visit('Amici'));
     entry('hint',linked?'Sicurezza':'Accedi',linked?'Password, codice di recupero e uscita':'Ho già un account Mochi',()=>visit(linked?'Sicurezza':'Viaggio'));
   }else card.append(note);
