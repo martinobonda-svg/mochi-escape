@@ -213,6 +213,7 @@ const autoJourney=(()=>{
     return record?.session===place.token?record:null;
   }
   function statusText(record){
+    if(record.expired)return 'Viaggio salvato sul telefono. Accedi di nuovo per aggiornare la copia online.';
     if(record.conflict)return 'Salvataggio automatico in pausa. Scegli quale copia conservare.';
     return record.pending?'Salvataggio automatico · aggiornamento in attesa.':'Copia online aggiornata · salvataggio automatico attivo.';
   }
@@ -223,11 +224,20 @@ const autoJourney=(()=>{
     const tile=document.getElementById('profileSync');
     if(tile?.dataset.syncId===record.id)describeTile(tile,record);
     const label=document.getElementById('journeySyncStatus');
-    if(label?.dataset.syncId===record.id && label.textContent!==statusText(record))label.textContent=statusText(record);
+    if(label?.dataset.syncId===record.id){
+      label.classList.toggle('sync-warning',!!(record.conflict||record.expired));
+      if(label.textContent!==statusText(record))label.textContent=statusText(record);
+      if(record.expired)label.refreshExpired?.();
+    }
   }
   function describeTile(tile,record){
     tile.dataset.syncId=record.id;
-    tile.classList.toggle('sync-warning',record.conflict);
+    tile.classList.toggle('sync-warning',!!(record.conflict||record.expired));
+    if(record.expired){
+      tile.querySelector('strong').textContent='Accedi di nuovo';
+      tile.querySelector('small').textContent='Viaggio salvato sul telefono';
+      return;
+    }
     tile.querySelector('strong').textContent=record.conflict?'Confronta salvataggi':'Salvataggi';
     tile.querySelector('small').textContent=record.conflict?'Due copie diverse · invio in pausa':
       record.pending?'Aggiornamento in attesa':'Salvataggio automatico attivo';
@@ -257,11 +267,18 @@ const autoJourney=(()=>{
   function changed(snapshot){
     const record=state();
     if(!record||record.conflict)return;
-    record.pending=snapshot;store(record);schedule();
+    record.pending=snapshot;store(record);if(!record.expired)schedule();
+  }
+  function expire(id){
+    const latest=state();
+    if(latest?.id!==id)return;
+    latest.expired=true;
+    latest.sending=null;
+    store(latest);
   }
   async function flush(){
     const record=state();
-    if(busy||!record?.pending||record.conflict)return;
+    if(busy||!record?.pending||record.conflict||record.expired)return;
     const sent=record.sending??record.pending;
     if(!record.sending){record.sending=sent;store(record)}
     busy=true;
@@ -269,10 +286,12 @@ const autoJourney=(()=>{
     try{
       const path='/progress/mochi',headers={Authorization:'Bearer '+record.session,'Content-Type':'application/json'};
       const put=await playerFetch(path,{method:'PUT',headers,body:JSON.stringify({version:record.version,progress:sent})});
+      if(put.status===401)return expire(record.id);
       let version;
       if(put.ok)version=(await put.json()).version;
       else if(put.status===409){
         const get=await playerFetch(path,{headers,cache:'no-store'});
+        if(get.status===401)return expire(record.id);
         if(!get.ok)return;
         const remote=await get.json();
         if(journeyContent(remote.progress)===journeyContent(sent))version=remote.version;
@@ -284,9 +303,6 @@ const autoJourney=(()=>{
           }
           return;
         }
-      }else if(put.status===401){
-        if(state()?.id===record.id)disable();
-        return;
       }else return;
       const latest=state();
       if(latest?.id!==record.id||!Number.isSafeInteger(version))return;
@@ -295,7 +311,7 @@ const autoJourney=(()=>{
       store(latest);delay=400;
     }finally{
       busy=false;
-      const next=state();if(next?.pending&&!next.conflict)schedule(delay);
+      const next=state();if(next?.pending&&!next.conflict&&!next.expired)schedule(delay);
     }
   }
   window.addEventListener('online',()=>schedule(0));
@@ -1354,6 +1370,15 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
   const sessionKey='mochi-player-session';
   let token=sessionStorage.getItem(sessionKey);
   const notice=document.createElement('p');notice.setAttribute('role','status');
+  function renewSession(){
+    if(!token||sessionStorage.getItem(sessionKey)!==token)return;
+    autoJourney.disable();
+    sessionStorage.removeItem(sessionKey);
+    updatePlayWardrobe(null,[]);
+    token=null;
+    login();
+    notice.textContent='Sessione scaduta. Il viaggio è sul telefono. Accedi e riattiva il salvataggio automatico.';
+  }
   function input(label,type='text'){
     const el=document.createElement('input');el.type=type;el.placeholder=label;
     const field=document.createElement('label');field.textContent=label;
@@ -1569,6 +1594,7 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
         label.id='journeySyncStatus';label.dataset.syncId=sync.id;label.setAttribute('role','status');
         label.textContent=autoJourney.statusText(sync);
         label.refreshConflict=remote=>{if(remote.version>cloud.version){cloud=remote;draw()}};
+        label.refreshExpired=renewSession;
         if(sync.conflict)label.className='sync-warning';
         box.append(label);
       }else button('Attiva salvataggio automatico',()=>reviewCopy('Attiva e salva',
@@ -1740,7 +1766,8 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
     }
   }
   action('Chiudi',closePanel);
-  if(token)openConnected();else login(signup);
+  if(autoJourney.state()?.expired)renewSession();
+  else if(token)openConnected();else login(signup);
 }
 function showProfile(){
   const current=Math.min(complete+1,Radura.levels.length);

@@ -11,7 +11,7 @@ const source=script.slice(start,end)+'\nglobalThis.sync=autoJourney;';
 const sessionStorage=new Map([['mochi-player-session','device.'+'A'.repeat(43)]]);
 sessionStorage.getItem=k=>sessionStorage.get(k);
 const local=new Map();
-let serial=0,job,remote,version=0,offline=false,drop=false,requests=0;
+let serial=0,job,remote,version=0,offline=false,drop=false,requests=0,expiredMethod;
 const context={
   previewMode:'real',sessionStorage,
   window:{addEventListener(){}},document:{addEventListener(){},getElementById(){}},
@@ -22,6 +22,7 @@ const context={
     requests++;
     if(offline)throw Error('offline');
     const reply=(status,data)=>({ok:status===200,status,json:async()=>data});
+    if(expiredMethod===(options.method||'GET'))return reply(401);
     if(options.method!=='PUT')return reply(200,{progress:remote,version});
     const input=JSON.parse(options.body);
     if(input.version!==version)return reply(409);
@@ -88,4 +89,25 @@ sessionStorage.set('mochi-player-session','device.'+'B'.repeat(43));
 await flush();
 assert.equal(sync.state(),null);
 assert.equal(requests,before);
-console.log('PASS offline restart, lost reply, nested key order, queued progress, two-device conflict, account switch');
+for(const method of ['PUT','GET']){
+  sync.enable(method==='GET'?version-1:version);
+  const tile={dataset:{syncId:sync.state().id},classList:{toggle(){}},querySelector:()=>caption};
+  const caption={};
+  const label={dataset:tile.dataset,classList:tile.classList};
+  context.document.getElementById=id=>id==='profileSync'?tile:label;
+  expiredMethod=method;
+  sync.changed(progress(6));
+  await flush();
+  assert.equal(sync.state()?.expired,true,method+' session must be flagged');
+  assert.match(caption.textContent,/telefono/);
+  assert.match(label.textContent,/Accedi/);
+  assert.equal(job,null);
+  const count=requests;
+  sync.changed(progress(7));
+  sync.retry();
+  await flush();
+  assert.equal(requests,count);
+  assert.equal(sync.state().pending.complete,7);
+  assert.equal(remote.complete,3);
+}
+console.log('PASS offline restart, lost reply, nested key order, queued progress, two-device conflict, account switch, expired PUT and GET');
