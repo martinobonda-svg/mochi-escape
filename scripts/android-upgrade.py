@@ -61,6 +61,40 @@ def find(pattern, seconds=38, field=None):
 def tap(pattern):
     shell("input","tap",*find(pattern))
 
+def frame_metrics(report, label):
+    # Keep frame order. A stale completion value must break the chain,
+    # otherwise the next interval includes multiple rendered frames.
+    metrics={"sample":label,"frames":0,"invalid_completions":0}
+    for field,prefix in (("FrameCompleted",""),("SwapBuffers","swap_")):
+        gaps=[]
+        for section in report.split("---PROFILEDATA---")[1::2]:
+            previous=None
+            for row in csv.DictReader(section.strip().splitlines()):
+                try:
+                    stamp=int(row[field])
+                    valid=(int(row["Flags"])==0 and
+                           0<int(row["IntendedVsync"])<=int(row["IssueDrawCommandsStart"])<=stamp<2**62)
+                except (KeyError,ValueError,TypeError):
+                    valid=False
+                if not valid:
+                    previous=None
+                    if not prefix:
+                        metrics["invalid_completions"]+=1
+                    continue
+                if previous is not None and stamp>previous:
+                    gaps.append(round((stamp-previous)/1e6,2))
+                previous=stamp
+                if not prefix:
+                    metrics["frames"]+=1
+        gaps.sort()
+        metrics[prefix+"gaps_ms"]=gaps
+        if gaps:
+            metrics.update({prefix+"median_ms":gaps[len(gaps)//2],
+                            prefix+"p95_ms":gaps[int(.95*len(gaps))],
+                            prefix+"worst_ms":gaps[-1],
+                            prefix+"over_100ms":sum(x>100 for x in gaps)})
+    return metrics
+
 def measure_turn(label, position):
     # Keep UI dumps and screenshots out of the timed interval. These are HWUI
     # completion intervals on this emulator, not display timestamps on a phone.
@@ -69,23 +103,9 @@ def measure_turn(label, position):
     time.sleep(2.25)
     report=shell("dumpsys","gfxinfo",pkg,"framestats")
     (out/(label+".txt")).write_text(report)
-    stamps=set()
-    for section in report.split("---PROFILEDATA---")[1::2]:
-        for row in csv.DictReader(section.strip().splitlines()):
-            try:
-                complete=int(row["FrameCompleted"])
-                if int(row["Flags"])==0 and 0<int(row["IntendedVsync"])<=complete<2**62:
-                    stamps.add(complete)
-            except (KeyError,ValueError,TypeError):
-                continue
-    times=sorted(stamps)
-    gaps=sorted(round((b-a)/1e6,2) for a,b in zip(times,times[1:]))
-    metrics={"sample":label,"frames":len(times),"gaps_ms":gaps}
-    if gaps:
-        metrics.update(median_ms=gaps[len(gaps)//2],p95_ms=gaps[int(.95*len(gaps))],
-                       worst_ms=gaps[-1],over_100ms=sum(x>100 for x in gaps))
+    metrics=frame_metrics(report,label)
     (out/(label+".json")).write_text(json.dumps(metrics))
-    print("HWUI",{k:v for k,v in metrics.items() if k!="gaps_ms"},flush=True)
+    print("HWUI",{k:v for k,v in metrics.items() if not k.endswith("gaps_ms")},flush=True)
 
 def read_story(ending=False, first_capture=None, benchmark=None):
     final = "Entra nel Parco dell’amicizia" if ending else "Inizia il viaggio"

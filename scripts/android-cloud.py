@@ -53,7 +53,7 @@ def temporary_player(in_app=False):
                 time.sleep(2)
 
 @contextmanager
-def phone(name):
+def phone(name, package=apk, benchmark=None):
     binary=os.environ["ANDROID_HOME"]+"/emulator/emulator"
     with open(name+".log","w") as log:
         emu=subprocess.Popen([binary,"-avd",name,"-port","5554","-no-window","-no-snapshot",
@@ -73,10 +73,10 @@ def phone(name):
             shell("wm","dismiss-keyguard")
             shell("wm","density","320")
             print("Starting",name,flush=True)
-            install(apk)
+            install(package)
             launch()
             time.sleep(14)
-            ui["read_story"](first_capture="cloud-intro-"+name)
+            ui["read_story"](first_capture="cloud-intro-"+name,benchmark=benchmark)
             find("Apri il profilo")
             yield
         finally:
@@ -465,6 +465,20 @@ def check_delivery():
         find("^1/5$",seconds=60)
         capture("cloud-life-return")
         print("PASS opening the notification restored the home with one life",flush=True)
+
+if sys.argv[2:3] == ["--motion"]:
+    for device, package, label in (("MochiOne",sys.argv[3],"motion-before"),
+                                   ("MochiTwo",apk,"motion-after")):
+        with phone(device,package,label+"-cold"):
+            tap("Apri il profilo")
+            tap("Storia e tutorial")
+            tap("Rivedi l.inizio")
+            find("Volta pagina")
+            time.sleep(8)
+            ui["read_story"](benchmark=label+"-replay")
+            find("Storia e tutorial")
+            print("PASS first read and replay",label,flush=True)
+    sys.exit(0)
 
 if sys.argv[2:] == ["--reminder"]:
     check_delivery()

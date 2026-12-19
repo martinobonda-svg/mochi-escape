@@ -1,7 +1,7 @@
 name: Mochi Android cloud
 on:
   push:
-    branches: [codex/mochi-account-qa, codex/mochi-reminder-qa, codex/mochi-timer-qa]
+    branches: [codex/mochi-account-qa, codex/mochi-reminder-qa, codex/mochi-timer-qa, codex/mochi-motion-qa]
     paths: ['scripts/android-cloud.py', 'scripts/android-upgrade.py', 'scripts/android-reminder.sh', 'play/src/main/java/com/mochiescape/puzzle/LifeReminder.java', '.github/workflows/android-cloud.yml']
 permissions:
   contents: read
@@ -25,10 +25,17 @@ jobs:
           PLAYER_API_ORIGIN: ${{ vars.PLAYER_API_ORIGIN }}
           CHECK_REMINDER: ${{ github.ref_name == 'codex/mochi-reminder-qa' }}
           TIMER_ONLY: ${{ github.ref_name == 'codex/mochi-timer-qa' }}
+          MOTION: ${{ github.ref_name == 'codex/mochi-motion-qa' }}
         run: |
           set -eu
-          curl -fsSL --retry 3 https://github.com/martinobonda-svg/mochi-escape/releases/download/mochi-play-beta-0.0.132/MOCHI-ESCAPE-0.0.132.apk -o game.apk
-          echo '52692f5ad6280e6411adaf263971cd7ac20dcca12dbbffa4636c1dd57f032e21  game.apk' | sha256sum -c
+          if [[ "$TIMER_ONLY" != true ]]; then
+            curl -fsSL --retry 3 https://github.com/martinobonda-svg/mochi-escape/releases/download/mochi-play-beta-0.0.134/MOCHI-ESCAPE-0.0.134.apk -o game.apk
+            echo 'd423429286b1715b635f56e670cb72984d17356ce53c12c998827a3d587682c4  game.apk' | sha256sum -c
+          fi
+          if [[ "$MOTION" == true ]]; then
+            curl -fsSL --retry 3 https://github.com/martinobonda-svg/mochi-escape/releases/download/mochi-play-beta-0.0.133/MOCHI-ESCAPE-0.0.133.apk -o prior.apk
+            echo '370e186c34b72b897cc7ee2c61f9334eb0f0ae38c633840c06adc3d42c76285b  prior.apk' | sha256sum -c
+          fi
           image='system-images;android-34;default;x86_64'
           sudo chown "$(id -u)" /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
@@ -46,6 +53,8 @@ jobs:
           adb start-server
           if [[ "$TIMER_ONLY" == true ]]; then
             bash scripts/android-reminder.sh
+          elif [[ "$MOTION" == true ]]; then
+            python3 scripts/android-cloud.py game.apk --motion prior.apk
           elif [[ "$CHECK_REMINDER" == true ]]; then
             python3 scripts/android-cloud.py game.apk --reminder
           else
@@ -54,5 +63,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android-cloud-proof
-          path: journey-proof/cloud-*.png
+          path: |
+            journey-proof/cloud-*.png
+            journey-proof/motion-*
           retention-days: 3
