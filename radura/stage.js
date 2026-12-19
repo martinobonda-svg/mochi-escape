@@ -186,6 +186,12 @@ trinkets=Object.keys(trinketPrices).filter(id=>data.trinkets?.includes(id)||Obje
 }
 if(isSaved(friends[data.friend]))equipped=data.friend}catch{}
 function journeySnapshot(){return {journey45:true,legacyFriends:[...legacyFriends],complete,friend:equipped,gems,hintsByRoom,levelStars,owned,trinkets,look:owned.includes(look)?look:'classic',hat,neck,baseAccessories,knownBlocks:[...learned],bookReveals:[...rescued]}}
+// Postgres jsonb may reorder object fields. Preserve array order and JSON types.
+function journeyContent(value){
+  return JSON.stringify(value,(_,item)=>item && typeof item==='object' && !Array.isArray(item)
+    ? Object.fromEntries(Object.keys(item).sort().map(key=>[key,item[key]]))
+    : item);
+}
 const autoJourney=(()=>{
   let timer,busy=false;
   const deviceStorage={
@@ -249,7 +255,7 @@ const autoJourney=(()=>{
         const get=await playerFetch(path,{headers,cache:'no-store'});
         if(!get.ok)return;
         const remote=await get.json();
-        if(JSON.stringify(remote.progress)===JSON.stringify(sent))version=remote.version;
+        if(journeyContent(remote.progress)===journeyContent(sent))version=remote.version;
         else{
           const latest=state();
           if(latest?.id===record.id){latest.conflict=true;store(latest)}
@@ -262,7 +268,7 @@ const autoJourney=(()=>{
       const latest=state();
       if(latest?.id!==record.id||!Number.isSafeInteger(version))return;
       latest.version=version;latest.sending=null;
-      if(JSON.stringify(latest.pending)===JSON.stringify(sent))latest.pending=null;
+      if(journeyContent(latest.pending)===journeyContent(sent))latest.pending=null;
       store(latest);delay=400;
     }finally{
       busy=false;
@@ -1382,7 +1388,7 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
       async function upload(automatic=false){
         const owner=token;
         const progress=journeySnapshot();
-        const sent=JSON.stringify(progress);
+        const sent=journeyContent(progress);
         try {
           await request('/progress/mochi',{version:cloud.version,progress},'PUT');
         } catch(error) {
@@ -1398,7 +1404,7 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
             if(checkError.status===401)throw checkError;
             throw Error('Salvataggio online da verificare. Riapri il profilo quando torna la connessione.');
           }
-          if(latest.version!==cloud.version+1 || JSON.stringify(latest.progress)!==sent){
+          if(latest.version!==cloud.version+1 || journeyContent(latest.progress)!==sent){
             await account();notice.textContent='Confronta di nuovo i progressi prima di salvare.';
             return;
           }
@@ -1407,7 +1413,7 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
         if(automatic===true||autoJourney.state()){
           autoJourney.enable(cloud.version+1);
           const current=journeySnapshot();
-          if(JSON.stringify(current)!==sent)autoJourney.changed(current);
+          if(journeyContent(current)!==sent)autoJourney.changed(current);
         }
         await account();notice.textContent=automatic===true?'Salvataggio automatico attivo.':'Viaggio salvato online.';
       }
