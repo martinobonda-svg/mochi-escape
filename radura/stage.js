@@ -2407,32 +2407,44 @@ function openComic(ending=false,score=null){
   let page=0,press=null;
   let turning=false;
   // Keep the printed area rigid. Only the free edge rolls up from the corner.
-  function curl(front,direction){
+  function paperEdge(direction){
+    const edge=document.createElement('div');
+    edge.className='page-roll';
+    edge.setAttribute('aria-hidden','true');
+    edge.dataset.edge=direction;
+    positionEdge(edge,direction,0,1,1);
+    return edge;
+  }
+  function positionEdge(edge,direction,travel,slope,scale){
+    edge.style.left=direction>0?'100%':'0';
+    edge.style.transform='translate3d('+(-direction*travel)+'px,0,0) scaleX('+direction+') rotate('+Math.atan(slope)+'rad) scaleX('+scale+')';
+  }
+  function curl(front,direction,roll,other){
     turning=true;
     comic.classList.add('turning');
     front.setAttribute('aria-hidden','true');
-    const roll=document.createElement('div');
-    roll.className='page-roll';
-    roll.setAttribute('aria-hidden','true');
     comic.append(front,roll);
+    if(other){comic.append(other);other.animate([{opacity:1},{opacity:0}],{duration:180,fill:'forwards'})}
     const w=comic.clientWidth,h=comic.clientHeight;
     let start;
     function tick(now){
       if(!comic.isConnected)return;
       if(start===undefined)start=now;
-      const t=Math.min(1,(now-start)/910);
+      const t=Math.min(1,(now-start)/1080);
       if(t>=1){
-        front.remove();roll.remove();
+        front.remove();roll.remove();other?.remove();
         comic.classList.remove('turning');turning=false;
         return;
       }
+      // Unroll the very same dog-ear. For the first quarter only the
+      // lower triangle opens, then the crease straightens across the leaf.
       const k=t*t*(3-2*t),lift=Math.sin(Math.PI*t);
-      const slope=.76*(1-t)**5+.11*lift;
-      const width=w*(.065+.18*lift);
-      const bottom=w*(.92-1.11*k),top=bottom+h*slope;
+      const slope=(1-t)**3+.06*lift;
+      const travel=w*1.22*k;
+      const bottom=w-travel,top=bottom+h*slope;
       const x=v=>direction>0?v:w-v;
       front.style.clipPath='polygon('+x(0)+'px 0,'+x(top)+'px 0,'+x(bottom)+'px 100%,'+x(0)+'px 100%)';
-      roll.style.transform='translate3d('+x(bottom)+'px,0,0) scaleX('+direction+') rotate('+Math.atan(slope)+'rad) scaleX('+(width/100)+')';
+      positionEdge(roll,direction,travel,slope,1+lift*w/145);
       requestAnimationFrame(tick);
     }
     tick(performance.now());
@@ -2474,9 +2486,13 @@ function openComic(ending=false,score=null){
     prev.className='fold prev';prev.type='button';prev.hidden=!page;
     prev.setAttribute('aria-label','Pagina precedente');prev.onclick=back;
     const front=comic.firstElementChild;
+    const roll=comic.querySelector('[data-edge="'+delta+'"]');
+    const other=comic.querySelector('[data-edge="'+(-delta)+'"]');
     comic.replaceChildren(sheet,prev,turn);
+    if(!prev.hidden)comic.append(paperEdge(-1));
+    comic.append(paperEdge(1));
     if(page+1<scenes.length){const preload=new Image();preload.src='story111/leaf-'+(page+(ending?9:1))+'.webp';preload.decode?.().catch(()=>{})}
-    if(!short&&delta)curl(front,delta);
+    if(!short&&delta)curl(front,delta,roll,other);
     comic.focus({preventScroll:true});
   }
   function next(){if(turning)return;if(page===scenes.length-1)return comic.removeComic();page++;draw(1)}
