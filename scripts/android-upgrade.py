@@ -105,6 +105,13 @@ def read_story(ending=False, first_capture=None, benchmark=None):
         if benchmark and not last:
             measure_turn(benchmark+"-"+str(attempt+1),position)
             continue
+        if benchmark and last and not ending:
+            for index in (6,5,4):
+                measure_turn(benchmark+"-back-"+str(index),find("^Pagina precedente$"))
+                capture(benchmark+"-back-"+str(index))
+            for index in (5,6,7):
+                measure_turn(benchmark+"-again-"+str(index),find("^Volta pagina$"))
+            position=find("^"+re.escape(final)+"$")
         shell("input","tap",*position)
         if last:
             print("Story completed in",attempt+1,"taps",flush=True)

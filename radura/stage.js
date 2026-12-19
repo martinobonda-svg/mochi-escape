@@ -2475,17 +2475,19 @@ function openComic(ending=false,score=null){
     }
     return artwork.get(n);
   }
-  function warmNeighbours(){
+  function warmNeighbours(direction=1){
     for(const n of artwork.keys())if(Math.abs(n-page)>1)artwork.delete(n);
-    prepare(page-1);
-    const n=page+1,art=prepare(n);
+    prepare(page-direction);
+    const n=page+direction,art=prepare(n);
     if(!art||short)return;
     // Stage just one page below the opaque current illustration. It is
     // excluded from navigation and accessibility until the reader asks.
-    const speech=comic.firstElementChild.querySelector('blockquote').getAnimations?.()[0];
+    const current=comic.firstElementChild;
+    const speech=current.querySelector('blockquote').getAnimations?.()[0];
     Promise.all([art.ready,speech?.finished.catch(()=>{})]).then(()=>{
-      if(!comic.isConnected||turning||page+1!==n||comic.querySelector('.waiting-page'))return;
+      if(!comic.isConnected||turning||comic.firstElementChild!==current||comic.querySelector('.waiting-page'))return;
       const next=makeLeaf(n,art);
+      next.dataset.waitingFor=n;
       next.classList.add('waiting-page');
       next.inert=true;
       next.setAttribute('aria-hidden','true');
@@ -2505,6 +2507,7 @@ function openComic(ending=false,score=null){
   }
   function curl(front,direction,roll,other){
     const width=comic.clientWidth,duration=1280;
+    const outgoing=artwork.get(page-direction);
     const mask=[],print=[],edge=[];
     // The mask and artwork move by inverse transforms around the same
     // corner. The scene stays registered even between sampled keyframes.
@@ -2524,9 +2527,17 @@ function openComic(ending=false,score=null){
     other?.animate([{opacity:1},{opacity:0}],{duration:260,fill:'both'});
     fold.finished.then(()=>{
       front.remove();roll.remove();other?.remove();
+      // Reuse only the painted surfaces. Captions, score and particles get
+      // a fresh timeline on re-entry, never a stale transform or animation.
+      const backdrop=front.querySelector('.leaf-backdrop');
+      const picture=front.querySelector('.leaf-art canvas');
+      if(outgoing&&backdrop&&picture){
+        backdrop.remove();picture.remove();
+        outgoing.surfaces={backdrop,picture};
+      }
       comic.classList.remove('turning');
       turning=false;
-      warmNeighbours();
+      warmNeighbours(direction);
     },()=>{});
   }
   function makeLeaf(n,art){
@@ -2542,11 +2553,17 @@ function openComic(ending=false,score=null){
     sheet.innerHTML='<div class="leaf-art"></div><div class="leaf-light" aria-hidden="true"></div><p></p><blockquote></blockquote>';
     // Sample the blurred extension once at thumbnail size. A live CSS blur
     // forces the WebView to rebuild a filter surface as the sheet rotates.
-    const backdrop=document.createElement('canvas');
-    backdrop.className='leaf-backdrop';
-    backdrop.width=100;backdrop.height=150;
     const paintBackdrop=()=>{
+      if(art.surfaces){
+        sheet.prepend(art.surfaces.backdrop);
+        sheet.querySelector('.leaf-art').append(art.surfaces.picture);
+        delete art.surfaces;
+        return;
+      }
       if(!art.image.naturalWidth)return;
+      const backdrop=document.createElement('canvas');
+      backdrop.className='leaf-backdrop';
+      backdrop.width=100;backdrop.height=150;
       const ctx=backdrop.getContext('2d',{alpha:false});
       if(!ctx)return;
       ctx.filter='blur(1.7px)';
@@ -2596,9 +2613,10 @@ function openComic(ending=false,score=null){
       if(!comic.isConnected)return;
     }
     const staged=comic.querySelector('.waiting-page');
-    if(delta<0)staged?.remove();
-    const leaf=delta>0&&staged?staged:makeLeaf(page,art);
+    if(staged&&Number(staged.dataset.waitingFor)!==page)staged.remove();
+    const leaf=staged?.isConnected?staged:makeLeaf(page,art);
     if(animate){
+      delete leaf.dataset.waitingFor;
       leaf.classList.remove('waiting-page');
       leaf.inert=false;
       leaf.removeAttribute('aria-hidden');
