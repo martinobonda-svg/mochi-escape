@@ -227,7 +227,7 @@ const autoJourney=(()=>{
     if(label?.dataset.syncId===record.id){
       label.classList.toggle('sync-warning',!!(record.conflict||record.expired));
       if(label.textContent!==statusText(record))label.textContent=statusText(record);
-      if(record.expired)label.refreshExpired?.();
+      if(record.expired&&document.getElementById('panel')?.open)label.refreshExpired?.();
     }
   }
   function describeTile(tile,record){
