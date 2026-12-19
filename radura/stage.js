@@ -1033,7 +1033,7 @@ function showEmptyLives(energy,start,online){
   }
 
   const session=online?sessionStorage.getItem('mochi-player-session'):null;
-  let timer,busy=false,nextCheck=Date.now()+30000;
+  let timer,busy=false,checkedDeadline=null,nextCheck=Date.now()+30000;
   async function checkBalance(){
     if(!session||busy||document.hidden||Date.now()<nextCheck)return;
     nextCheck=Date.now()+30000;
@@ -1063,15 +1063,19 @@ function showEmptyLives(energy,start,online){
   function refresh(){
     clearTimeout(timer);
     if(!panel.open||!message.isConnected){stop();return}
-    checkBalance();
     const remaining=Math.max(0,Math.ceil((energy.nextAt-Date.now())/1000));
+    if(!remaining&&session&&!document.hidden&&!busy&&checkedDeadline!==energy.nextAt){
+      checkedDeadline=energy.nextAt;nextCheck=0;
+    }
+    checkBalance();
     if(remaining===0){
       if(reminderButton)reminderButton.hidden=true;
       message.textContent=online?'È il momento di verificare la prossima vita.':'Una vita si è rigenerata.';
-      retry.textContent='Gioca';
+      retry.textContent=online?'Ricontrolla':'Gioca';
       if(!online)stop();else if(!document.hidden)timer=setTimeout(refresh,1000);
       return
     }
+    if(reminderButton){reminderButton.hidden=false;paintReminder()}
     retry.textContent='Ricontrolla';
     const clock=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
     message.textContent='Prossima vita tra '+clock+'.'+(online?' Puoi anche riceverne una da un amico.':'');
@@ -1151,6 +1155,15 @@ function home(){
   loadSerial++;$('travelLoad').hidden=true;
   sequence++;phase='home';endDrag();$('stage').hidden=true;$('home').hidden=false;tab('home');
 }
+let seenGift=null;
+function clearUnusedReminder(energy){
+  const alarm=window.MochiLifeReminder;
+  if(energy.lives>0&&alarm?.scheduled()>0)alarm.cancel();
+}
+function unreadGift(session,energy){
+  if(!energy.lastGiftFrom){seenGift=null;return false}
+  return seenGift?.session!==session||seenGift.sender!==energy.lastGiftFrom||Date.now()>=seenGift.until;
+}
 let socialNoticeRevision=0;
 let socialNoticeTimer;
 async function refreshSocialNotice(){
@@ -1161,8 +1174,9 @@ async function refreshSocialNotice(){
   const visible=()=>!document.hidden&&!home.hidden&&home.dataset.tab==='home'&&previewMode==='real';
   const reset=()=>{
     delete button.dataset.socialNotice;
-    button.setAttribute('aria-label','Apri il profilo locale');
+    button.setAttribute('aria-label',session?'Apri il profilo':'Apri il profilo locale');
   };
+  if(!session)seenGift=null;
   if(!session||!visible()){reset();return}
   try{
     const options={headers:{Authorization:'Bearer '+session},cache:'no-store'};
@@ -1175,9 +1189,11 @@ async function refreshSocialNotice(){
     const invites=list.players.filter(peer=>peer.status==='incoming').length;
     const messages=[];
     if(invites)messages.push(invites===1?'Un invito di amicizia':invites+' inviti di amicizia');
-    if(energy.lastGiftFrom)messages.push('Vita ricevuta da '+energy.lastGiftFrom);
+    clearUnusedReminder(energy);
+    const gift=unreadGift(session,energy);
+    if(gift)messages.push('Vita ricevuta da '+energy.lastGiftFrom);
     if(messages.length){
-      button.dataset.socialNotice=String(invites+(energy.lastGiftFrom?1:0));
+      button.dataset.socialNotice=String(invites+Number(gift));
       button.setAttribute('aria-label','Apri il profilo. '+messages.join('. '));
     }else reset();
   }catch{if(revision===socialNoticeRevision)reset()}
@@ -1187,11 +1203,16 @@ async function refreshSocialNotice(){
   }
 }
 document.addEventListener('visibilitychange',refreshSocialNotice);
-let profileLifeTimer;
+window.addEventListener('online',refreshSocialNotice);
+let profileLifeTimer,refreshProfileLives;
+function resumeProfileLives(){refreshProfileLives?.()}
+document.addEventListener('visibilitychange',resumeProfileLives);
+window.addEventListener('online',resumeProfileLives);
+$('panel').addEventListener('close',resumeProfileLives);
 function tab(name){
   stopCelebration();
   refreshTailorInventory=null;
-  clearTimeout(profileLifeTimer);
+  clearTimeout(profileLifeTimer);refreshProfileLives=null;
   Feedback.landscape(mapRegion,name==='home'?'home':'room');
   if($('home').dataset.tab==='home'&&name!=='home')mapBookmark={region:mapRegion,top:$('scrollMap').scrollTop};
   $('home').dataset.tab=name;$('scrollMap').hidden=name!=='home';$('room').hidden=name==='home';
@@ -1359,6 +1380,7 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
     const syncId=autoJourney.state()?.id;
     let [list,energy,cloud]=await Promise.all([request('/friends/mochi'),request('/lives/mochi'),previewMode==='real'?request('/progress/mochi'):null]);
     if(!box.isConnected||sessionStorage.getItem(sessionKey)!==token)return;
+    clearUnusedReminder(energy);
     if(syncId&&cloud)autoJourney.observeCloud(syncId,cloud,journeySnapshot());
     const accountLabel=energy.playerName?'Account · '+energy.playerName:'Account collegato';
     function showAccountName(){const heading=document.createElement('h3');heading.textContent=accountLabel;box.append(heading)}
@@ -1396,6 +1418,8 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
       const gift=document.createElement('p');
       gift.textContent=energy.lastGiftFrom+' ti ha donato una vita nelle ultime 24 ore.';
       box.append(gift);
+      if($('panel').open&&!document.hidden&&token===sessionStorage.getItem(sessionKey)&&unreadGift(token,energy))
+        seenGift={session:token,sender:energy.lastGiftFrom,until:Date.now()+86400000};
     }
     }
     if(section==='Viaggio'){
@@ -1676,19 +1700,43 @@ function showProfile(){
   if(mate){const img=new Image();img.src='assets/'+equipped+'.webp';img.alt='';companion.prepend(img)}
   companion.onclick=()=>{const cast=Object.keys(friends).sort((a,b)=>friends[a].at-friends[b].at);albumPage=Math.max(0,Math.floor(cast.indexOf(equipped)/4));tab('mochi')};
   const progressText=stats.textContent;
-  function refreshGuestLives(){
-    stats.textContent=progressText;
-    if(previewMode!=='real'||sessionStorage.getItem('mochi-player-session'))return;
-    const energy=guestEnergy();
-    stats.textContent+=' · Vite '+energy.lives+'/5';
+  let requestId=0;
+  async function updateLives(){
+    if(refreshProfileLives!==updateLives)return;
+    const id=++requestId;
+    clearTimeout(profileLifeTimer);
+    if(document.hidden||$('home').hidden||$('panel').open||previewMode!=='real'||!card.isConnected)return;
+    const session=sessionStorage.getItem('mochi-player-session');
+    const active=()=>refreshProfileLives===updateLives&&id===requestId&&card.isConnected&&!document.hidden&&!$('panel').open&&session===sessionStorage.getItem('mochi-player-session');
+    let energy;
+    if(session){
+      try{
+        const res=await playerFetch('/lives/mochi',{headers:{Authorization:'Bearer '+session},cache:'no-store'});
+        if(!res.ok)throw Error();
+        energy=await res.json();
+        if(!Number.isInteger(energy.lives))throw Error();
+      }catch{
+        if(active()){
+          stats.textContent=progressText+' · Saldo vite non disponibile';
+          profileLifeTimer=setTimeout(updateLives,60000);
+        }
+        return;
+      }
+    }else energy=guestEnergy();
+    if(!active())return;
+    clearUnusedReminder(energy);
+    stats.textContent=progressText+' · Vite '+energy.lives+'/'+(energy.capacity||5);
     if(energy.nextAt){
-      const remaining=Math.max(1,energy.nextAt-Date.now());
-      const minutes=Math.ceil(remaining/60000);
-      stats.textContent+=' · Prossima vita tra '+minutes+' min';
-      profileLifeTimer=setTimeout(refreshGuestLives,remaining-(minutes-1)*60000);
+      const left=energy.nextAt-Date.now();
+      if(left<=0)stats.textContent+=' · Verifica in corso';
+      else stats.textContent+=' · Prossima vita tra '+Math.ceil(left/60000)+' min';
+      if(!session){
+        profileLifeTimer=setTimeout(updateLives,left<=0?1000:(left-1)%60000+1);
+        return;
+      }
     }
+    if(session)profileLifeTimer=setTimeout(updateLives,energy.nextAt?Math.min(60000,Math.max(5000,energy.nextAt-Date.now())):60000);
   }
-  refreshGuestLives();
   card.className='travel-pass';
   $('roomTitle').textContent='';
   const cover=document.createElement('header');
@@ -1727,6 +1775,7 @@ function showProfile(){
     const manage=document.createElement('details'),caption=document.createElement('summary');
     caption.textContent='Gestisci dati locali';manage.append(caption,reset);card.append(manage)
   }$('roomContent').append(card);
+  refreshProfileLives=updateLives;queueMicrotask(updateLives);
 }
 $('profileButton').onclick=()=>{
   const hasSocialNotice=Boolean($('profileButton').dataset.socialNotice);
