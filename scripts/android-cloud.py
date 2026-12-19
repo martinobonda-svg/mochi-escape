@@ -62,9 +62,8 @@ def phone(name):
             install(apk)
             launch()
             time.sleep(14)
-            tap("^Avanti$")
-            tap("^Avanti$")
-            tap("Inizia il viaggio")
+            # Wait through the full-screen comic without tapping the map.
+            find("Apri il profilo",seconds=85)
             yield
         finally:
             if emu.poll() is None:
