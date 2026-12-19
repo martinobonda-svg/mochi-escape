@@ -2262,9 +2262,8 @@ function openComic(ending=false){
   const comic=document.createElement('section'),origin=document.activeElement;
   const title=ending?'Di nuovo insieme':'Il viaggio di Lea';
   comic.id='leaComic';comic.setAttribute('aria-label',title);
-  comic.innerHTML='<div class="comic-page"><header><span>'+title+'</span><button>Salta</button></header><div class="paper-window"><div class="paper"><img draggable="false"><i></i><i></i><i></i><i></i></div></div><footer><button class="wood">Indietro</button><button class="pause"></button><span></span><button class="wood">Avanti</button></footer></div>';
-  const [skip,prev,pause,begin]=comic.querySelectorAll('button');
-  if(ending)skip.textContent='Vai al parco';
+  comic.innerHTML='<div class="paper-window"><div class="paper"><img draggable="false"><i></i><i></i><i></i><i></i></div></div>';
+  comic.tabIndex=0;
   const grid=comic.querySelector('.paper-window'),paper=grid.firstChild,img=paper.firstChild;
   const pages=ending?[5]:[1,2,3],short=matchMedia('(prefers-reduced-motion:reduce)').matches;
   const copy={
@@ -2273,7 +2272,7 @@ function openComic(ending=false){
     3:'Un soffio solleva tutti e otto! Timo chiama Lea. Il portale li ha sparsi tra le isole. Tenete duro! Vi ritroverò tutti!',
     5:'L’ultimo portale li riportò a casa. Ci hai trovati tutti! La festa! Ho salvato una mora! Da quel giorno la radura ebbe un nome. Il Parco Mochi!'
   };
-  let page=0,frame=0,timer,paused=short,ready=false;
+  let page=0,frame=0,timer,ready=false;
   function camera(){
     const w=grid.clientWidth,h=grid.clientHeight;
     if(!w||!h)return;
@@ -2301,38 +2300,47 @@ function openComic(ending=false){
   }
   function schedule(){
     clearTimeout(timer);
-    if(!$("mochiEntrance")&&!document.hidden&&ready&&!paused&&frame<4)
-      timer=setTimeout(()=>{frame++;paint()},[4300,3100,3300,5200][frame]);
+    if(!$('mochiEntrance')&&!document.hidden&&ready)
+      timer=setTimeout(()=>frame===3&&!short?overview():next(),short?14500:[4600,3200,3500,5600,1500][frame]);
   }
-  function paint(){
-    camera();
-    comic.querySelector('footer span').textContent=(page+1)+'/'+pages.length;
-    prev.disabled=!page&&!frame;
-    begin.textContent=frame<4?'Avanti':page===pages.length-1?(ending?'Al parco':'Inizia il viaggio'):'Volta pagina';
-    pause.textContent=frame===4?'Rileggi':paused?'Riprendi':'Pausa';
-    schedule();
-  }
+  function overview(){frame=4;paint()}
+  function paint(){camera();schedule()}
   function draw(n,view=short?4:0){
     page=n;frame=view;ready=false;
     paper.classList.add('still');
     img.alt=copy[pages[n]];
     img.onload=()=>{ready=true;openShot();schedule()};
     img.src='story111/'+pages[n]+'.webp';
+    grid.style.setProperty('--sheet','url("'+img.src+'")');
+    if(!short)paper.animate([{opacity:.15},{opacity:1}],{duration:480});
     paint();paper.getBoundingClientRect();paper.classList.remove('still');
   }
   function next(){
     approach?.cancel();
-    if(frame<4){frame++;paint()}
+    if(frame<3){frame++;paint()}
     else if(page+1<pages.length)draw(page+1);
     else comic.removeComic();
   }
   function back(){
     approach?.cancel();
-    if(frame){frame--;paint()}
-    else if(page)draw(page-1,4);
+    if(frame&&!short){frame--;paint()}
+    else if(page)draw(page-1,short?4:3);
+    else schedule();
   }
-  pause.onclick=()=>{if(frame===4){frame=0;paused=false}else paused=!paused;paint()};
-  prev.onclick=back;begin.onclick=next;grid.onclick=next;
+  let press=null;
+  comic.onpointerdown=e=>{if(e.isPrimary)press=[e.clientX,e.clientY]};
+  comic.onpointercancel=()=>{press=null};
+  comic.onpointerup=e=>{
+    if(!e.isPrimary||!press)return;
+    const [x,y]=press;press=null;
+    if(Math.hypot(e.clientX-x,e.clientY-y)<16)(e.clientX<comic.clientWidth/2?back:next)();
+  };
+  comic.onkeydown=e=>{
+    if(e.key==='ArrowLeft')back();
+    else if(['ArrowRight','Enter',' '].includes(e.key))next();
+    else return;
+    e.preventDefault();
+  };
   function startReading(){ready=img.complete;if(ready)openShot();schedule()}
   const observer=new ResizeObserver(camera);
   comic.removeComic=()=>{
@@ -2344,8 +2352,8 @@ function openComic(ending=false){
     if(origin?.isConnected)origin.focus({preventScroll:true});
     try{localStorage.setItem('lea-prologue','seen')}catch{}
   };
-  skip.onclick=comic.removeComic;
-  $('home').inert=true;document.body.append(comic);
+
+  $('home').inert=true;document.body.append(comic);comic.focus({preventScroll:true});
   observer.observe(grid);document.addEventListener('visibilitychange',schedule);
   draw(0);
   if($('mochiEntrance'))window.addEventListener('forestShown',startReading,{once:true});
@@ -2355,37 +2363,104 @@ function openPark(){
   if($('mochiPark'))return;
   const park=document.createElement('section'),homeView=$('home');
   park.id='mochiPark';
-  park.innerHTML='<h2>Parco Mochi</h2><p aria-live="polite">Tocca un amico per salutarlo</p><div class="meadow"></div><button class="wood">Torna alla Home</button>';
-  const meadow=park.querySelector('.meadow'),note=park.querySelector('p');
+  park.setAttribute('aria-label','Parco Mochi');
+  park.innerHTML='<div class="park-field"></div><button class="wood" aria-label="Torna alla Home"><img src="islands/charm-homeTab.webp" alt=""></button>';
+  const meadow=park.querySelector('.park-field');
   const short=matchMedia('(prefers-reduced-motion: reduce)').matches;
   homeView.inert=true;document.body.append(park);
   let raf,last=0;
+  const spots=[];
+  function position(){
+    let best,distance=-1;
+    for(let n=0;n<65;n++){
+      const x=12+Math.random()*76,y=15+Math.random()*76;
+      const d=Math.min(...spots.map(q=>Math.hypot(x-q.x,y-q.y)));
+      if(d>distance){distance=d;best={x,y}}
+      if(d>24)break;
+    }
+    spots.push(best);
+    return best;
+  }
+  if(!short)for(let i=0;i<16;i++){
+    const leaf=document.createElement('i');leaf.className='park-leaf';
+    leaf.style.cssText='left:'+Math.random()*97+'%;animation-delay:-'+Math.random()*17+'s;animation-duration:'+(11+Math.random()*9)+'s';
+    meadow.append(leaf);
+  }
+  const nuts=Array.from({length:4},(_,i)=>{
+    const el=new Image();el.alt='';el.src='story111/nut.webp';el.className='park-nut';
+    const shadow=document.createElement('span');shadow.className='nut-shadow';
+    meadow.append(shadow,el);
+    const nut={el,shadow,x:15+i*22,y:22+Math.random()*60,due:0};
+    drop(nut,performance.now()+i*640);
+    return nut;
+  });
   const pets=['lea',...Object.keys(friends)].map((id,i)=>{
     const el=document.createElement('button'),art=new Image(),label=i?friends[id].name:'Lea';
     el.setAttribute('aria-label',label);art.alt='';el.append(art);meadow.append(el);
-    const p={el,art,id,x:18+(i%3)*32,y:20+Math.floor(i/3)*31,angle:-1,rest:300*i,steps:0};
+    const p={el,art,id,...position(),angle:-1,rest:Math.random()*1900,steps:0};
     p.face=angle=>{
       if(angle===p.angle)return;
       p.angle=angle;
-      art.src=i?Wardrobe.companionFrame(id,angle):outfitFrame(angle,0);
+      art.src=i?Wardrobe.companionFrame(id,angle):outfitFrame(Math.min(angle,8-angle),0,angle>4);
+      if(!i)art.style.scale=angle>4?'-1 1':'1 1';
     };
     p.face(0);
     if(i)Wardrobe.loadCompanion(id).then(()=>{if(park.isConnected){const a=p.angle;p.angle=-1;p.face(a)}});
     el.onclick=()=>{
-      note.textContent='Ciao, '+label+'!';
+      el.setAttribute('aria-label','Ciao, '+label+'!');
       p.rest=2400;p.face(0);
       if(!short)art.animate([{translate:'0 0'},{translate:'0 -22%'},{translate:'0 0'}],{duration:500,easing:'ease-in-out'});
     };
     return p;
   });
+  // Height and acceleration in viewport heights and seconds.
+  function drop(n,now){
+    n.el.hidden=n.shadow.hidden=false;
+    for(const node of [n.el,n.shadow]){
+      node.style.left=n.x+'%';node.style.top=n.y+'%';
+    }
+    n.el.style.zIndex=Math.round(n.y*10);
+    n.height=.35+n.y*.0056;
+    n.start=now;n.drift=(Math.random()-.5)*16;n.flying=!short;
+    if(!short)fly(n,now);
+  }
+  function fly(n,now){
+    const t=Math.max(0,now-n.start)/1000,g=2.3;
+    const fall=Math.sqrt(2*n.height/g),first=fall*.34,second=first*.37;
+    const a=t-fall,b=a-2*first;
+    const h=a<0?n.height-g*t*t/2:b<0?g*a*(2*first-a)/2:Math.max(0,g*b*(2*second-b)/2);
+    const remaining=Math.max(0,1-t/(fall+2*(first+second)));
+    n.el.style.translate=(n.drift*remaining)+'vw '+(-100*h)+'vh';
+    n.el.style.rotate=(n.drift*21*remaining)+'deg';
+    n.shadow.style.opacity=.6*Math.max(0,1-h*5);
+    n.shadow.style.scale=1+Math.min(.6,h*4);
+    n.flying=remaining>0;
+  }
   function animate(now){
     const dt=Math.min(60,now-last);last=now;
+    for(const nut of nuts){
+      if(nut.due>now)continue;
+      if(nut.due){
+        nut.due=0;nut.x=13+Math.random()*74;nut.y=18+Math.random()*68;
+        drop(nut,now);
+      }
+      if(nut.flying)fly(nut,now);
+    }
     for(const p of pets){
       p.rest-=dt;
       let bounce=0;
       if(!short&&p.rest<=0){
         if(!p.goal){
-          for(let t=0;t<12;t++){
+          const snack=nuts.filter(n=>!n.due&&!n.flying&&!pets.some(q=>q.goal===n)&&Math.hypot(n.x-p.x,n.y-p.y)<44)
+            .sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))
+            .find(n=>pets.every(q=>{
+              if(q===p)return true;
+              const dx=n.x-p.x,dy=n.y-p.y;
+              const t=Math.max(0,Math.min(1,((q.x-p.x)*dx+(q.y-p.y)*dy)/(dx*dx+dy*dy||1)));
+              return Math.hypot(p.x+dx*t-q.x,p.y+dy*t-q.y)>16;
+            }));
+          if(snack)p.goal=snack;
+          for(let t=0;!p.goal&&t<12;t++){
             const x=12+Math.random()*76,y=15+Math.random()*74;
             if(Math.hypot(x-p.x,y-p.y)>13&&pets.every(q=>q===p||Math.hypot(x-(q.goal?.x??q.x),y-(q.goal?.y??q.y))>20)){
               p.goal={x,y};break;
@@ -2394,9 +2469,17 @@ function openPark(){
         }
         if(p.goal){
           const dx=p.goal.x-p.x,dy=p.goal.y-p.y,d=Math.hypot(dx,dy);
-          const x=p.x+dx/d*dt*.009,y=p.y+dy/d*dt*.009;
+          const step=dt*.009/Math.max(1,d);
+          const x=p.x+dx*step,y=p.y+dy*step;
           const blocked=pets.some(q=>q!==p&&Math.hypot(x-q.x,y-q.y)<17&&Math.hypot(x-q.x,y-q.y)<Math.hypot(p.x-q.x,p.y-q.y));
-          if(d<1||blocked){
+          const reached=d<(p.goal.el?5:1);
+          if(reached||blocked){
+            if(reached&&p.goal.el){
+              p.goal.due=now+4500;p.goal.el.hidden=p.goal.shadow.hidden=true;
+              const acorn=p.goal.el.cloneNode();acorn.hidden=false;acorn.style.cssText='left:50%;top:65%';p.el.append(acorn);
+              acorn.animate([{opacity:1,translate:'0 0'},{opacity:1,translate:'0 -20%'},{opacity:0,translate:'0 -120%'}],{duration:1450}).onfinish=()=>acorn.remove();
+              p.art.animate([{rotate:'0deg'},{rotate:'14deg'},{rotate:'0deg'}],{duration:660});
+            }
             p.goal=null;p.rest=800+Math.random()*2400;p.face(0);
           }else{
             p.x=x;p.y=y;p.steps+=dt;

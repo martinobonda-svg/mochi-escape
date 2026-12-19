@@ -119,12 +119,18 @@ def exercise():
     tap("Storia e tutorial")
     tap("Rivedi l.inizio")
     for page in [1,2,3]:
-        label="Volta pagina" if page<3 else "Inizia il viaggio"
-        find(label)
+        time.sleep(2)
         capture("comic-"+str(page))
-        tap(label)
-    find("Storia e tutorial")
-    print("PASS three comic pages and return to profile",flush=True)
+        if page == 1:
+            shell("input","tap","600","820")
+            time.sleep(1.3)
+            capture("comic-zoom")
+            shell("input","tap","100","820")
+            time.sleep(1.3)
+            capture("comic-back")
+        time.sleep(15)
+    find("Storia e tutorial",seconds=30)
+    print("PASS automatic comic and return to profile",flush=True)
     events = shell("logcat","-b","events","-d")
     if re.search(r"am_(crash|anr).*com\.mochiescape\.puzzle",events):
         raise RuntimeError("Mochi crash or ANR")
