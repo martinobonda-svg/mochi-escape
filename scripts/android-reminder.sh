@@ -48,9 +48,9 @@ javac -source 8 -target 8 -cp "$platform" -d classes *.java com/mochiescape/puzz
 zip -q probe.apk classes.dex
 keytool -genkeypair -keystore test.p12 -alias probe -storepass testonly -keypass testonly -dname CN=Probe -keyalg RSA
 "$bt/apksigner" sign --ks test.p12 --ks-pass pass:testonly probe.apk
-emulator -avd MochiOne -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu software -feature -Vulkan -memory 2048 -cores 2 >emulator.log 2>&1 &
+"$ANDROID_HOME/emulator/emulator" -avd MochiOne -port 5554 -no-window -no-snapshot -no-boot-anim -no-audio -gpu software -feature -Vulkan -memory 3072 -cores 2 >emulator.log 2>&1 &
 pid=$!
-trap 'adb emu kill || true' EXIT
+trap 'tail -12 emulator.log; adb emu kill || true' EXIT
 until timeout 6 adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do
   kill -0 "$pid" && ((SECONDS < 300)) || exit 1
   sleep 2
