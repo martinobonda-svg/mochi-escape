@@ -1211,7 +1211,8 @@ function tab(name){
   const region=Archipelago.regions[mapRegion],focus=arrivalFocus??Math.max(region.first,Math.min(current,region.last));arrivalFocus=null;$('trail').dataset.region=mapRegion;
   Radura.levels.forEach((l,i)=>{if(i<region.first||i>region.last)return;
     const btn=document.createElement('button');btn.className='stop';btn.textContent=i+1;if(i<complete)btn.append(starBadge(bestStars(i)));btn.disabled=i>complete;
-    btn.setAttribute('aria-label','Livello '+(i+1)+(btn.disabled?' · Isola da scoprire':' · '+l.title));
+    btn.setAttribute('aria-label','Livello '+(i+1)+(btn.disabled?' · Isola da scoprire':' · '+l.title)
+      +(i<complete?' · '+starLabel(bestStars(i)):''));
     if(i<complete)btn.classList.add('cleared');if(Radura.levels[i+1]?.region!==l.region)btn.classList.add('crossing');
     if(i===focus){btn.classList.add('current');const pip=new Image();pip.src=outfitFrame(1,0);pip.alt='Lea';btn.append(pip)}
     btn.onclick=()=>enter(i);$('trail').append(btn);

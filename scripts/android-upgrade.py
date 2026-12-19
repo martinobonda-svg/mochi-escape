@@ -1,0 +1,104 @@
+"""Black-box test of signed APKs on the disposable CI emulator."""
+import pathlib, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
+
+pkg = "com.mochiescape.puzzle"
+out = pathlib.Path("journey-proof")
+out.mkdir(exist_ok=True)
+
+def adb(*args, timeout=60):
+    return subprocess.check_output(["adb", "-s", "emulator-5554", *args], timeout=timeout)
+
+def shell(*args):
+    return adb("shell", *args).decode().strip()
+
+def capture(name):
+    (out / (name + ".png")).write_bytes(adb("exec-out", "screencap", "-p"))
+
+def find(pattern, seconds=38):
+    end = time.monotonic() + seconds
+    labels = []
+    while time.monotonic() < end:
+        time.sleep(.8)
+        try:
+            raw = adb("exec-out", "uiautomator", "dump", "/dev/tty", timeout=16)
+            xml = raw[raw.index(b"<?xml"):raw.index(b"</hierarchy>")+12]
+            nodes = ET.fromstring(xml)
+        except (ValueError, ET.ParseError, subprocess.TimeoutExpired):
+            continue
+        (out / "latest.xml").write_bytes(xml)
+        labels = []
+        for node in nodes.iter("node"):
+            label = node.get("text") or node.get("content-desc") or ""
+            if label:
+                labels.append(label)
+            if node.get("package")==pkg and re.search(pattern,label,re.I):
+                bounds = list(map(int,re.findall(r"-?\d+",node.get("bounds"))))
+                x,y,r,b = bounds
+                if r>x and b>y:
+                    print("Found",label,bounds,flush=True)
+                    return str((x+r)//2),str((y+b)//2)
+    raise RuntimeError((pattern,labels[:55]))
+
+def tap(pattern):
+    shell("input","tap",*find(pattern))
+
+def install(file):
+    result = adb("install","-r",file,timeout=150)
+    if b"Success" not in result:
+        raise RuntimeError(result)
+    listing = shell("dumpsys","package",pkg)
+    print(re.search(r"versionName=.*",listing).group(),flush=True)
+    return re.search(r"firstInstallTime=.*",listing).group()
+
+def launch():
+    print(shell("am","start","-W","-n",pkg+"/.PlayActivity"),flush=True)
+
+def exercise():
+    shell("input","keyevent","82")
+    shell("wm","dismiss-keyguard")
+    shell("wm","size","720x1560")
+    shell("wm","density","320")
+    first = install(sys.argv[1])
+    launch()
+    find("Inizia il viaggio")
+    capture("01-fumetto")
+    tap("Inizia il viaggio")
+    tap("Livello 1 .*radura")
+    tap("Mostrami la prima mossa")
+    tap("Riga 3, colonna 3")
+    find("Via libera")
+    find(r"\+3 bottoni")
+    capture("02-vittoria")
+    shell("am","force-stop",pkg)
+    if install(sys.argv[2]) != first:
+        raise RuntimeError("Unexpected reinstall")
+    shell("logcat","-c")
+    launch()
+    shell("input","keyevent","KEYCODE_HOME")
+    time.sleep(2)
+    launch()
+    find("Livello 1 .*3 stelle su 3")
+    find("Livello 2 .*felci")
+    capture("03-ritorno")
+    tap("Negozio")
+    find("3 bottoni")
+    capture("04-bazar")
+    shell("am","force-stop",pkg)
+    launch()
+    time.sleep(3)
+    capture("05-ingresso")
+    find("Livello 1 .*3 stelle su 3")
+    tap("Apri il profilo")
+    find("Livello 2 .*Mochi salvati")
+    capture("06-profilo")
+    events = shell("logcat","-b","events","-d")
+    if re.search(r"am_(crash|anr).*com\.mochiescape\.puzzle",events):
+        raise RuntimeError("Mochi crash or ANR")
+    print("PASS signed upgrade, resume, replay, level, stars and amber",flush=True)
+
+try:
+    exercise()
+except Exception:
+    capture("failure")
+    raise
