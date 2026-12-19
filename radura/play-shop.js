@@ -34,7 +34,18 @@ const MochiPlayShop=(()=>{
   });
   let pendingOrders=[];
   let ownerSession=null, ownerId=null, offersEnabled=false;
+  function canRestore(){
+    const token=session();
+    return !!token && ((ownerSession===token && offersEnabled) ||
+      (playWardrobe.session===token && playWardrobe.skins.size>0) ||
+      pendingFor('moon') || pendingFor('honey'));
+  }
+  function refreshRestore(){
+    const restore=document.getElementById('playRestore');
+    if(restore)restore.hidden=!canRestore();
+  }
   function showPending(parent){
+    refreshRestore();
     const labels={moon:'Falena lunare',honey:'Custode del miele'};
     const items=ownerSession===session()?pendingOrders.filter(([id,owner])=>owner===ownerId&&labels[id]):[];
     parent.textContent=items.length?'Pagamento in attesa: '+[...new Set(items.map(([id])=>labels[id]))].join(', ')+'.': '';
@@ -91,7 +102,7 @@ const MochiPlayShop=(()=>{
         const data=await inventory(token);
         if(!document.getElementById('panel').open||!button.isConnected||button.hidden||token!==session()||pendingFor(item.id)||prices.get(item.id)!==price||offerTokens.get(item.id)!==offerToken)return;
         if(data.skins.includes(item.id)){updatePlayWardrobe(token,data.skins);closePanel();tab('shop');return}
-        if(data.playOffersEnabled!==true){offersEnabled=false;button.hidden=true;return}
+        if(data.playOffersEnabled!==true){offersEnabled=false;button.hidden=true;refreshRestore();return}
         window.MochiPlay.buy(item.id,data.accountId,price,offerToken);
         closePanel();
       }catch{button.textContent='Riprova con Google Play'}
@@ -117,6 +128,6 @@ const MochiPlayShop=(()=>{
       window.MochiPlay.refreshCatalog();
     }
   }
-  return {offer,refresh,showPending};
+  return {offer,refresh,showPending,canRestore,refreshRestore};
 })();
 

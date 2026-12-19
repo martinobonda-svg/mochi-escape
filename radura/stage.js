@@ -123,6 +123,7 @@ function ownsItem(id){
 }
 function updatePlayWardrobe(session, skins){
   playWardrobe={session,skins:new Set(skins.filter(id=>coats.some(coat=>coat.id===id)))};
+  MochiPlayShop.refreshRestore();
   if(!ownsItem(look)){
     ({look,hat,neck}=Wardrobe.restore({...baseAccessories,look:'classic'}));
     document.body.dataset.look=look;
@@ -1459,7 +1460,8 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
           const current=journeySnapshot();
           if(journeyContent(current)!==sent)autoJourney.changed(current);
         }
-        await account();notice.textContent=automatic===true?'Salvataggio automatico attivo.':'Viaggio salvato online.';
+        await account();
+        if(automatic!==true)notice.textContent='Viaggio salvato online.';
       }
       const sync=autoJourney.state();
       if(sync){
@@ -1709,7 +1711,7 @@ function showProfile(){
     const tile=entry('homeTab',linked?'Salvataggi':'Crea account',linked?'Salva o recupera il viaggio online':'Salva online senza email',()=>visit('Viaggio',!linked));
     const sync=autoJourney.state();
     if(sync){tile.id='profileSync';autoJourney.describeTile(tile,sync)}
-    entry('friends','Amici e vite',linked?'Invita giocatori e dona vite':'Accedi per giocare con gli amici',()=>visit('Amici'));
+    entry('friends','Amici e vite',linked?'Invita giocatori e dona vite':'Trova amici e scambia vite con un account',()=>visit('Amici'));
     entry('hint',linked?'Sicurezza':'Accedi',linked?'Password, codice di recupero e uscita':'Ho già un account Mochi',()=>visit(linked?'Sicurezza':'Viaggio'));
   }else card.append(note);
   const extras=document.createElement('details'),summary=document.createElement('summary');
@@ -1738,6 +1740,7 @@ function emporium(){
   const wallet=document.createElement('p');wallet.className='amber-wallet';wallet.textContent=amberButtons(gems);scene.append(wallet);
   if(previewMode==='real' && sessionStorage.getItem('mochi-player-session')){
     const recover=document.createElement('button');recover.className='wood';recover.textContent='Recupera costumi Google Play';
+    recover.id='playRestore';recover.hidden=!MochiPlayShop.canRestore();
     const message=document.createElement('p');message.setAttribute('role','status');
     window.MochiPlay && MochiPlayShop.refresh();
     recover.onclick=async()=>{

@@ -38,6 +38,7 @@ jobs:
             scripts/write-player-origin.mjs
             scripts/check-mochi-online.mjs
             scripts/check-journey-sync.mjs
+            scripts/check-play-restore.mjs
           sparse-checkout-cone-mode: false
       - uses: actions/setup-java@v4
         with:
@@ -48,6 +49,8 @@ jobs:
           gradle-version: '8.11.1'
       - name: Check offline and two-device saves
         run: node scripts/check-journey-sync.mjs
+      - name: Check Play recovery visibility
+        run: node scripts/check-play-restore.mjs
       - name: Prepare app
         env:
           PLAYER_API_ORIGIN: ${{ vars.PLAYER_API_ORIGIN }}
