@@ -75,7 +75,8 @@ def phone(name):
 
 def login(credentials):
     tap("Apri il profilo")
-    tap("Accedi")
+    # "Amici e vite" also contains "Accedi" in its guest subtitle.
+    tap("Ho già un account Mochi")
     find("^Entra$")
     shell("input","tap",*find("player name",field=0))
     time.sleep(.8)
@@ -94,7 +95,7 @@ def login(credentials):
         print("Input lengths:",[len(f.get("text","")) for f in fields])
         known=["Usa almeno","Usa 3","Accesso scaduto","Riprova tra poco","Servizio account",
                "Controlla i dati","irraggiungibile","Apertura del passaporto","Attiva salvataggio",
-               "Copia online","Entra","Salvataggio automatico"]
+               "Copia online","Entra","Salvataggio automatico","Cerca giocatori","Sicurezza"]
         report=pathlib.Path("journey-proof/latest.xml").read_text()
         print("Visible status:",[key for key in known if key in report])
         raise
