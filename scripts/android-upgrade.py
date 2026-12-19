@@ -61,6 +61,28 @@ def find(pattern, seconds=38, field=None):
 def tap(pattern):
     shell("input","tap",*find(pattern))
 
+def read_story(ending=False, first_capture=None):
+    final = "Entra nel Parco dell’amicizia" if ending else "Inizia il viaggio"
+    pages = 4 if ending else 8
+    for attempt in range(pages + 3):
+        position = find("^(Volta pagina|" + re.escape(final) + ")$")
+        if attempt == 0 and first_capture:
+            capture(first_capture)
+        tree = ET.parse(out / "latest.xml")
+        last = any(n.get("package")==pkg and final in (n.get("text"),n.get("content-desc"))
+                   for n in tree.iter("node"))
+        if last:
+            if attempt + 1 < pages:
+                raise RuntimeError("Story ended too early")
+            if ending:
+                capture("08-epilogue")
+        shell("input","tap",*position)
+        if last:
+            print("Story completed in",attempt+1,"taps",flush=True)
+            return
+        time.sleep(1.2)
+    raise RuntimeError("Story did not reach " + final)
+
 def install(file):
     result = adb("install","-r",file,timeout=150)
     if b"Success" not in result:
@@ -82,11 +104,7 @@ def exercise():
     time.sleep(14)
     capture("00-apertura")
     find("Volta pagina",seconds=85)
-    for page in range(8):
-        if page == 7:
-            find("Inizia il viaggio")
-        shell("input","tap","680","1510")
-        time.sleep(2.4)
+    read_story()
     find("Apri il profilo",seconds=85)
     tap("Livello 1 .*radura")
     tap("Mostrami la prima mossa")
@@ -132,28 +150,19 @@ def exercise():
     find("Volta pagina")
     time.sleep(8)
     capture("comic-1")
-    shell("input","tap","680","1510")
+    tap("^Volta pagina$")
     time.sleep(2.4)
     capture("comic-2")
-    shell("input","tap","40","1510")
+    tap("^Pagina precedente$")
     time.sleep(2.4)
     capture("comic-back")
-    for page in range(8):
-        if page == 7:
-            find("Inizia il viaggio")
-        shell("input","tap","680","1510")
-        time.sleep(2.4)
+    read_story()
     find("Storia e tutorial")
     tap("Anteprima del finale")
     find("Volta pagina")
     time.sleep(2)
     capture("07-return")
-    for page in range(4):
-        if page == 3:
-            find("Entra nel Parco")
-            capture("08-epilogue")
-        shell("input","tap","680","1510")
-        time.sleep(2.4)
+    read_story(ending=True)
     find("Torna alle isole")
     time.sleep(3)
     capture("09-park")
