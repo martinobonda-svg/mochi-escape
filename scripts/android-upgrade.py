@@ -29,6 +29,12 @@ def find(pattern, seconds=38):
         except (ValueError, ET.ParseError, subprocess.TimeoutExpired):
             continue
         (out / "latest.xml").write_bytes(xml)
+        if nodes.find(".//node[@resource-id='android:id/immersive_cling_title']") is not None:
+            ok = nodes.find(".//node[@package='android'][@resource-id='android:id/ok']")
+            if ok is not None:
+                left,top,right,bottom = map(int,re.findall(r"\d+",ok.get("bounds")))
+                shell("input","tap",str((left+right)//2),str((top+bottom)//2))
+                continue
         labels = []
         for node in nodes.iter("node"):
             label = node.get("text") or node.get("content-desc") or ""
