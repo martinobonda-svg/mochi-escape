@@ -21,11 +21,16 @@ def find(pattern, seconds=38):
     while time.monotonic() < end:
         time.sleep(.8)
         try:
-            result = shell("uiautomator", "dump", "/sdcard/journey.xml")
+            result = adb("shell","uiautomator","dump","/sdcard/journey.xml",timeout=16).decode()
             if "dumped" not in result.lower():
                 continue
             xml = adb("exec-out","cat","/sdcard/journey.xml")
             nodes = ET.fromstring(xml)
+        except subprocess.CalledProcessError as error:
+            if error.returncode != 137:
+                raise
+            print("Android stopped the UI collector, retrying the read",flush=True)
+            continue
         except (ValueError, ET.ParseError, subprocess.TimeoutExpired):
             continue
         (out / "latest.xml").write_bytes(xml)
@@ -65,6 +70,7 @@ def launch():
 def exercise():
     shell("input","keyevent","82")
     shell("wm","dismiss-keyguard")
+    shell("wm","density","320")
     print(shell("wm","size"),shell("wm","density"),flush=True)
     first = install(sys.argv[1])
     launch()
@@ -87,6 +93,7 @@ def exercise():
     shell("input","keyevent","KEYCODE_HOME")
     time.sleep(2)
     launch()
+    time.sleep(10)
     find("Livello 1 .*3 stelle su 3")
     find("Livello 2 .*felci")
     capture("03-ritorno")
@@ -97,6 +104,7 @@ def exercise():
     launch()
     time.sleep(3)
     capture("05-ingresso")
+    time.sleep(7)
     find("Livello 1 .*3 stelle su 3")
     tap("Apri il profilo")
     find("Livello 2 .*Mochi salvati")
