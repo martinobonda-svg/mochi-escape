@@ -81,6 +81,8 @@ def exercise():
     launch()
     time.sleep(14)
     capture("00-apertura")
+    tap("^Avanti$")
+    tap("^Avanti$")
     find("Inizia il viaggio")
     capture("01-fumetto")
     tap("Inizia il viaggio")
@@ -117,7 +119,7 @@ def exercise():
     tap("Storia e tutorial")
     tap("Rivedi l.inizio")
     for page in [1,2,3]:
-        label="^Avanti$" if page<3 else "Inizia il viaggio"
+        label="Volta pagina" if page<3 else "Inizia il viaggio"
         find(label)
         capture("comic-"+str(page))
         tap(label)
