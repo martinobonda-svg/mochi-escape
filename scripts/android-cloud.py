@@ -330,6 +330,28 @@ def buy_hint(token):
     print("PASS free hints exhausted across retries and paid hint synced",flush=True)
     return progress
 
+def check_paid_resume(token, progress):
+    """Reopen the paid hint after Android kills the process mid-level."""
+    lives = call("/lives/mochi", token)["lives"]
+    shell("am", "force-stop", ui["pkg"])
+    launch()
+    time.sleep(11)
+    find("Riprendiamo il sentiero")
+    find("Livello 2 .*felci")
+    tap("^Riprendi$")
+    tap("Rivedi lo stesso indizio gratuitamente")
+    find("Rivedi lo stesso indizio gratuitamente")
+    capture("cloud-paid-resume")
+    tap("^Esci$")
+    tap("^Torna alle isole$")
+    find("Livello 1 .*3 stelle su 3")
+    assert call("/lives/mochi", token)["lives"] == lives
+    saved = call("/progress/mochi", token)["progress"]
+    for key in ("paidHints", "hintsByRoom", "gems", "complete", "levelStars"):
+        assert saved[key] == progress[key], key
+    print("PASS paid hint and lives after process death and owner resume", flush=True)
+    return saved
+
 def check_reminder(token):
     pkg=ui["pkg"]
     permission="android.permission.POST_NOTIFICATIONS: granted=true"
@@ -380,6 +402,7 @@ with ExitStack() as stack:
         tap("^Home$")
         buy_leaf(token)
         progress=buy_hint(token)
+        progress=check_paid_resume(token,progress)
     with phone("MochiTwo"):
         find("Livello 2 .*Isola da scoprire")
         token=recover_on_new_phone(player,token,progress)
