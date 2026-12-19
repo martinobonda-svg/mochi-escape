@@ -62,6 +62,8 @@ def phone(name):
             install(apk)
             launch()
             time.sleep(14)
+            tap("^Avanti$")
+            tap("^Avanti$")
             tap("Inizia il viaggio")
             yield
         finally:
@@ -89,7 +91,16 @@ def login(credentials):
         shell("input","keyevent","KEYCODE_BACK")
     tap("^Entra$")
     try:
-        find("Salva viaggio online")
+        try:
+            find("Salva viaggio online",seconds=20)
+        except RuntimeError:
+            report=pathlib.Path("journey-proof/latest.xml").read_text()
+            if "Servizio account non disponibile" not in report:
+                raise
+            print("Transient service error, retrying login once",flush=True)
+            time.sleep(5)
+            tap("^Entra$")
+            find("Salva viaggio online")
     except RuntimeError:
         fields=ET.parse("journey-proof/latest.xml").findall(".//node[@class='android.widget.EditText']")
         print("Input lengths:",[len(f.get("text","")) for f in fields])
@@ -213,6 +224,7 @@ with ExitStack() as stack:
         balance=call("/lives/mochi",token)
         assert balance["lives"]==5 and balance["lastGiftFrom"]==peer["name"]
         launch()
+        find("^5/5$")
         tap("Vita ricevuta da "+peer["name"])
         find(peer["name"]+" ti ha donato una vita")
         capture("cloud-received")

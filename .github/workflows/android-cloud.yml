@@ -22,8 +22,8 @@ jobs:
           PLAYER_API_ORIGIN: ${{ vars.PLAYER_API_ORIGIN }}
         run: |
           set -eu
-          curl -fsSL --retry 3 https://github.com/martinobonda-svg/mochi-escape/releases/download/mochi-play-beta-0.0.109/MOCHI-ESCAPE-0.0.109.apk -o game.apk
-          echo '76f21c8311e29389b639528bb72390483a8b6288819590b01b78353bf492fadd  game.apk' | sha256sum -c
+          curl -fsSL --retry 3 https://github.com/martinobonda-svg/mochi-escape/releases/download/mochi-play-beta-0.0.110/MOCHI-ESCAPE-0.0.110.apk -o game.apk
+          echo '7bc8ed2d99a741e6e47257381af38695be84a670e7e6842278619e2910c49235  game.apk' | sha256sum -c
           image='system-images;android-34;default;x86_64'
           sudo chown "$(id -u)" /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
