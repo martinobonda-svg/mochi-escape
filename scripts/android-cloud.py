@@ -176,6 +176,12 @@ def check_album():
     find(r"\+3 bottoni")
     tap("Al viaggio")
     find("Livello 2 .*3 stelle su 3")
+    tap("Livello 3 .*tana di Timo")
+    tap("^Pezzo 2$")
+    tap("Riga 3, colonna 5")
+    find(r"\+3 bottoni")
+    tap("Al viaggio")
+    find("Livello 3 .*3 stelle su 3")
     tap("^Mochi$")
     tap("^Timo .*Un passo in più")
     for angle in range(0,360,45):
@@ -190,7 +196,7 @@ def check_album():
     find("Livello 2 .*3 stelle su 3")
     tap("^Apri il profilo$")
     find("Vite 5/5")
-    print("PASS second level, Timo rescue and eight steps in the album",flush=True)
+    print("PASS level 3, Timo rescue and eight steps in the album",flush=True)
 
 def check_reminder(token):
     pkg=ui["pkg"]
