@@ -585,8 +585,9 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 @keyframes park-fall{0%{translate:0 0;rotate:25deg}35%{translate:8vw 33vh;rotate:200deg}63%{translate:-6vw 68vh;rotate:50deg}88%{opacity:1}100%{translate:7vw 110vh;rotate:250deg;opacity:0}}
 
 .nut-shadow{position:absolute;width:min(6vw,3dvh);height:min(2vw,1dvh);background:radial-gradient(ellipse,#431d07,transparent 71%);transform:translate(-50%,35%);pointer-events:none}
-.leaf-page{position:absolute;inset:0;isolation:isolate;overflow:hidden;background:var(--illustration) center/cover no-repeat;transform-origin:left center}
-.leaf-art{position:absolute;inset:0;background:var(--illustration) center/100% auto no-repeat;mask-image:linear-gradient(transparent calc(50% - 75vw),black calc(50% - 55vw),black calc(50% + 55vw),transparent calc(50% + 75vw));animation:read-in 3s ease-out both}
+.leaf-page{position:absolute;inset:0;isolation:isolate;overflow:hidden;background:#503621;transform-origin:left center}
+.leaf-page:before{content:"";position:absolute;inset:-8%;background:var(--illustration) center/cover no-repeat;filter:blur(4vw);opacity:.88}
+.leaf-art{position:absolute;inset:0;background:var(--illustration) center/100% auto no-repeat;mask-image:linear-gradient(transparent calc(50% - 75vw),black calc(50% - 65vw),black calc(50% + 65vw),transparent calc(50% + 75vw));animation:read-in 3s ease-out both}
 @keyframes read-in{from{transform:scale(1.075)}to{transform:scale(1)}}
 .leaf-light{position:absolute;inset:0;pointer-events:none}
 .leaf-light i{position:absolute;width:4px;height:4px;border-radius:50%;background:#fffcda;box-shadow:0 0 7px 2px #ffd867;animation:drift-speck 5.3s infinite ease-in-out}
