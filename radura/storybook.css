@@ -531,6 +531,12 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 .travel-pass details{color:#fff3d4;background:#301c13a6;border-radius:13px;font:600 14px system-ui;padding:0 14px}
 .travel-pass summary{padding:12px 0;cursor:pointer}
 .travel-pass details button{display:block;width:100%;margin-bottom:10px}
+.travel-pass .data-guide,.player-desk .data-guide{text-align:left}
+.player-desk .data-guide{background:#fff8e4;border:1px solid #d5b684;border-radius:14px;padding:0 12px;color:#234c42}
+.player-desk .data-guide summary{font:700 15px/1.35 system-ui;cursor:pointer;padding:12px 0}
+.travel-pass .data-guide p,#panel .player-desk .data-guide p{font:500 14px/1.45 system-ui;padding:10px 0;border-top:1px dashed #c69658;margin:0}
+.data-guide strong,.travel-pass .data-guide strong{display:block;font:700 16px Georgia;margin-bottom:4px}
+
 .travel-pass>button.sync-warning,#panel .player-desk p.sync-warning{background:#ffdf91;color:#602f1c;border:2px solid #bc6e35;border-radius:14px;padding:9px 12px}
 .journey-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .journey-pair section{background:#fff7e2;border-radius:13px;border:1px solid #c7a77e;padding:8px;font:500 13px/1.6 system-ui}
@@ -622,3 +628,9 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 .leaf-page[data-scene="5"],.leaf-page[data-scene="10"]{--speaker:66%}
 .leaf-page blockquote:before{left:var(--speaker,30%)}
 .leaf-page blockquote:after{left:calc(var(--speaker,30%) + 3px)}
+@media(max-height:680px){
+  #panel:has(.player-desk){max-height:94dvh;padding:10px 12px}
+  #panel:has(.player-desk) #panelTitle{margin-bottom:6px;font-size:21px}
+  #panel .player-desk{gap:6px}
+  #panel .player-desk p{font-size:14px;line-height:1.32}
+}

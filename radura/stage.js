@@ -1301,12 +1301,43 @@ function readableJourney(data){
   return ['look','hat','neck'].every(k=>!(k in data)||typeof data[k]==='string')&&
     (data.friend==null||typeof data.friend==='string');
 }
+function playerDataGuide(){
+  const guide=document.createElement('details'),label=document.createElement('summary');
+  guide.className='data-guide';
+  label.textContent='Privacy e dati di gioco';
+  guide.append(label);
+  for(const [title,copy] of [
+    ['Sul telefono','Puoi giocare senza account. Livelli, stelle, bottoni e guardaroba restano sul telefono.'],
+    ['Il tuo soprannome','Gli altri giocatori possono cercarlo e invitarti. Per giocare insieme basta il soprannome. Tieni per te password e codice di recupero.'],
+    ['Con un account','Il servizio conserva il profilo, gli inviti, le amicizie e le vite scambiate. Per trasferire il viaggio scegli Salvataggi e salva una copia online.'],
+    ['Se perdi la password','Genera prima un codice monouso in Sicurezza e conservalo fuori dal telefono. Non arriva via email.'],
+    ['Se vuoi cancellare i dati','In Sicurezza puoi eliminare l’account e il viaggio online. I progressi sul telefono restano. Per ripartire da zero apri Gestisci dati locali nel profilo.']
+  ]){
+    const row=document.createElement('p'),heading=document.createElement('strong');
+    heading.textContent=title;
+    row.append(heading,copy);guide.append(row);
+  }
+  return guide;
+}
 function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
   dialog('Account e amici');
   const box=document.createElement('section');
   box.className='player-desk';
   $('panelBody').append(box);
   const title=$('panelTitle');
+  const hideSecrets=()=>{
+    for(const eye of box.querySelectorAll('.reveal-secret[aria-pressed="true"]'))eye.click();
+  };
+  const onVisibility=()=>{if(document.hidden)hideSecrets()};
+  document.addEventListener('visibilitychange',onVisibility);
+  function clearFields(){
+    if($('panel').open&&box.isConnected)return;
+    $('panel').removeEventListener('close',clearFields);
+    document.removeEventListener('visibilitychange',onVisibility);
+    hideSecrets();
+    for(const field of box.querySelectorAll('input'))field.value='';
+  }
+  $('panel').addEventListener('close',clearFields);
   function explain(copy){
     const p=document.createElement('p');p.textContent=copy;box.append(p);
   }
@@ -1388,7 +1419,7 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
     title.textContent=section==='Amici'?'Gioca con gli amici':'Il tuo account';
     box.replaceChildren();notice.textContent='';
     tabs(['Accedi','Crea account'],create?'Crea account':'Accedi',label=>login(label==='Crea account'));
-    if(create)explain('Scegli il nome che vedranno gli amici.');
+    if(create)explain('Scegli un soprannome pubblico, senza il tuo nome completo.');
     const name=input('Nome giocatore'),password=input('Password','password');
     name.autocomplete='username';name.maxLength=32;
     password.autocomplete=create?'new-password':'current-password';password.maxLength=128;
@@ -1404,7 +1435,7 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
     submit.classList.add('primary');
     name.enterKeyHint='next';name.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();password.focus()}};
     password.enterKeyHint='go';password.onkeydown=e=>{if(e.key==='Enter')submit.click()};
-    if(create)explain('Per recuperare la password, salva il codice in Sicurezza.');
+    if(create)explain('Niente email. Salva il codice di recupero in Sicurezza.');
     else button('Password dimenticata?',()=>{
       title.textContent='Recupera l’accesso';
       box.replaceChildren();
@@ -1418,7 +1449,8 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
       });
       box.append(notice);
     });
-    box.append(notice);
+    box.append(notice,playerDataGuide());
+    $('panel').scrollTop=0;
   }
   async function account(){
     const syncId=autoJourney.state()?.id;
@@ -1651,7 +1683,8 @@ function openPlayerAccount(afterLogin,section='Viaggio',signup=false){
         const result=await request('/account/code',{password:password.value});
         if(!password.isConnected)return;
         box.replaceChildren();
-        const code=input('Il tuo codice di recupero');code.readOnly=true;code.value=result.code;
+        const code=input('Il tuo codice di recupero','password');code.readOnly=true;code.autocomplete='off';code.value=result.code;
+        if(!document.hidden)box.querySelector('.reveal-secret').click();
         code.onclick=()=>code.select();
         notice.textContent='Copia questo codice e conservalo in un posto sicuro. Puoi usarlo una sola volta.';
         button('Fine',account);box.append(notice);
@@ -1835,7 +1868,7 @@ function showProfile(){
   extras.append(tutorial);card.append(extras);
   if(previewMode==='real'){
     const manage=document.createElement('details'),caption=document.createElement('summary');
-    caption.textContent='Gestisci dati locali';manage.append(caption,reset);card.append(manage)
+    caption.textContent='Gestisci dati locali';manage.append(caption,reset);card.append(playerDataGuide(),manage)
   }$('roomContent').append(card);
   refreshProfileLives=updateLives;queueMicrotask(updateLives);
 }
