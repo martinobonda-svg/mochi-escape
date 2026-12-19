@@ -1,5 +1,6 @@
 """Use the published APK, two isolated AVDs and disposable player accounts."""
 import json, os, pathlib, runpy, secrets, subprocess, sys, time, urllib.request, uuid, zipfile
+import xml.etree.ElementTree as ET
 from contextlib import contextmanager, ExitStack
 
 ui = runpy.run_path(str(pathlib.Path(__file__).with_name("android-upgrade.py")))
@@ -79,11 +80,24 @@ def login(credentials):
     shell("input","tap",*find("player name",field=0))
     time.sleep(.8)
     shell("input","text",credentials["name"])
-    shell("input","keyevent","KEYCODE_TAB")
+    shell("input","tap",*find("password field",field=1))
     time.sleep(.4)
     shell("input","text",credentials["password"])
-    shell("input","keyevent","KEYCODE_ENTER")
-    find("Salva viaggio online")
+    time.sleep(.8)
+    if "mInputShown=true" in shell("dumpsys","input_method"):
+        shell("input","keyevent","KEYCODE_BACK")
+    tap("^Entra$")
+    try:
+        find("Salva viaggio online")
+    except RuntimeError:
+        fields=ET.parse("journey-proof/latest.xml").findall(".//node[@class='android.widget.EditText']")
+        print("Input lengths:",[len(f.get("text","")) for f in fields])
+        known=["Usa almeno","Usa 3","Accesso scaduto","Riprova tra poco","Servizio account",
+               "Controlla i dati","irraggiungibile","Apertura del passaporto","Attiva salvataggio",
+               "Copia online","Entra","Salvataggio automatico"]
+        report=pathlib.Path("journey-proof/latest.xml").read_text()
+        print("Visible status:",[key for key in known if key in report])
+        raise
 
 def restart():
     shell("am","force-stop",ui["pkg"])
