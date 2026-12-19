@@ -305,6 +305,31 @@ def buy_leaf(token):
     print("PASS insufficient funds, cancelled order, single debit and equipped accessory synced",flush=True)
     return progress
 
+def buy_hint(token):
+    tap("^Home$")
+    tap("Livello 2 .*felci")
+    for remaining in (3,2,1):
+        tap("Indizi gratuiti rimasti in questo livello: "+str(remaining))
+        find("Rivedi lo stesso indizio gratuitamente")
+        tap("^Riprova$")
+        find("Riparti dalla prima mossa")
+        tap("^Riprova$")
+    tap("Indizio al costo di un bottone")
+    find("^Usa un bottone$")
+    capture("cloud-hint-price")
+    tap("^Usa un bottone$")
+    find("Rivedi lo stesso indizio gratuitamente")
+    for _ in range(20):
+        progress=call("/progress/mochi",token)["progress"]
+        if progress.get("paidHints"):
+            break
+        time.sleep(2)
+    assert progress["gems"]==0 and len(progress["paidHints"])==1
+    room=progress["paidHints"][0].split(":")[0]
+    assert progress["hintsByRoom"][room]==0
+    print("PASS free hints exhausted across retries and paid hint synced",flush=True)
+    return progress
+
 def check_reminder(token):
     pkg=ui["pkg"]
     permission="android.permission.POST_NOTIFICATIONS: granted=true"
@@ -353,7 +378,8 @@ with ExitStack() as stack:
         print("PASS first device saved, native session restored",flush=True)
         shell("input","keyevent","KEYCODE_BACK")
         tap("^Home$")
-        progress=buy_leaf(token)
+        buy_leaf(token)
+        progress=buy_hint(token)
     with phone("MochiTwo"):
         find("Livello 2 .*Isola da scoprire")
         token=recover_on_new_phone(player,token,progress)
@@ -362,7 +388,7 @@ with ExitStack() as stack:
         find("Livello 1 .*3 stelle su 3")
         restart()
         tap("Negozio")
-        find("^1 bottone d.ambra$")
+        find("^0 bottoni d.ambra$")
         capture("cloud-second")
         tap("^Sartoria$")
         find("Lea .*Foglia del bosco")
@@ -372,6 +398,16 @@ with ExitStack() as stack:
             capture("cloud-leaf-"+str(angle))
         print("PASS second phone restored balance and outfit, full turn in eight steps",flush=True)
         tap("^Home$")
+        tap("Livello 2 .*felci")
+        tap("Rivedi lo stesso indizio gratuitamente")
+        find("Rivedi lo stesso indizio gratuitamente")
+        capture("cloud-hint-restored")
+        tap("^Esci$")
+        tap("^Torna alle isole$")
+        find("Livello 1 .*3 stelle su 3")
+        restored=call("/progress/mochi",token)["progress"]
+        assert restored["paidHints"]==progress["paidHints"] and restored["gems"]==0
+        print("PASS paid hint available on second device at zero balance",flush=True)
         peer,peer_token=stack.enter_context(temporary_player())
         check_invitation(player,token,peer,peer_token)
         call("/friends/mochi/invite",peer_token,{"name":player["name"]})
