@@ -585,15 +585,23 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 @keyframes park-fall{0%{translate:0 0;rotate:25deg}35%{translate:8vw 33vh;rotate:200deg}63%{translate:-6vw 68vh;rotate:50deg}88%{opacity:1}100%{translate:7vw 110vh;rotate:250deg;opacity:0}}
 
 .nut-shadow{position:absolute;width:min(6vw,3dvh);height:min(2vw,1dvh);background:radial-gradient(ellipse,#431d07,transparent 71%);transform:translate(-50%,35%);pointer-events:none}
-.ink-light{position:absolute;inset:0;pointer-events:none}
-.ink-light i{position:absolute;width:4px;height:4px;border-radius:50%;background:#fffcda;box-shadow:0 0 7px 2px #ffd867;animation:drift-speck 5.3s infinite ease-in-out}
+.leaf-page{position:absolute;inset:0;isolation:isolate;overflow:hidden;background:var(--illustration) center/cover no-repeat;transform-origin:left center}
+.leaf-art{position:absolute;inset:0;background:var(--illustration) center/100% auto no-repeat;mask-image:linear-gradient(transparent calc(50% - 75vw),black calc(50% - 55vw),black calc(50% + 55vw),transparent calc(50% + 75vw));animation:read-in 3s ease-out both}
+@keyframes read-in{from{transform:scale(1.075)}to{transform:scale(1)}}
+.leaf-light{position:absolute;inset:0;pointer-events:none}
+.leaf-light i{position:absolute;width:4px;height:4px;border-radius:50%;background:#fffcda;box-shadow:0 0 7px 2px #ffd867;animation:drift-speck 5.3s infinite ease-in-out}
 @keyframes drift-speck{0%,100%{opacity:0;transform:translate(0,20px)}45%{opacity:.9;transform:translate(12px,-12px)}85%{opacity:0;transform:translate(-5px,-52px)}}
+.leaf-page p,.leaf-page blockquote{margin:0;position:absolute;color:#462111;text-shadow:none;background:linear-gradient(145deg,#fffdf0,#ffedc8);border:2px solid #502b19;padding:clamp(9px,1.8dvh,17px) 5%;font:bold clamp(15px,min(4.85vw,2.55dvh),26px)/1.24 Georgia,serif;text-align:center;text-wrap:pretty;box-shadow:0 4px 0 #46211155,0 6px 16px #3013054d}
+.leaf-page p{top:calc(env(safe-area-inset-top,0px) + 4%);left:5%;right:7%;border-radius:8px 18px 9px 15px;transform:rotate(-1deg)}
+.leaf-page blockquote{bottom:calc(env(safe-area-inset-bottom,0px) + 9%);left:7%;right:6%;border-radius:28px 32px 26px 35px;font-style:italic;transform:rotate(.8deg)}
+.leaf-page blockquote:before{content:"";position:absolute;bottom:calc(100% - 1px);left:30%;background:#502b19;width:30px;height:20px;clip-path:polygon(0 100%,100% 100%,16% 0)}
+.leaf-page blockquote:after{content:"";position:absolute;bottom:calc(100% - 3px);left:calc(30% + 3px);background:#fff8df;width:24px;height:17px;clip-path:polygon(0 100%,100% 100%,16% 0)}
 #leaComic .fold{position:absolute;right:0;bottom:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;width:max(72px,18vw);height:calc(max(72px,18vw) + env(safe-area-inset-bottom,0px));filter:drop-shadow(-3px -3px 4px #3b1c0c80);touch-action:manipulation}
 .fold:after{content:"";position:absolute;right:0;bottom:0;width:85%;height:85%;clip-path:polygon(0 100%,100% 0,100% 100%);background:linear-gradient(135deg,#fff2ce 49%,#fffdf4 51%,#e0b374 64%,#97582d 67%,#663415 69%,#cca367 90%);transform-origin:100% 100%;animation:curl-invite 3s ease-in-out infinite}
 #leaComic .prev{left:0;right:auto;transform:scaleX(-1)}
 .prev:after{animation:none;transform:scale(.62)}
 @keyframes curl-invite{0%,70%,100%{transform:scale(.86)}84%{transform:scale(1.07)}}
-.leaf-score{position:absolute;top:calc(10% + env(safe-area-inset-top));left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;align-items:center;gap:6px;padding:4px 8px;background:#472711d9;color:#fff4d2;border-radius:25px}
+.leaf-score{position:absolute;top:23%;left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;align-items:center;gap:6px;padding:4px 8px;background:#472711d9;color:#fff4d2;border-radius:25px}
 .leaf-score .star-award{position:relative;inset:auto;transform:none;width:84px;height:27px}
 #home #parkShortcut,#mochiPark>.wood{position:absolute;z-index:5;display:flex;align-items:center;gap:5px;width:auto;height:42px;padding:3px 12px;font:700 15px Georgia}
 #home #parkShortcut{bottom:calc(12% + env(safe-area-inset-bottom,0px));left:50%;translate:-50% 0;white-space:nowrap}
@@ -601,14 +609,8 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 #home #parkShortcut img,#mochiPark>.wood img{width:30px;height:30px}
 #mochiPark>.wood{left:max(12px,env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top))}
 @media(prefers-reduced-motion:reduce){#leaComic,#leaComic *,#leaComic :after,#mochiPark{animation:none!important}}
+.homecoming .leaf-light{background:radial-gradient(ellipse at 50% 40%,#ffc84222,transparent 58%);animation:warm-return 2.5s ease-in-out infinite alternate}
+@keyframes warm-return{from{opacity:.42}to{opacity:1}}
+.homecoming .leaf-light i{animation-duration:3.4s;width:6px;height:6px}
 #leaComic .fold:focus:not(:focus-visible){outline:none}
-
-#leaComic{
-  background:radial-gradient(#9d65211f .8px,transparent 1px) 0 0/5px 5px,
-    linear-gradient(#ffedc897,#fff2ceef 35% 65%,#f8e6bbc2),url(story111/6.webp) center/cover;
-  filter:none
-}
-.ink-sheet{position:absolute;margin:0;left:0;width:100%;height:100%;transform-origin:left center;transition:top .58s cubic-bezier(.23,.72,.26,1),clip-path .54s ease-in-out}
-.ink-sheet img{display:block;width:100%;height:100%}
-@media(min-aspect-ratio:3/5){.ink-sheet{width:60dvh;left:calc(50% - 30dvh)}}
-@media(prefers-reduced-motion:reduce){.ink-sheet{transition:none}}
+@media(max-height:650px){.leaf-page p,.leaf-page blockquote{font-size:min(4.5vw,2.52dvh);line-height:1.16;padding:8px 4%}.leaf-score{top:25%}}

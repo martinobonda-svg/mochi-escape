@@ -2264,84 +2264,60 @@ else firstChapter();
 
 function openComic(ending=false,score=null){
   if($('leaComic'))return;
+  const scenes=ending?[
+    ['Al di là dell’ultimo portale c’era la vecchia quercia. Lea contò le voci dietro di sé.','«Sei, sette… otto! Siamo tutti a casa!»'],
+    ['Timo vide le zampe stanche di Lea. «Hai fatto tutta quella strada per noi?»','«Il primo giorno, sotto questa quercia, tu mi hai fatto posto. Come potevo lasciarti solo?»'],
+    ['La ghirlanda era ancora lì. Ogni amico vi annodò una foglia. In mezzo, Timo legò quella di Lea.','«Lasciamo un po’ di filo per chi arriverà domani.»'],
+    ['Quella sera decisero di tenere la radura aperta a tutti. La chiamarono Parco dell’amicizia.','«Timo, tieni pronta una foglia. Magari domani arriva qualcuno con una valigia.»']
+  ]:[
+    ['Quando arrivò nel Bosco dei Mochi, Lea aveva una valigia e nessuno a cui chiedere la strada.','Timo le porse una foglia dorata. «Vieni, sotto la quercia c’è posto anche per te.»'],
+    ['Un anno dopo, Lea volle festeggiare il giorno in cui aveva trovato casa. Nacque così la Festa del Benvenuto.','«Facciamo una ghirlanda, Timo! Così chi arriva saprà dove trovarci.»'],
+    ['Gli otto amici di Lea si divisero i compiti. Ago raccolse i fiori, Timo portò le more. Mancavano le ghiande per fermare il filo.','«Ne bastano due. Una per ogni capo!»'],
+    ['Appena Lea aprì il cestino, le ghiande saltarono fuori. Una dopo l’altra, presero il sentiero della collina.','Oria spalancò le ali. «Da quando le ghiande rotolano in salita?»'],
+    ['In cima al sentiero, le ghiande si fermarono sotto un arco di pietra. Tra le pietre brillava una foglia uguale a quella di Lea.','«Sentite anche voi? Sembra che il bosco stia prendendo fiato…»'],
+    ['Un turbine li sollevò tutti. Lea afferrò la zampa di Timo, ma la corrente li separò. Ogni amico sparì in una luce diversa.','«Lea! Tienimi forte!»'],
+    ['Lea ricadde ai piedi dell’arco. Dall’altra parte, otto voci sempre più lontane. A terra, la sua foglia brillava ancora.','«La festa può aspettare. Non torno a casa senza di voi.»'],
+    ['Lea posò la foglia sulla pietra. L’arco si riaprì su un mare di isole. La strada di casa era alle sue spalle.','Lea fece il primo passo. Aiutala ad aprire i sentieri e a ritrovare tutti e otto i Mochi.']
+  ];
   const comic=document.createElement('section'),origin=document.activeElement;
   comic.id='leaComic';comic.tabIndex=-1;
   comic.setAttribute('aria-label',ending?'Di nuovo insieme':'Il viaggio di Lea');
-  // Bounds along the left and right ink gutters, measured on the 1774 px sheets.
-  const plates=[
-    [[506,452,'Il giorno in cui arrivò nel Bosco dei Mochi, Lea non conosceva nessuno.'],
-     [1035,908,'E adesso dove vado? Frusc! Timo le offre una foglia.'],
-     [1774,1774,'Vieni! Qui sotto c’è posto anche per te!']],
-    [[519,425,'Un anno dopo, Lea ritrovò il regalo di Timo. Ho un’idea!'],
-     [955,884,'Facciamo una Festa del Benvenuto per chi arriva nel bosco!'],
-     [1314,1249,'Gli otto amici di Lea si misero al lavoro.'],
-     [1774,1774,'Mancano solo due ghiande per fermare il filo!']],
-    [[356,294,'Pop! Pop! Le ghiande saltano via.'],
-     [798,724,'Da quando le ghiande rotolano in salita?'],
-     [1338,1278,'Le seguirono fino al vecchio arco sulla collina.'],
-     [1774,1774,'Clic! Le due ghiande entrano nelle cavità della pietra.']],
-    [[495,424,'Vrooom! Il portale si apre.'],
-     [875,805,'Lea! Timo!'],
-     [1352,1279,'Il portale aveva disperso gli otto amici su isole lontane.'],
-     [1774,1774,'Non tornerò a casa senza di voi!']],
-    [[536,455,'Settantacinque sentieri dopo…'],
-     [955,902,'Sei, sette… otto! Ci siamo tutti!'],
-     [1330,1278,'Hai fatto tutta questa strada per noi?'],
-     [1774,1774,'Tu mi hai fatto posto quando ero sola. Come potevo lasciarti lì?']],
-    [[577,494,'Finalmente la Festa del Benvenuto poteva cominciare!'],
-     [1055,1012,'Qui manca una foglia! È il posto di chi arriverà domani.'],
-     [1774,1774,'Parco dell’amicizia.']]
-  ];
-  const scenes=[];
-  for(const id of ending?[4,5]:[0,1,2,3]){
-    plates[id].forEach(([left,right,text],row)=>scenes.push({id,left,right,text,row}));
-  }
   const short=matchMedia('(prefers-reduced-motion: reduce)').matches;
   let page=0,press=null;
-  const sheet=document.createElement('article');
-  sheet.className='ink-sheet';
-  const picture=new Image();picture.draggable=false;
-  const light=document.createElement('div');light.className='ink-light';light.ariaHidden='true';
-  sheet.append(picture,light);
-  const turn=document.createElement('button'),prev=document.createElement('button');
-  turn.type=prev.type='button';turn.className='fold';prev.className='fold prev';
-  prev.setAttribute('aria-label','Pagina precedente');prev.onclick=back;turn.onclick=next;
-  comic.append(sheet,prev,turn);
-  if(score){
-    const recap=document.createElement('div');recap.className='leaf-score';
-    recap.append(starBadge(score.stars));
-    if(score.reward)recap.append(amberAmount(score.reward,true));
-    comic.append(recap);
-  }
   function draw(delta){
-    const {id,left,right,text,row}=scenes[page];
+    const sheet=document.createElement('article');
+    sheet.className='leaf-page';
+    if(ending&&!page)sheet.classList.add('homecoming');
+    const url='story111/leaf-'+(page+(ending?8:0))+'.webp';
+    sheet.style.setProperty('--illustration','url("'+url+'")');
+    sheet.innerHTML='<div class="leaf-art"></div><div class="leaf-light" aria-hidden="true"></div><p></p><blockquote></blockquote>';
+    sheet.querySelector('p').textContent=scenes[page][0];
+    sheet.querySelector('blockquote').textContent=scenes[page][1];
+    if(page===0&&score){
+      const recap=document.createElement('div');recap.className='leaf-score';
+      recap.append(starBadge(score.stars));
+      if(score.reward)recap.append(amberAmount(score.reward,true));
+      sheet.append(recap);
+    }
+    if(!short)for(let i=0;i<13;i++){
+      const mote=document.createElement('i');
+      mote.style.cssText='left:'+(5+i*47%90)+'%;top:'+(23+i*29%58)+'%;animation-delay:-'+i*.73+'s';
+      sheet.querySelector('.leaf-light').append(mote);
+    }
     const last=page===scenes.length-1;
-    prev.hidden=page===0;
+    const turn=document.createElement('button');
+    turn.className='fold';turn.type='button';
     turn.setAttribute('aria-label',last?(ending?'Entra nel Parco dell’amicizia':'Inizia il viaggio'):'Volta pagina');
-    const changed=id!==scenes[page-delta]?.id;
-    const mask='polygon(0 0,100% 0,100% '+right/17.74+'%,0 '+left/17.74+'%)';
-    sheet.style.clipPath=mask;
-    sheet.style.top=(50-(left+right)/70.96)+'%';
-    if(delta===0||changed){
-      sheet.getAnimations().forEach(a=>a.cancel());
-      sheet.style.transition='none';
-      picture.src='story111/ink-'+id+'.webp';
-      sheet.getBoundingClientRect();
-      if(!short&&delta)sheet.animate([{transform:'perspective(1100px) rotateY('+delta*38+'deg)',opacity:.15},{transform:'none',opacity:1}],{duration:480,easing:'ease-out'});
-      sheet.style.transition='';
-      if(!last&&id!==(ending?5:3)){const preload=new Image();preload.src='story111/ink-'+(id+1)+'.webp'}
-    }
-    picture.alt=plates[id].slice(0,row+1).map(x=>x[2]).join(' ');
-    light.replaceChildren();
-    if(!short){
-      const start=row?plates[id][row-1][0]:0;
-      for(let i=0;i<8;i++){
-        const mote=document.createElement('i');
-        mote.style.cssText='left:'+(5+i*47%90)+'%;top:'+(start+(right-start)*(.2+(i*29%60)/100))/17.74+'%;animation-delay:-'+i*.73+'s';
-        light.append(mote);
-      }
-    }
-    if(score)comic.lastChild.hidden=page!==0;
+    turn.onclick=next;
+    const prev=document.createElement('button');
+    prev.className='fold prev';prev.type='button';prev.hidden=!page;
+    prev.setAttribute('aria-label','Pagina precedente');prev.onclick=back;
+    comic.replaceChildren(sheet,prev,turn);
+    if(page+1<scenes.length){const preload=new Image();preload.src='story111/leaf-'+(page+(ending?9:1))+'.webp'}
+    if(!short&&delta)sheet.animate([
+      {transform:'perspective(1100px) rotateY('+delta*23+'deg)',filter:'brightness(.67)'},
+      {transform:'none',filter:'brightness(1)'}
+    ],{duration:480,easing:'ease-out'});
     comic.focus({preventScroll:true});
   }
   function next(){if(page===scenes.length-1)return comic.removeComic();page++;draw(1)}

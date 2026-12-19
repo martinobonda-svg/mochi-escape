@@ -123,8 +123,8 @@ def exercise():
     shell("input","tap","40","1510")
     time.sleep(1)
     capture("comic-back")
-    for page in range(15):
-        if page == 14:
+    for page in range(8):
+        if page == 7:
             find("Inizia il viaggio")
         shell("input","tap","680","1510")
         time.sleep(1)
@@ -133,8 +133,8 @@ def exercise():
     find("Volta pagina")
     time.sleep(2)
     capture("07-return")
-    for page in range(7):
-        if page == 6:
+    for page in range(4):
+        if page == 3:
             find("Entra nel Parco")
             capture("08-epilogue")
         shell("input","tap","680","1510")

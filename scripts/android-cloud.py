@@ -62,8 +62,14 @@ def phone(name):
             install(apk)
             launch()
             time.sleep(14)
-            # Wait through the full-screen comic without tapping the map.
-            find("Apri il profilo",seconds=85)
+            find("Volta pagina")
+            capture("cloud-intro-"+name)
+            for page in range(8):
+                if page == 7:
+                    find("Inizia il viaggio")
+                shell("input","tap","680","1510")
+                time.sleep(.8)
+            find("Apri il profilo")
             yield
         finally:
             if emu.poll() is None:
