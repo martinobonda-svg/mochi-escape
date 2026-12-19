@@ -181,6 +181,45 @@ const Wardrobe=(()=>{
     const h=Math.min(94,94/ratio),w=h*ratio;
     return uri('<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="288" height="288" viewBox="0 0 100 100">'+surface(a,b,t,TAILOR.motion[id][lo],(100-w)/2,97-h,w,h)+'</svg>');
   }
+  // The album uses the original 380px drawings, without the gameplay SVG resize.
+  function albumPortrait(plate,portrait,id,name){
+    const turn=document.createElement('button');
+    turn.type='button';turn.className='folioTurn';turn.textContent='↻ Gira';
+    turn.setAttribute('aria-label','Ruota '+name+' di 45 gradi');
+    turn.disabled=true;
+    portrait.draggable=false;
+    const status=document.createElement('span');
+    status.className='folioHeading';status.setAttribute('role','status');
+    plate.classList.add('rotatable');
+    plate.append(turn,status);
+    function fallback(){
+      plate.classList.remove('rotatable');
+      turn.remove();status.remove();
+      portrait.src='assets/'+id+'.webp';
+    }
+    let target=0;
+    const views=['davanti','tre quarti a destra','profilo destro','di spalle a destra','di spalle','di spalle a sinistra','profilo sinistro','tre quarti a sinistra'];
+    const active=()=>plate.isConnected&&plate.closest('dialog')?.open;
+    async function present(step){
+      target=step;
+      const source=texture(TAILOR.companions[id][step]);
+      const next=new Image();next.src=source;
+      try{await next.decode()}catch{
+        if(active()&&step===target)fallback();
+        return;
+      }
+      if(!active()||step!==target)return;
+      portrait.src=source;
+      status.textContent=name+', '+views[step];
+      turn.disabled=false;
+    }
+    turn.onclick=()=>present((target+1)%8);
+    loadCompanion(id).then(()=>{
+      if(!active())return;
+      if(TAILOR.companions[id]?.length===8)present(0);
+      else fallback();
+    });
+  }
   function frame(outfit,angle,gait,pixels=640,reverse=false,mirror=false){
     const token=[outfit.look,outfit.hat,outfit.neck,angle,gait,pixels,reverse,mirror].join('-');if(cache.has(token)){
       const view=cache.get(token);cache.delete(token);cache.set(token,view);
@@ -319,5 +358,5 @@ const Wardrobe=(()=>{
       refresh();
     };
   }
-  return {restore,frame,illustratedView,show,costumes:coats,accessories:groups.slice(1).flatMap(([group,,items])=>items.filter(([id])=>id!=='none').map(([id,name])=>({group,id,name,get image(){return accessoryIcon(id)}}))),companionFrame,loadCompanion};
+  return {restore,frame,illustratedView,show,costumes:coats,accessories:groups.slice(1).flatMap(([group,,items])=>items.filter(([id])=>id!=='none').map(([id,name])=>({group,id,name,get image(){return accessoryIcon(id)}}))),companionFrame,loadCompanion,albumPortrait};
 })();

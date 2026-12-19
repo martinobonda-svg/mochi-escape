@@ -62,3 +62,18 @@ for(const neck of ['knit','lagoon','rose','moss']){
   }
 }
 console.log('24 pose del portale verificate');
+if(packaged){
+  const friends=['mochi','luma','neve','bruma','lumi','talpa','riccio','lontra'];
+  for(const id of friends){
+    const script=fs.readFileSync(path.join(root,'assets','poses-'+id+'.js'),'utf8');
+    vm.runInNewContext(script,{TAILOR});
+    const poses=TAILOR.companions[id];
+    assert.equal(poses.length,8,id);
+    assert.equal(new Set(poses.map(p=>p.texture)).size,8,id+' ha viste duplicate');
+    for(const pose of poses){
+      assert.equal(pose.h,380,id);
+      assert.equal(Buffer.from(pose.texture,'base64').toString('ascii',8,12),'WEBP',id);
+    }
+  }
+  console.log('64 viste del Libro dei Mochi verificate');
+}

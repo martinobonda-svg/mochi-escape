@@ -2067,6 +2067,7 @@ function friendCards(container,inLevel,refresh){
       state.textContent=locked?'Da salvare al livello '+f.at:id===equipped?'In squadra con Lea':'Amico salvato';
       ability.append(abilityName,abilityText,state);
       $('panelBody').append(plate,ability);
+      if(!locked)Wardrobe.albumPortrait(plate,portrait,id,f.name);
       if(!locked&&id!==equipped)action('In squadra con Lea',()=>{equipped=id;save();closePanel();refresh()});
       action('Chiudi',closePanel);
     };

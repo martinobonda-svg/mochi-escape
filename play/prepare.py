@@ -30,7 +30,7 @@ for friend, poses in atlas['companions'].items():
     (atlas_file.parent / f'poses-{friend}.js').write_text(script, encoding='utf-8')
 atlas['companions'] = {}
 atlas_file.write_text('const TAILOR=' + encode(atlas) + ';', encoding='utf-8')
-for name in ['index.html','storybook.css','feedback.js','stage.js','puzzle.js','wardrobe.js','play-shop.js','companion-magic.js']:
+for name in ['index.html','storybook.css','album.css','feedback.js','stage.js','puzzle.js','wardrobe.js','play-shop.js','companion-magic.js']:
     copy2(repo / 'radura' / name, target / 'assets' / name)
 copytree(repo / 'radura/story111', target / 'assets/story111', dirs_exist_ok=True, ignore=ignore_patterns('ink-*.webp', 'hd-*.webp', '[1235].webp'))
 java = target / 'java'
