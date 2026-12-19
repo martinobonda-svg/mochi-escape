@@ -21,15 +21,22 @@ def call(path, token=None, data=None):
         return json.load(result)
 
 @contextmanager
-def temporary_player():
+def temporary_player(in_app=False):
     credentials = {"name":"qa"+secrets.token_hex(5),"password":secrets.token_hex(12)}
     print("::add-mask::"+credentials["password"],flush=True)
-    token=call("/register",data=credentials)["token"]
+    token=None
     try:
+        if in_app:
+            login(credentials,create=True)
+            token=call("/login",data=credentials)["token"]
+        else:
+            token=call("/register",data=credentials)["token"]
         yield credentials,token
     finally:
         for attempt in range(3):
             try:
+                if token is None:
+                    token=call("/login",data=credentials)["token"]
                 call("/account/delete",token,{"password":credentials["password"]})
                 print("Removed temporary player",flush=True)
                 break
@@ -74,11 +81,12 @@ def phone(name):
                     emu.terminate()
                     emu.wait(15)
 
-def login(credentials):
+def login(credentials,create=False):
     tap("Apri il profilo")
     # "Amici e vite" also contains "Accedi" in its guest subtitle.
-    tap("Ho già un account Mochi")
-    find("^Entra$")
+    tap("Salva online senza email" if create else "Ho già un account Mochi")
+    submit="^Crea il mio account$" if create else "^Entra$"
+    find(submit)
     shell("input","tap",*find("player name",field=0))
     time.sleep(.8)
     shell("input","text",credentials["name"])
@@ -88,7 +96,16 @@ def login(credentials):
     time.sleep(.8)
     if "mInputShown=true" in shell("dumpsys","input_method"):
         shell("input","keyevent","KEYCODE_BACK")
-    tap("^Entra$")
+    tap(submit)
+    if create:
+        find("^Mostra codice$")
+        find("Account creato per ")
+        # Only record the concealed state. Never reveal a real recovery code in CI.
+        capture("cloud-recovery-hidden")
+        tap("^Continua$")
+        find("Salva viaggio online")
+        print("PASS registration and masked recovery step",flush=True)
+        return
     try:
         try:
             find("Salva viaggio online",seconds=20)
@@ -232,8 +249,7 @@ with ExitStack() as stack:
         tap("Riga 3, colonna 3")
         find(r"\+3 bottoni")
         tap("Al viaggio")
-        player,token=stack.enter_context(temporary_player())
-        login(player)
+        player,token=stack.enter_context(temporary_player(in_app=True))
         tap("Attiva salvataggio automatico")
         tap("Attiva e salva")
         find("Copia online aggiornata")
