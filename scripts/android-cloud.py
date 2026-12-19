@@ -107,6 +107,49 @@ def restart():
     find("Livello 1 .*3 stelle su 3")
     find("Livello 2 .*felci")
 
+def reminder_permission():
+    """Consent only on the disposable AVD. Select Allow by Android resource ID."""
+    for _ in range(8):
+        time.sleep(1)
+        adb("shell","uiautomator","dump","/sdcard/permission.xml",timeout=20)
+        tree=ET.fromstring(adb("exec-out","cat","/sdcard/permission.xml"))
+        for node in tree.iter("node"):
+            if node.get("resource-id")!="com.android.permissioncontroller:id/permission_allow_button":
+                continue
+            import re
+            left,top,right,bottom=map(int,re.findall(r"\d+",node.get("bounds")))
+            capture("cloud-notification-consent")
+            shell("input","tap",str((left+right)//2),str((top+bottom)//2))
+            return
+    raise RuntimeError("Notification consent not requested")
+
+def check_reminder(token):
+    pkg=ui["pkg"]
+    permission="android.permission.POST_NOTIFICATIONS: granted=true"
+    assert permission not in shell("dumpsys","package",pkg)
+    for _ in range(5):
+        call("/lives/mochi/spend",token,{"requestId":str(uuid.uuid4())})
+    assert call("/lives/mochi",token)["lives"]==0
+    tap("^Home$")
+    tap("Livello 1 .*radura")
+    find("Vite esaurite")
+    assert permission not in shell("dumpsys","package",pkg)
+    tap("^Avvisami$")
+    reminder_permission()
+    find("^Annulla promemoria$")
+    assert permission in shell("dumpsys","package",pkg)
+    assert "LifeReminder" in shell("dumpsys","alarm")
+    capture("cloud-reminder")
+    tap("Al viaggio")
+    tap("Livello 1 .*radura")
+    tap("^Annulla promemoria$")
+    find("^Avvisami$")
+    tap("Al viaggio")
+    tap("Livello 1 .*radura")
+    find("^Avvisami$")
+    capture("cloud-cancelled")
+    print("PASS notification opt-in, scheduled reminder, reopen and cancellation",flush=True)
+
 with ExitStack() as stack:
     with phone("MochiOne"):
         tap("Livello 1 .*radura")
@@ -182,3 +225,4 @@ with ExitStack() as stack:
         find("Vite 5/5")
         capture("cloud-after-read")
         print("PASS profile refill, background gift, idempotent retry, read receipt and full balance",flush=True)
+        check_reminder(token)
