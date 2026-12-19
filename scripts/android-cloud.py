@@ -62,13 +62,22 @@ def phone(name):
             install(apk)
             launch()
             time.sleep(14)
-            find("Volta pagina")
-            capture("cloud-intro-"+name)
-            for page in range(8):
-                if page == 7:
-                    find("Inizia il viaggio")
-                shell("input","tap","680","1510")
-                time.sleep(2.4)
+            # A WebView can drop a tap while the sheet is folding. Read the
+            # currently available action again, including its actual bounds.
+            for attempt in range(11):
+                position=find("^(Volta pagina|Inizia il viaggio)$")
+                if attempt==0:
+                    capture("cloud-intro-"+name)
+                tree=ET.parse("journey-proof/latest.xml")
+                last=any("Inizia il viaggio" in (n.get("text"),n.get("content-desc"))
+                         for n in tree.iter("node"))
+                shell("input","tap",*position)
+                if last:
+                    print("Intro completed in",attempt+1,"taps",flush=True)
+                    break
+                time.sleep(1.2)
+            else:
+                raise RuntimeError("Intro did not reach the last page")
             find("Apri il profilo")
             yield
         finally:
