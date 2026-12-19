@@ -1143,7 +1143,6 @@ async function withAvailableLife(start){
 }
 function retryLevel(){return withAvailableLife(()=>reset())}
 function enter(i,resume=null,deferNotes=false){
-  stopCelebration();
   return withAvailableLife(()=>openLevel(i,resume,deferNotes));
 }
 function openLevel(i,resume,deferNotes){
@@ -1233,8 +1232,15 @@ function resumeProfileLives(){refreshProfileLives?.()}
 document.addEventListener('visibilitychange',resumeProfileLives);
 window.addEventListener('online',resumeProfileLives);
 $('panel').addEventListener('close',resumeProfileLives);
+let parkVisited=false;
 function tab(name){
-  stopCelebration();
+  let shortcut=$('parkShortcut');
+  if(!shortcut){
+    shortcut=document.createElement('button');shortcut.id='parkShortcut';shortcut.className='wood';
+    shortcut.innerHTML='<img src="story111/nut.webp" alt="">Parco dell’amicizia';
+    shortcut.onclick=openPark;$('home').append(shortcut);
+  }
+  shortcut.hidden=name!=='home'||(complete<75&&!parkVisited);
   refreshTailorInventory=null;
   clearTimeout(profileLifeTimer);refreshProfileLives=null;
   Feedback.landscape(mapRegion,name==='home'?'home':'room');
@@ -1822,7 +1828,7 @@ function showProfile(){
   extras.append(replay);
   const end=replay.cloneNode();end.textContent=complete>=75?'Rivedi la festa':'Anteprima del finale';
   end.onclick=()=>celebrateHome(complete>=75?bestStars(74):0,0,complete<75);extras.append(end);
-  if(complete>=75){const park=replay.cloneNode();park.textContent='Parco Mochi';park.onclick=openPark;extras.append(park)}
+  if(complete>=75){const park=replay.cloneNode();park.textContent='Parco dell’amicizia';park.onclick=openPark;extras.append(park)}
   const tutorial=document.createElement('button');
   tutorial.className='wood';tutorial.textContent='Rivedi il tutorial';
   tutorial.onclick=()=>{sessionStorage.setItem('mochi-replay-tutorial','1');location.reload()};
@@ -2212,7 +2218,6 @@ $('panel').addEventListener('cancel',e=>{if(phase==='saving'){e.preventDefault()
 function handleBack(){
   if($('mochiPark')){$('mochiPark').closePark();return true}
   if($('leaComic')){$('leaComic').removeComic();return true}
-  if($('homeParty')){stopCelebration();return true}
   if(travelling||phase==='saving')return true;
   if($('panel').open){if(!exitCrossing())closePanel();return true}
   if(phase==='home'){if($('home').dataset.tab==='home')return false;tab('home');return true}
@@ -2257,78 +2262,67 @@ function firstChapter(){
 if($('mochiEntrance'))window.addEventListener('beforeForestFade',firstChapter,{once:true});
 else firstChapter();
 
-function openComic(ending=false){
+function openComic(ending=false,score=null){
   if($('leaComic'))return;
+  const scenes=ending?[
+    ['Al di là dell’ultimo portale c’era la vecchia quercia. Lea contò le voci dietro di sé.','«Sei, sette… otto! Siamo tutti a casa!»'],
+    ['Timo vide le zampe stanche di Lea. «Hai fatto tutta quella strada per noi?»','«Il primo giorno, sotto questa quercia, tu mi hai fatto posto. Come potevo lasciarti solo?»'],
+    ['La ghirlanda era ancora lì. Ogni amico vi annodò una foglia. In mezzo, Timo legò quella di Lea.','«Lasciamo un po’ di filo per chi arriverà domani.»'],
+    ['Quella sera decisero di tenere la radura aperta a tutti. La chiamarono Parco dell’amicizia.','«Timo, tieni pronta una foglia. Magari domani arriva qualcuno con una valigia.»']
+  ]:[
+    ['Quando arrivò nel Bosco dei Mochi, Lea aveva una valigia e nessuno a cui chiedere la strada.','Timo le porse una foglia dorata. «Vieni, sotto la quercia c’è posto anche per te.»'],
+    ['Un anno dopo, Lea volle festeggiare il giorno in cui aveva trovato casa. Nacque così la Festa del Benvenuto.','«Facciamo una ghirlanda, Timo! Così chi arriva saprà dove trovarci.»'],
+    ['Gli otto amici di Lea si divisero i compiti. Ago raccolse i fiori, Timo portò le more. Mancavano le ghiande per fermare il filo.','«Ne bastano due. Una per ogni capo!»'],
+    ['Appena Lea aprì il cestino, le ghiande saltarono fuori. Una dopo l’altra, presero il sentiero della collina.','Oria spalancò le ali. «Da quando le ghiande rotolano in salita?»'],
+    ['In cima al sentiero, le ghiande si fermarono sotto un arco di pietra. Tra le pietre brillava una foglia uguale a quella di Lea.','«Sentite anche voi? Sembra che il bosco stia prendendo fiato…»'],
+    ['Un turbine li sollevò tutti. Lea afferrò la zampa di Timo, ma la corrente li separò. Ogni amico sparì in una luce diversa.','«Lea! Tienimi forte!»'],
+    ['Lea ricadde ai piedi dell’arco. Dall’altra parte, otto voci sempre più lontane. A terra, la sua foglia brillava ancora.','«La festa può aspettare. Non torno a casa senza di voi.»'],
+    ['Lea posò la foglia sulla pietra. L’arco si riaprì su un mare di isole. La strada di casa era alle sue spalle.','Lea fece il primo passo. Aiutala ad aprire i sentieri e a ritrovare tutti e otto i Mochi.']
+  ];
   const comic=document.createElement('section'),origin=document.activeElement;
-  const title=ending?'Di nuovo insieme':'Il viaggio di Lea';
-  comic.id='leaComic';comic.setAttribute('aria-label',title);
-  comic.innerHTML='<div class="paper-window"><div class="paper"><img draggable="false"><i></i><i></i><i></i><i></i></div></div>';
-  comic.tabIndex=0;
-  const grid=comic.querySelector('.paper-window'),paper=grid.firstChild,img=paper.firstChild;
-  const pages=ending?[5]:[1,2,3],short=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  const copy={
-    1:'Nel Bosco dei Mochi, Timo porta le more a Lea. Ago cerca i fiori. Mancano foglie e ghiande per le ghirlande della festa. Ci vediamo alla radura!',
-    2:'Oria vede le ghiande rotolare in salita. Anche le more volano via! Gli otto amici seguono la scia fino al portale. Chi lo ha acceso?',
-    3:'Un soffio solleva tutti e otto! Timo chiama Lea. Il portale li ha sparsi tra le isole. Tenete duro! Vi ritroverò tutti!',
-    5:'L’ultimo portale li riportò a casa. Ci hai trovati tutti! La festa! Ho salvato una mora! Da quel giorno la radura ebbe un nome. Il Parco Mochi!'
-  };
-  let page=0,frame=0,timer,ready=false;
-  function camera(){
-    const w=grid.clientWidth,h=grid.clientHeight;
-    if(!w||!h)return;
-    const [a,b]=({1:[.327,.648],2:[.30,.59],3:[.338,.647],5:[.332,.647]})[pages[page]];
-    const cells=[[0,0,1,a],[0,a,.5,b-a],[.5,a,.5,b-a],[0,b,1,1-b]];
-    const [x,y,cw,ch]=cells[frame]||[0,0,1,1];
-    const scale=Math.min(w/cw,h/(ch*2))*.985;
-    const dx=(w-scale*cw)/2-x*scale;
-    const dy=scale*2<h?(h-scale*2)/2:Math.min(0,Math.max(h-scale*2,(h-scale*2*ch)/2-y*scale*2));
-    paper.style.transform='translate('+dx+'px,'+dy+'px) scale('+scale/888+')';
-    cells.forEach(([l,t,width,height],i)=>{
-      const shade=paper.children[i+1];
-      shade.style.cssText='left:'+l*100+'%;top:'+t*100+'%;width:'+width*100+'%;height:'+height*100+'%;opacity:'+(frame===4||frame===i?0:.59);
-    });
+  comic.id='leaComic';comic.tabIndex=-1;
+  comic.setAttribute('aria-label',ending?'Di nuovo insieme':'Il viaggio di Lea');
+  const short=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let page=0,press=null;
+  function draw(delta){
+    const sheet=document.createElement('article');
+    sheet.className='leaf-page';
+    if(ending&&!page)sheet.classList.add('homecoming');
+    const url='story111/leaf-'+(page+(ending?8:0))+'.webp';
+    sheet.style.setProperty('--illustration','url("'+url+'")');
+    sheet.innerHTML='<div class="leaf-art"></div><div class="leaf-light" aria-hidden="true"></div><p></p><blockquote></blockquote>';
+    sheet.querySelector('p').textContent=scenes[page][0];
+    sheet.querySelector('blockquote').textContent=scenes[page][1];
+    if(page===0&&score){
+      const recap=document.createElement('div');recap.className='leaf-score';
+      recap.append(starBadge(score.stars));
+      if(score.reward)recap.append(amberAmount(score.reward,true));
+      sheet.append(recap);
+    }
+    if(!short)for(let i=0;i<13;i++){
+      const mote=document.createElement('i');
+      mote.style.cssText='left:'+(5+i*47%90)+'%;top:'+(23+i*29%58)+'%;animation-delay:-'+i*.73+'s';
+      sheet.querySelector('.leaf-light').append(mote);
+    }
+    const last=page===scenes.length-1;
+    const turn=document.createElement('button');
+    turn.className='fold';turn.type='button';
+    turn.setAttribute('aria-label',last?(ending?'Entra nel Parco dell’amicizia':'Inizia il viaggio'):'Volta pagina');
+    turn.onclick=next;
+    const prev=document.createElement('button');
+    prev.className='fold prev';prev.type='button';prev.hidden=!page;
+    prev.setAttribute('aria-label','Pagina precedente');prev.onclick=back;
+    comic.replaceChildren(sheet,prev,turn);
+    if(page+1<scenes.length){const preload=new Image();preload.src='story111/leaf-'+(page+(ending?9:1))+'.webp'}
+    if(!short&&delta)sheet.animate([
+      {transform:'perspective(1100px) rotateY('+delta*23+'deg)',filter:'brightness(.67)'},
+      {transform:'none',filter:'brightness(1)'}
+    ],{duration:480,easing:'ease-out'});
+    comic.focus({preventScroll:true});
   }
-  let approach;
-  function openShot(){
-    if(short||frame!==0||$('mochiEntrance'))return;
-    approach?.cancel();
-    const resting=paper.style.transform;
-    approach=paper.animate([
-      {transform:resting+' translate(-168px,-40px) scale(1.38)'},
-      {transform:resting}
-    ],{duration:1450,easing:'cubic-bezier(.2,.6,.35,1)'});
-  }
-  function schedule(){
-    clearTimeout(timer);
-    if(!$('mochiEntrance')&&!document.hidden&&ready)
-      timer=setTimeout(()=>frame===3&&!short?overview():next(),short?14500:[4600,3200,3500,5600,1500][frame]);
-  }
-  function overview(){frame=4;paint()}
-  function paint(){camera();schedule()}
-  function draw(n,view=short?4:0){
-    page=n;frame=view;ready=false;
-    paper.classList.add('still');
-    img.alt=copy[pages[n]];
-    img.onload=()=>{ready=true;openShot();schedule()};
-    img.src='story111/'+pages[n]+'.webp';
-    grid.style.setProperty('--sheet','url("'+img.src+'")');
-    if(!short)paper.animate([{opacity:.15},{opacity:1}],{duration:480});
-    paint();paper.getBoundingClientRect();paper.classList.remove('still');
-  }
-  function next(){
-    approach?.cancel();
-    if(frame<3){frame++;paint()}
-    else if(page+1<pages.length)draw(page+1);
-    else comic.removeComic();
-  }
-  function back(){
-    approach?.cancel();
-    if(frame&&!short){frame--;paint()}
-    else if(page)draw(page-1,short?4:3);
-    else schedule();
-  }
-  let press=null;
-  comic.onpointerdown=e=>{if(e.isPrimary)press=[e.clientX,e.clientY]};
+  function next(){if(page===scenes.length-1)return comic.removeComic();page++;draw(1)}
+  function back(){if(page){page--;draw(-1)}}
+  comic.onpointerdown=e=>{if(e.isPrimary&&!e.target.closest('button'))press=[e.clientX,e.clientY]};
   comic.onpointercancel=()=>{press=null};
   comic.onpointerup=e=>{
     if(!e.isPrimary||!press)return;
@@ -2337,34 +2331,27 @@ function openComic(ending=false){
   };
   comic.onkeydown=e=>{
     if(e.key==='ArrowLeft')back();
-    else if(['ArrowRight','Enter',' '].includes(e.key))next();
+    else if(e.key==='ArrowRight'||(e.target===comic&&['Enter',' '].includes(e.key)))next();
     else return;
     e.preventDefault();
   };
-  function startReading(){ready=img.complete;if(ready)openShot();schedule()}
-  const observer=new ResizeObserver(camera);
   comic.removeComic=()=>{
-    clearTimeout(timer);approach?.cancel();observer.disconnect();img.onload=null;
-    document.removeEventListener('visibilitychange',schedule);
-    window.removeEventListener('forestShown',startReading);
+    if(!comic.isConnected)return;
     comic.remove();$('home').inert=false;
     if(ending){openPark();return}
     if(origin?.isConnected)origin.focus({preventScroll:true});
     try{localStorage.setItem('lea-prologue','seen')}catch{}
   };
-
-  $('home').inert=true;document.body.append(comic);comic.focus({preventScroll:true});
-  observer.observe(grid);document.addEventListener('visibilitychange',schedule);
+  $('home').inert=true;document.body.append(comic);
   draw(0);
-  if($('mochiEntrance'))window.addEventListener('forestShown',startReading,{once:true});
 }
 
 function openPark(){
   if($('mochiPark'))return;
   const park=document.createElement('section'),homeView=$('home');
   park.id='mochiPark';
-  park.setAttribute('aria-label','Parco Mochi');
-  park.innerHTML='<div class="park-field"></div><button class="wood" aria-label="Torna alla Home"><img src="islands/charm-homeTab.webp" alt=""></button>';
+  park.setAttribute('aria-label','Parco dell’amicizia');
+  park.innerHTML='<div class="park-field"></div><button class="wood" aria-label="Torna alle isole"><img src="islands/charm-homeTab.webp" alt="">Isole</button>';
   const meadow=park.querySelector('.park-field');
   const short=matchMedia('(prefers-reduced-motion: reduce)').matches;
   homeView.inert=true;document.body.append(park);
@@ -2503,54 +2490,11 @@ function openPark(){
     if(!short)raf=requestAnimationFrame(animate);
   }
   animate(performance.now());
-  park.closePark=()=>{cancelAnimationFrame(raf);park.remove();homeView.inert=false;home()};
+  park.closePark=()=>{parkVisited=true;cancelAnimationFrame(raf);park.remove();homeView.inert=false;home()};
   park.lastElementChild.onclick=park.closePark;
-}
-
-function stopCelebration(){
-  const party=$('homeParty');
-  if(!party)return;
-  clearTimeout(party.finishTimer);
-  party.remove();
-  $('home').classList.remove('celebrating');
 }
 
 function celebrateHome(stars,reward,preview=false){
   mapRegion=0;arrivalFocus=0;home();
-  const host=$('home'),party=document.createElement('div');
-  party.id='homeParty';
-  party.innerHTML='<div class="reunion"><div class="party-gate"></div></div><div class="home-fanfare" role="status"><strong>Di nuovo insieme!</strong><span>75 livelli · 8 Mochi a casa</span></div>';
-  const tree=party.firstChild,banner=party.lastChild;
-  if(preview)banner.querySelector('span').textContent='Anteprima del finale';else banner.append(starBadge(stars));
-  if(reward)banner.append(amberAmount(reward,true));
-  const lea=new Image();lea.src=outfitFrame(0,0);lea.alt='Lea';tree.append(lea);
-  const places=[[39,66],[61,66],[29,62],[71,62],[18,57],[82,57],[10,65],[90,65]];
-  Object.keys(friends).forEach((key,i)=>{
-    const pet=new Image();pet.src='assets/'+key+'.webp';pet.alt=friends[key].name;
-    pet.style.cssText='--x:'+places[i][0]+'%;--y:'+places[i][1]+'%;--delay:'+(1.35+i*.27)+'s';
-    tree.append(pet)
-  });
-  for(let i=0;i<48;i++){
-    const petal=document.createElement('i');
-    petal.style.cssText='left:'+((i*37)%99)+'%;animation-delay:'+(3.1+i*.054)+'s';
-    party.append(petal);
-  }
-  host.append(party);
-  const source=$('trail').querySelector('[data-island="0"] image').getBoundingClientRect();
-  const dest=tree.getBoundingClientRect();
-  tree.style.setProperty('--start','translate('+(source.left+source.width/2-dest.left-dest.width/2)+'px,'+(source.top+source.height/2-dest.top-dest.height/2)+'px) scale('+source.width/dest.width+')');
-  host.classList.add('celebrating');
-  const short=matchMedia('(prefers-reduced-motion:reduce)').matches;
-  if(!short)tree.classList.add('arrive');
-  // A tap on the reunion advances once, without reaching a level behind it.
-  function epilogue(){
-    if(!party.isConnected)return;
-    stopCelebration();openComic(true);
-  }
-  party.onclick=epilogue;
-  party.finishTimer=setTimeout(()=>{
-    if(!short){tree.classList.replace('arrive','returning');party.classList.add('fade-party')}
-    host.classList.remove('celebrating');
-    party.finishTimer=setTimeout(epilogue,short?0:900);
-  },short?5000:9400);
+  openComic(true,preview?null:{stars,reward});
 }
