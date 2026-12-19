@@ -1043,12 +1043,12 @@ function explainNewBlocks(){
 let newIsland=null;
 let checkingLives=false;
 let pendingLoss=null;
-function showEmptyLives(energy,start,online){
+function showEmptyLives(energy,recheck,online){
   dialog('Vite esaurite');
   const panel=$('panel'), message=document.createElement('span');
   $('panelBody').replaceChildren(message);
   action('Al viaggio',()=>{closePanel();home()});
-  action('Ricontrolla',()=>{closePanel();withAvailableLife(start)});
+  action('Ricontrolla',()=>{closePanel();recheck()});
   const retry=$('panelActions').lastElementChild;
   const reminder=window.MochiLifeReminder;
   let reminderButton;
@@ -1119,13 +1119,22 @@ function showEmptyLives(energy,start,online){
   panel.addEventListener('close',onClose);
   refresh();
 }
-async function withAvailableLife(start){
+async function withAvailableLife(start,expectedOwner=null){
+  const retry=()=>withAvailableLife(start,expectedOwner);
   const token=sessionStorage.getItem('mochi-player-session');
   if(previewMode!=='real'){start();return}
+  if(expectedOwner&&!token){
+    dialog('Riprendi con il tuo account');
+    $('panelBody').textContent='Accedi con il profilo che ha iniziato questa partita.';
+    action('Al viaggio',closePanel);
+    action('Accedi',()=>{closePanel();openPlayerAccount(retry)});
+    return;
+  }
   if(!token){
+    lifeAccount=null;
     const energy=guestEnergy();
     if(energy.lives>0){window.MochiLifeReminder?.cancel();start();return}
-    showEmptyLives(energy,start,false);
+    showEmptyLives(energy,retry,false);
     return;
   }
   if(checkingLives)return;
@@ -1136,17 +1145,28 @@ async function withAvailableLife(start){
     const response=await playerFetch('/lives/mochi',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
     if(currentSequence!==sequence||sessionStorage.getItem('mochi-player-session')!==token)return;
     if(response.status===401){
+      autoJourney.disable();
       sessionStorage.removeItem('mochi-player-session');
+      updatePlayWardrobe(null,[]);
       lifeAccount=null;
       dialog('Accedi di nuovo');
       $('panelBody').textContent='La sessione è scaduta. Accedi per controllare le vite e continuare la partita.';
-      action('Accedi',()=>{closePanel();openPlayerAccount(()=>withAvailableLife(start))});
+      action('Accedi',()=>{closePanel();openPlayerAccount(retry)});
       action('Chiudi',closePanel);
       return;
     }
     if(!response.ok)throw Error();
     let energy=await response.json();
+    if(currentSequence!==sequence||sessionStorage.getItem('mochi-player-session')!==token)return;
     if(!/^[a-f0-9]{64}$/.test(energy.accountId))throw Error('Profilo non disponibile');
+    // The session may have been renewed as another player during the life check.
+    if(expectedOwner&&expectedOwner!==energy.accountId){
+      dialog('Questa partita è di un altro giocatore');
+      $('panelBody').textContent='Per riprenderla, esci dall’account attuale e accedi con quello di partenza.';
+      action('Al viaggio',closePanel);
+      action('Gestisci account',()=>{closePanel();openPlayerAccount(retry,'Sicurezza')});
+      return;
+    }
     lifeAccount=energy.accountId;
     const owner=lifeAccount;
     for(const requestId of pendingAccountLosses(owner)){
@@ -1161,19 +1181,19 @@ async function withAvailableLife(start){
     }
     if(currentSequence!==sequence||sessionStorage.getItem('mochi-player-session')!==token)return;
     if(energy.lives>0){window.MochiLifeReminder?.cancel();start();return}
-    showEmptyLives(energy,start,true);
+    showEmptyLives(energy,retry,true);
     return;
   }catch{
-    if(currentSequence!==sequence)return;
+    if(currentSequence!==sequence||sessionStorage.getItem('mochi-player-session')!==token)return;
     dialog('Connessione al viaggio');
     document.getElementById('panelBody').textContent='Non riesco a verificare le vite. Controlla la connessione e riprova.';
   }finally{checkingLives=false}
   action('Al viaggio',()=>{closePanel();home()});
-  action('Ricontrolla',()=>{closePanel();withAvailableLife(start)});
+  action('Ricontrolla',()=>{closePanel();retry()});
 }
 function retryLevel(){return withAvailableLife(()=>reset())}
 function enter(i,resume=null,deferNotes=false){
-  return withAvailableLife(()=>openLevel(i,resume,deferNotes));
+  return withAvailableLife(()=>openLevel(i,resume,deferNotes),resume?.owner);
 }
 function openLevel(i,resume,deferNotes){
   if(i>complete||!Radura.levels[i])return;
