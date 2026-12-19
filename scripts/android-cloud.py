@@ -165,6 +165,33 @@ def reminder_permission():
             return
     raise RuntimeError("Notification consent not requested")
 
+def check_album():
+    tap("^Home$")
+    tap("Livello 2 .*felci")
+    tap("^Pezzo 1$")
+    tap("Riga 2, colonna 6")
+    time.sleep(2)
+    tap("^Pezzo 2$")
+    tap("Riga 1, colonna 5")
+    find(r"\+3 bottoni")
+    tap("Al viaggio")
+    find("Livello 2 .*3 stelle su 3")
+    tap("^Mochi$")
+    tap("^Timo .*Un passo in più")
+    for angle in range(0,360,45):
+        position=find("^Ruota Timo di 45 gradi$")
+        time.sleep(.6)
+        capture("cloud-timo-"+str(angle))
+        shell("input","tap",*position)
+    find("^Ruota Timo di 45 gradi$")
+    capture("cloud-timo-360")
+    tap("^Chiudi$")
+    tap("^Home$")
+    find("Livello 2 .*3 stelle su 3")
+    tap("^Apri il profilo$")
+    find("Vite 5/5")
+    print("PASS second level, Timo rescue and eight steps in the album",flush=True)
+
 def check_reminder(token):
     pkg=ui["pkg"]
     permission="android.permission.POST_NOTIFICATIONS: granted=true"
@@ -269,4 +296,5 @@ with ExitStack() as stack:
         find("Vite 5/5")
         capture("cloud-after-read")
         print("PASS profile refill, background gift, idempotent retry, read receipt and full balance",flush=True)
+        check_album()
         check_reminder(token)
