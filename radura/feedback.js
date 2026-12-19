@@ -87,7 +87,38 @@ const Feedback=(()=>{
     }
     if(next>=0&&prefs.sound&&!document.hidden)fade(winds[windSlot],windVolume(),1600);
   }
+  // Three paired plucks and a sustained resolution at the logo reveal.
+  let entrance=!!document.getElementById('mochiEntrance');
+  if(entrance){
+    window.addEventListener('forestShown',()=>{entrance=false;resume()},{once:true});
+    const splash=document.getElementById('mochiEntrance');
+    function signature(){
+      if(!prefs.sound||!prefs.music||document.hidden||!entrance)return;
+      prepareSound();if(!audio||audio.state!=='running')return;
+      const start=audio.currentTime+.12;
+      for(const [offset,key] of [[0,50],[.12,69],[.52,74],[.92,78],[1.55,64],[1.96,69],[2.5,55],[2.56,71],[3,69],[3.56,62],[3.6,74]]){
+        for(const harmonic of [1,2,3.01]){
+          const tone=audio.createOscillator(),gain=audio.createGain(),t=start+offset;
+          tone.frequency.value=440*2**((key-69)/12)*harmonic;
+          const level=.12*prefs.music/(harmonic*harmonic);
+          gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(level,t+.026);
+          gain.gain.exponentialRampToValueAtTime(.00001,t+2.2/harmonic);
+          tone.connect(gain).connect(audio.destination);tone.start(t);tone.stop(t+2.25);
+        }
+      }
+    }
+    const playLogo=()=>{
+      if(!splash.classList.contains('ready'))return;
+      observer.disconnect();
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        prepareSound();
+        audio?.resume().then(signature).catch(()=>{});
+      }
+    };
+    const observer=new MutationObserver(playLogo);observer.observe(splash,{attributes:true});playLogo();
+  }
   function sync(){
+    if(entrance)return;
     if(region<0||document.hidden||!prefs.sound)return;
     const bed=beds[active];if(bed.paused)bed.play().catch(()=>{});
     const wind=winds[windSlot];if(windWorld>=0&&wind.paused)wind.play().catch(()=>{});

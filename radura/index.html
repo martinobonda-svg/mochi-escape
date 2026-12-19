@@ -21,10 +21,10 @@
 (()=>{
   const splash=document.getElementById('mochiEntrance');
   function finishEntrance(){
-    const unlock=()=>document.getElementById('home')?.removeAttribute('inert');
+    const unlock=()=>{if(!document.getElementById('leaComic'))document.getElementById('home')?.removeAttribute('inert')};
     if(document.getElementById('home'))unlock();
     else document.addEventListener('DOMContentLoaded',unlock,{once:true});
-    splash.remove();
+    splash.remove();window.dispatchEvent(new Event('forestShown'));
   }
   if(performance.getEntriesByType('navigation')[0]?.type==='reload'){window.MochiEntrance?.forestReady();finishEntrance();return}
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -61,10 +61,11 @@
       await Promise.race([Promise.all(images.map(imageReady)),delay(2500)]);
 
     });
-    if(reduced.matches){await homeReady;finishEntrance();return}
+    if(reduced.matches){await homeReady;window.dispatchEvent(new Event('beforeForestFade'));finishEntrance();return}
     await Promise.all([homeReady,delay(4600)]);
     splash.classList.add('handoff');
     await delay(980);
+    window.dispatchEvent(new Event('beforeForestFade'));
     splash.classList.add('leaving');
     await delay(1680);
     finishEntrance();

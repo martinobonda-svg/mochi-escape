@@ -1,6 +1,7 @@
 """Check the account destination actually shipped to Android players."""
 import argparse
 import os
+from pathlib import Path
 from zipfile import ZipFile
 
 
@@ -9,7 +10,7 @@ def verify(path, entry, expected):
         if archive.namelist().count(entry) != 1:
             raise SystemExit(f"{path}: expected one {entry}")
         if archive.read(entry) != expected:
-            raise SystemExit(f"{path}: packaged account destination differs from build configuration")
+            raise SystemExit(f"{path}: {entry} differs from source")
 
 
 if __name__ == "__main__":
@@ -23,4 +24,10 @@ if __name__ == "__main__":
         parser.error("online candidate requires PLAYER_API_ORIGIN")
     verify(args.apk, "assets/player-origin.txt", expected)
     verify(args.bundle, "base/assets/player-origin.txt", expected)
+    source = Path(__file__).resolve().parents[1] / "radura"
+    for filename in ("index.html", "stage.js", "storybook.css", "feedback.js", "play-shop.js", "puzzle.js", "wardrobe.js", "companion-magic.js"):
+        data = (source / filename).read_bytes()
+        verify(args.apk, "assets/" + filename, data)
+        verify(args.bundle, "base/assets/" + filename, data)
+    print("Game scripts, storybook and audio logic match in both packages.")
     print("Account destination verified in APK and AAB:", "online" if expected else "offline")

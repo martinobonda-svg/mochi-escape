@@ -505,3 +505,111 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 #panel[open]:is([data-kind=hintScene],[data-kind=marketScene]) #panelActions{position:absolute;inset:auto 4% 10%;margin:0;gap:6px}
 #panel[open]:is([data-kind=hintScene],[data-kind=marketScene]) #panelActions button{padding:7px 10px;min-height:40px}
 #panel[data-kind=marketScene] #panelBody>.amber-preview{position:absolute;left:50%;bottom:calc(100% + min(13.5vw,9.85dvh,60px));transform:translateX(-50%);width:min(27vw,19.65dvh,120px);height:min(27vw,19.65dvh,120px);margin:0}
+
+/* Passaporto */
+#home[data-tab=account] #room{width:100%;min-height:0;justify-content:flex-start;overflow:auto;padding:10px 4% 18px;margin:auto}
+#home[data-tab=account] #roomTitle{display:none}
+#home[data-tab=account] #roomContent{display:block;width:100%;margin:auto}
+.travel-pass{display:grid;gap:10px;text-align:left;color:#462e20}
+.travel-pass header,.travel-pass>button,#panel:has(.player-desk){
+ border:3px solid #bc9259;border-radius:22px;background:linear-gradient(115deg,#fff8e4,#f6dfb4);
+ box-shadow:inset 0 0 0 2px #fff3cc,0 4px #764727,0 7px 10px #30180b52}
+.travel-pass header{display:flex;align-items:center;padding:18px 10px;gap:4px;background:linear-gradient(#1b432f55,#112f2be8),url(islands/horizon-0.webp) center/cover;color:#fffae9;text-shadow:0 1px 3px #162616}
+.travel-pass header>img{width:33%;height:clamp(94px,18dvh,155px);object-fit:contain;filter:drop-shadow(0 5px 5px #32190877)}
+.travel-pass h3{margin:0;font:700 21px Georgia}
+.travel-pass p{margin:6px 0;font:600 14px/1.45 system-ui}
+.travel-pass .passport-friend{display:flex;align-items:center;gap:5px;border:1px dashed #deb977;background:#173d35bb;color:#fff4d8;border-radius:14px;min-height:43px;padding:5px 9px;font:700 13px system-ui}
+.travel-pass .passport-friend img{width:27px;height:27px;object-fit:contain}
+.travel-pass>button{display:flex;align-items:center;color:inherit;text-align:left;padding:9px 13px;gap:12px;border-radius:17px}
+.travel-pass>button:after{content:'›';font:700 28px Georgia;margin-left:auto;color:#835432}
+.travel-pass>button img{width:44px;height:44px;object-fit:contain}
+.travel-pass strong,.travel-pass small{display:block;font:700 19px Georgia}
+.travel-pass small{font:500 13px/1.35 system-ui;margin-top:3px}
+.travel-pass details{color:#fff3d4;background:#301c13a6;border-radius:13px;font:600 14px system-ui;padding:0 14px}
+.travel-pass summary{padding:12px 0;cursor:pointer}
+.travel-pass details button{display:block;width:100%;margin-bottom:10px}
+#panel:has(.player-desk){width:min(94vw,420px);max-width:94vw;max-height:88dvh;overflow:auto;padding:16px 16px 12px;color:#422c22}
+#panel:has(.player-desk) #panelTitle{font:700 24px Georgia;overflow-wrap:anywhere;margin:0 0 12px}
+#panel:has(.player-desk) #panelBody{font:500 15px/1.38 system-ui;max-height:none;overflow:visible;margin:0}
+#panel .player-desk{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;text-align:left;overflow-wrap:anywhere}
+.player-desk nav{display:flex;padding:4px;background:#d7bd93;border-radius:17px}
+.player-desk nav button{flex:1;background:none;color:#503b27;border:0;border-radius:14px;font:700 14px system-ui;min-height:42px;padding:2px}
+.player-desk nav [aria-pressed=true],#panel .player-desk .primary{background:linear-gradient(#427969,#214a43);color:#fff5db;text-shadow:none}
+#panel .player-desk p,#panel .player-desk h4{margin:0}
+.player-desk label{font:700 14px/1.45 system-ui}
+#panel .player-desk input{box-sizing:border-box;display:block;width:100%;margin:4px 0 0;background:#fffcf2;border:1px solid #be9868;border-radius:12px;padding:11px 12px;font:16px system-ui;color:#402919;box-shadow:inset 0 2px 3px #75521a21}
+#panel .player-desk .wood{width:100%;min-height:44px;font-size:15px;white-space:normal;margin:0 0 4px}
+#panel .player-desk [role=status]:empty{display:none}
+#panel .player-desk [role=status]:not(:empty){position:sticky;bottom:0;background:#fff8df;border-radius:12px;padding:9px;color:#7e3919}
+#panel .player-desk .quiet{box-shadow:none;background:none;border:0;text-decoration:underline;font:600 14px system-ui;color:#753e26;text-shadow:none;margin:0}
+#panel .player-desk .peer{padding-top:10px;border-top:1px dashed #aa8253;font-weight:bold}
+.player-desk .found-players:empty{display:none}
+.player-desk .life-total{color:#29584a;font-weight:bold}
+
+/* Tavola di apertura */
+#leaComic{position:fixed;inset:0;z-index:2147483645;background:radial-gradient(ellipse,#fff5d6,#efd6af);color:#362115;overflow:auto;animation:ink-in .55s both}
+.comic-page{height:100%;min-height:470px;width:min(100%,60dvh + 65px);margin:auto;box-sizing:border-box;padding:max(8px,env(safe-area-inset-top)) 11px max(10px,env(safe-area-inset-bottom));display:grid;grid-template-rows:auto 1fr auto;gap:7px}
+.comic-page header,.comic-page footer{display:flex;align-items:center;justify-content:space-between;min-height:49px}
+.comic-page header span{font:italic 900 clamp(21px,6.6vw,34px) Georgia;letter-spacing:-.7px}
+.comic-page header button{font:700 15px system-ui;color:#65412c;background:none;border:0;padding:12px}
+.comic-page footer span{color:#965027;letter-spacing:2px;font-size:12px}
+.comic-page footer button{font-size:16px;min-height:44px}
+.comic-grid{display:grid;grid-template-columns:52fr 48fr;grid-template-rows:33fr 29fr 38fr;min-height:0;gap:7px;isolation:isolate}
+.comic-grid article{position:relative;min-height:0;overflow:hidden;border:3px solid #392516;box-shadow:1px 2px #6c492e;background-position:center;background-size:cover;isolation:isolate}
+.comic-grid article:not(.inked){opacity:.22;filter:grayscale(1) sepia(.75);pointer-events:none}
+.comic-grid article:not(.inked) :is(p,b,strong){visibility:hidden}
+.comic-grid .inked{animation:ink-in .45s ease-out both}
+.comic-grid .picnic,.comic-grid .trail{grid-column:1/-1}
+.comic-grid .picnic{background-image:url(islands/overlook-0.webp);background-position:50% 87%}
+.comic-grid .gust{background:repeating-conic-gradient(from 28deg at 50% 60%,#fff5b9 0deg 4deg,#ffc04d 5deg 11deg,#e99235 12deg 13deg)}
+.comic-grid .call{background:radial-gradient(#c46c44 1.1px,transparent 1.4px) 0 0/5px 5px,#ffe1a0}
+.comic-grid .trail{background-image:url(islands/gate-scene-0.webp);background-position:center 55%}
+.comic-grid article img{position:absolute;height:75%;width:auto;bottom:0;left:6%;filter:drop-shadow(0 3px 2px #32150766)}
+.comic-grid .picnic img+img{left:auto;right:13%;height:51%;transform:scaleX(-1)}
+.comic-grid strong{position:absolute;top:0;left:0;z-index:2;padding:5px 8px;background:#ffe69a;border:solid #422a1b;border-width:0 2px 2px 0;font:italic 700 clamp(13px,3.8vw,18px)/1.1 Georgia;text-align:left;max-width:84%}
+.comic-grid p{position:absolute;top:19%;right:3%;z-index:2;max-width:51%;margin:0;padding:8px 13px;color:#291a14;background:#fffdf3;border:2px solid #321e16;border-radius:52% 47% 49% 45%;font:800 clamp(14px,3.9vw,20px)/1.14 system-ui;text-align:center;transform:rotate(-4deg);box-shadow:1px 2px #331e18}
+.comic-grid p:after{content:'';position:absolute;bottom:-12px;left:51%;width:14px;height:16px;background:#fffdf3;border-right:2px solid;border-bottom:2px solid;transform:skew(22deg) rotate(32deg)}
+.comic-grid .gust img:first-child{bottom:8%;left:10%;width:80%;height:73%;object-fit:contain}
+.comic-grid .gust img:last-child{height:40%;left:25%;bottom:15%;transform:rotate(-25deg)}
+.comic-grid .gust.inked img:last-child{animation:wind-pull 1.3s ease-in-out both}
+.comic-grid b{position:absolute;z-index:1;top:10%;left:5%;color:#fff3ba;font:italic 1000 clamp(19px,6vw,31px)/1 system-ui;transform:rotate(-10deg);-webkit-text-stroke:1px #461d13;text-shadow:2px 3px #ab371c}
+.comic-grid .call img{height:133%;left:50%;bottom:-54%;transform:translateX(-50%)}
+.comic-grid .call p{top:3%;right:10%;font-size:clamp(16px,4vw,23px)}
+.comic-grid .trail img{height:62%;left:4%}
+.comic-grid .trail p{top:24%;right:4%}
+.comic-grid .trail p:after{left:10%;transform:skew(-26deg) rotate(45deg)}
+@keyframes wind-pull{from{transform:translate(-68%,58%) rotate(9deg) scale(1.3)}to{transform:translate(24%,-50%) rotate(-38deg) scale(.67)}}
+@keyframes ink-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* La festa si svolge sull'isola iniziale, con navigazione sempre attiva. */
+#homeParty{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+#home #scrollMap{transition:opacity .8s}
+#home.celebrating #scrollMap{opacity:0}
+#homeParty .reunion{position:absolute;width:min(98%,65dvh,590px);aspect-ratio:1.52;top:60%;left:50%;translate:-50% -50%;background:url(islands/isle-0.webp) center/contain no-repeat}
+.reunion.arrive{animation:tree-rise 1.2s cubic-bezier(.2,.7,.25,1) both}
+.reunion.returning{animation:tree-fall .9s ease-in both}
+@keyframes tree-rise{from{transform:var(--start)}to{transform:none}}
+@keyframes tree-fall{to{transform:var(--start)}}
+.party-gate{position:absolute;left:36%;width:28%;bottom:44%;aspect-ratio:1;background:url(islands/door-0.webp) center/contain no-repeat;filter:drop-shadow(0 0 11px #fff6ac)}
+.arrive .party-gate{animation:gate-light 1s .65s both}
+@keyframes gate-light{from{opacity:0;transform:scale(.3)}}
+.reunion img{position:absolute;left:var(--x,50%);top:var(--y,64%);width:13%;height:27%;object-fit:contain;object-position:center bottom;transform:translate(-50%,-100%);filter:drop-shadow(0 3px 2px #35130e66)}
+.reunion img:first-of-type{height:41%;width:22%;z-index:1}
+.arrive img{animation:party-hop .86s var(--delay,1.1s) backwards,party-jump .56s 4.35s 3}
+@keyframes party-hop{0%{left:50%;top:44%;opacity:0;transform:translate(-50%,-100%) scale(.3)}45%{top:42%;opacity:1}85%{top:var(--y,64%)}94%{top:calc(var(--y,64%) - 3%)}}
+@keyframes party-jump{45%{transform:translate(-50%,-121%) rotate(4deg)}}
+.home-fanfare{position:absolute;top:clamp(115px,25%,240px);width:100%;text-align:center;color:#fff4d1;text-shadow:0 2px 3px #321708,1px 0 2px #321708,-1px -1px 2px #321708;font:700 16px system-ui}
+.home-fanfare strong{display:block;font:900 clamp(27px,8vw,42px)/1.15 Georgia}
+.home-fanfare>span{display:block;margin:4px auto}
+.home-fanfare .star-award{position:relative;inset:auto;transform:none;display:grid;font-size:23px;width:110px;height:34px}
+.arrive~.home-fanfare{animation:ink-in .7s 2.8s backwards}
+#homeParty>i{position:absolute;top:-20px;width:9px;height:16px;background:#f6b72e;border-radius:80% 0;animation:welcome-petals 3.8s linear both}
+#homeParty>i:nth-child(3n){background:#eb805b}
+#homeParty>i:nth-child(3n+1){background:#fff5c3}
+@keyframes welcome-petals{to{transform:translate(-22px,110dvh) rotate(510deg)}}
+.fade-party :is(.home-fanfare,img,.party-gate){opacity:0;transition:opacity .5s}
+@media(prefers-reduced-motion:reduce){#leaComic,#leaComic *,#homeParty *{animation:none!important}#home #scrollMap{transition:none}}
+
+
+#home.celebrating #scrollMap{pointer-events:none}
+#leaComic button:focus:not(:focus-visible){outline:none}
+@media(max-height:680px){.home-fanfare{top:21%}.home-fanfare strong{font-size:23px}.home-fanfare .star-award{font-size:16px;width:80px;height:24px}#homeParty .reunion{top:64%}}
