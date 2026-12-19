@@ -2472,7 +2472,8 @@ function openComic(ending=false,score=null){
     if(!art||short)return;
     // Stage just one page below the opaque current illustration. It is
     // excluded from navigation and accessibility until the reader asks.
-    art.ready?.then(()=>{
+    const speech=comic.firstElementChild.querySelector('blockquote').getAnimations?.()[0];
+    Promise.all([art.ready,speech?.finished.catch(()=>{})]).then(()=>{
       if(!comic.isConnected||turning||page+1!==n||comic.querySelector('.waiting-page'))return;
       const next=makeLeaf(n,art);
       next.classList.add('waiting-page');
@@ -2529,6 +2530,38 @@ function openComic(ending=false,score=null){
     const url=art.image.src;
     sheet.style.setProperty('--illustration','url("'+url+'")');
     sheet.innerHTML='<div class="leaf-art"></div><div class="leaf-light" aria-hidden="true"></div><p></p><blockquote></blockquote>';
+    // Sample the blurred extension once at thumbnail size. A live CSS blur
+    // forces the WebView to rebuild a filter surface as the sheet rotates.
+    const backdrop=document.createElement('canvas');
+    backdrop.className='leaf-backdrop';
+    backdrop.width=100;backdrop.height=150;
+    const paintBackdrop=()=>{
+      if(!art.image.naturalWidth)return;
+      const ctx=backdrop.getContext('2d',{alpha:false});
+      if(!ctx)return;
+      ctx.filter='blur(1.7px)';
+      ctx.drawImage(art.image,-6,-9,112,168);
+      sheet.prepend(backdrop);
+      // Feather only the two margins at source resolution. The animated
+      // layer then needs a transform alone, with no live full-screen mask.
+      const picture=document.createElement('canvas');
+      picture.width=art.image.naturalWidth;
+      picture.height=art.image.naturalHeight;
+      const ink=picture.getContext('2d',{willReadFrequently:true});
+      if(!ink)return;
+      ink.drawImage(art.image,0,0);
+      const fade=ink.createLinearGradient(0,0,0,picture.height);
+      fade.addColorStop(0,'transparent');
+      fade.addColorStop(1/15,'black');
+      fade.addColorStop(14/15,'black');
+      fade.addColorStop(1,'transparent');
+      ink.globalCompositeOperation='destination-in';
+      ink.fillStyle=fade;
+      ink.fillRect(0,0,picture.width,picture.height);
+      sheet.querySelector('.leaf-art').append(picture);
+    };
+    if(art.image.complete)paintBackdrop();
+    else art.image.addEventListener('load',paintBackdrop,{once:true});
     sheet.querySelector('p').textContent=scenes[n][0];
     sheet.querySelector('blockquote').textContent=scenes[n][1];
     if(n===0&&score){
@@ -2604,10 +2637,16 @@ function openComic(ending=false,score=null){
   comic.removeComic=()=>{
     if(!comic.isConnected)return;
     comic.remove();$('home').inert=false;
+    for(const animation of suspended)if(animation.playState==='paused')animation.play();
     if(ending){openPark();return}
     if(origin?.isConnected)origin.focus({preventScroll:true});
     try{localStorage.setItem('lea-prologue','seen')}catch{}
   };
+  // Inert blocks input but the map keeps animating behind the opaque book.
+  // Only resume loops that were running when the reader opened it.
+  const suspended=($('home').getAnimations?.({subtree:true})||[]).filter(animation=>
+    animation.playState==='running'&&animation.effect.getTiming().iterations===Infinity);
+  for(const animation of suspended)animation.pause();
   $('home').inert=true;document.body.append(comic);
   draw(0);
 }

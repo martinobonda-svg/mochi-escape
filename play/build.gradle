@@ -6,8 +6,8 @@ android {
         applicationId 'com.mochiescape.puzzle'
         minSdk 23
         targetSdk 36
-        versionCode 152
-        versionName '0.0.131'
+        versionCode 153
+        versionName '0.0.132'
     }
     sourceSets.main {
         java.srcDirs += 'generated/java'
