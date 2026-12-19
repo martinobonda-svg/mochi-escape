@@ -2467,7 +2467,19 @@ function openComic(ending=false,score=null){
   }
   function warmNeighbours(){
     for(const n of artwork.keys())if(Math.abs(n-page)>1)artwork.delete(n);
-    prepare(page-1);prepare(page+1);
+    prepare(page-1);
+    const n=page+1,art=prepare(n);
+    if(!art||short)return;
+    // Stage just one page below the opaque current illustration. It is
+    // excluded from navigation and accessibility until the reader asks.
+    art.ready?.then(()=>{
+      if(!comic.isConnected||turning||page+1!==n||comic.querySelector('.waiting-page'))return;
+      const next=makeLeaf(n,art);
+      next.classList.add('waiting-page');
+      next.inert=true;
+      next.setAttribute('aria-hidden','true');
+      comic.firstElementChild.after(next);
+    });
   }
   const transformAt=(direction,travel,angle,scale=1)=>
     'translate3d('+(-direction*travel)+'px,0,0) rotate('+(direction*angle)+'rad) scaleX('+scale+')';
@@ -2506,6 +2518,32 @@ function openComic(ending=false,score=null){
       warmNeighbours();
     },()=>{});
   }
+  function makeLeaf(n,art){
+    const leaf=document.createElement('div');
+    leaf.className='paper-leaf';
+    const sheet=document.createElement('article');
+    sheet.className='leaf-page';
+    sheet.dataset.scene=n+(ending?8:0);
+    if(ending&&!n)sheet.classList.add('homecoming');
+    leaf.append(sheet);
+    const url=art.image.src;
+    sheet.style.setProperty('--illustration','url("'+url+'")');
+    sheet.innerHTML='<div class="leaf-art"></div><div class="leaf-light" aria-hidden="true"></div><p></p><blockquote></blockquote>';
+    sheet.querySelector('p').textContent=scenes[n][0];
+    sheet.querySelector('blockquote').textContent=scenes[n][1];
+    if(n===0&&score){
+      const recap=document.createElement('div');recap.className='leaf-score';
+      recap.append(starBadge(score.stars));
+      if(score.reward)recap.append(amberAmount(score.reward,true));
+      sheet.append(recap);
+    }
+    if(!short)for(let i=0;i<8;i++){
+      const mote=document.createElement('i');
+      mote.style.cssText='left:'+(5+i*47%90)+'%;top:'+(23+i*29%58)+'%;animation-delay:-'+i*.73+'s';
+      sheet.querySelector('.leaf-light').append(mote);
+    }
+    return leaf;
+  }
   async function draw(delta){
     const art=prepare(page);
     const animate=delta&&!short;
@@ -2514,29 +2552,14 @@ function openComic(ending=false,score=null){
       await art.ready;
       if(!comic.isConnected)return;
     }
-    const leaf=document.createElement('div');
-    leaf.className='paper-leaf';
-    if(animate)leaf.classList.add('arriving-page');
-    const sheet=document.createElement('article');
-    sheet.className='leaf-page';
-    sheet.dataset.scene=page+(ending?8:0);
-    if(ending&&!page)sheet.classList.add('homecoming');
-    leaf.append(sheet);
-    const url=art.image.src;
-    sheet.style.setProperty('--illustration','url("'+url+'")');
-    sheet.innerHTML='<div class="leaf-art"></div><div class="leaf-light" aria-hidden="true"></div><p></p><blockquote></blockquote>';
-    sheet.querySelector('p').textContent=scenes[page][0];
-    sheet.querySelector('blockquote').textContent=scenes[page][1];
-    if(page===0&&score){
-      const recap=document.createElement('div');recap.className='leaf-score';
-      recap.append(starBadge(score.stars));
-      if(score.reward)recap.append(amberAmount(score.reward,true));
-      sheet.append(recap);
-    }
-    if(!short)for(let i=0;i<13;i++){
-      const mote=document.createElement('i');
-      mote.style.cssText='left:'+(5+i*47%90)+'%;top:'+(23+i*29%58)+'%;animation-delay:-'+i*.73+'s';
-      sheet.querySelector('.leaf-light').append(mote);
+    const staged=comic.querySelector('.waiting-page');
+    if(delta<0)staged?.remove();
+    const leaf=delta>0&&staged?staged:makeLeaf(page,art);
+    if(animate){
+      leaf.classList.remove('waiting-page');
+      leaf.inert=false;
+      leaf.removeAttribute('aria-hidden');
+      leaf.classList.add('arriving-page');
     }
     const last=page===scenes.length-1;
     const turn=document.createElement('button');
@@ -2554,7 +2577,8 @@ function openComic(ending=false,score=null){
       // Never detach the outgoing page. Reparenting restarts CSS animations.
       comic.classList.add('turning');
       comic.querySelectorAll('.fold').forEach(button=>button.remove());
-      comic.prepend(leaf,prev,turn,...corners);
+      if(!leaf.isConnected)front.after(leaf);
+      leaf.after(prev,turn,...corners);
       curl(front,delta,roll,other);
     }else{
       comic.replaceChildren(leaf,prev,turn,...corners);

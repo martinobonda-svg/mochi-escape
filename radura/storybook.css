@@ -628,7 +628,11 @@ body:has(#panel[open][data-variant]) #stage :is(#message,#again,#leave){visibili
 
 #leaComic.turning .fold{visibility:hidden}
 .paper-leaf{position:absolute;inset:0}
-.paper-leaf[data-turn]{pointer-events:none}
+.waiting-page{z-index:-1;pointer-events:none}
+.waiting-page *{animation-play-state:paused!important}
+.paper-leaf[data-turn]{z-index:1;pointer-events:none}
+.paper-leaf[data-turn] ~ .page-roll{z-index:2}
+.leaf-art{will-change:transform}
 .paper-leaf[data-turn="1"]{clip-path:inset(-150% 0 -150% -300%);transform-origin:right bottom}
 .paper-leaf[data-turn="-1"]{clip-path:inset(-150% -300% -150% 0);transform-origin:left bottom}
 .paper-leaf[data-turn]>.leaf-page{transform-origin:inherit}
