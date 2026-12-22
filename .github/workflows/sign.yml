@@ -1,0 +1,80 @@
+name: Mochi Escape 135 RC2
+on:
+  push:
+    branches: [codex/mochi-135-rc2-sign]
+permissions:
+  contents: read
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check exact reviewed packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --strict -c - <<'HASHES'
+          076de725d14b14450083b595009f112558b5c279b5ecd93a99994945ac177c39  MOCHI-ESCAPE-0.0.135-FREE-RC2-unsigned.apk
+          39a61f0bc23549bcc17e3e29aaa6161c741224064d93777a7cefcf5397cc1370  MOCHI-ESCAPE-0.0.135-FREE-RC2-unsigned.aab
+          HASHES
+          test "$(git ls-files | wc -l)" -eq 3
+      - name: Sign only these two binaries
+        shell: bash
+        env:
+          SIGNING_CONFIG: ${{ secrets.ANDROID_SIGNING_CONFIG }}
+        run: |
+          set -euo pipefail
+          umask 077
+          BT=$(dirname "$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)")
+          base=MOCHI-ESCAPE-0.0.135
+          src="$base-FREE-RC2-unsigned"
+          mkdir signed
+          export KEYFILE="$(mktemp "$RUNNER_TEMP/mochi.XXXXXXXX")"
+          trap 'rm -f -- "$KEYFILE"' EXIT
+          python3 - <<'PY'
+          import base64, json, os
+          with open(os.environ['KEYFILE'],'wb') as f:
+              f.write(base64.b64decode(json.loads(os.environ['SIGNING_CONFIG'])['keystore'],validate=True))
+          PY
+          KS_PASS=$(python3 -c 'import json,os;print(json.loads(os.environ["SIGNING_CONFIG"])["password"])')
+          unset SIGNING_CONFIG
+          export KS_PASS
+          expected=1664981479dbabd55fd7801fc1251d4c17d09eee20dd32176896f3910b7016a7
+          test "$(keytool -exportcert -alias game-release -keystore "$KEYFILE" -storepass:env KS_PASS | sha256sum | cut -d' ' -f1)" = "$expected"
+          "$BT/apksigner" sign --ks "$KEYFILE" --ks-key-alias game-release --ks-pass env:KS_PASS --key-pass env:KS_PASS --out "signed/$base.apk" "$src.apk"
+          jarsigner -keystore "$KEYFILE" -storepass:env KS_PASS -keypass:env KS_PASS -signedjar "signed/$base.aab" "$src.aab" game-release
+          unset KS_PASS
+          "$BT/apksigner" verify --print-certs "signed/$base.apk" > "$RUNNER_TEMP/signer.txt"
+          grep -Fi "certificate SHA-256 digest: $expected" "$RUNNER_TEMP/signer.txt"
+          jarsigner -verify "signed/$base.aab"
+          "$BT/aapt2" dump badging "signed/$base.apk" > "$RUNNER_TEMP/badge.txt"
+          grep -F "package: name='com.mochiescape.puzzle' versionCode='156' versionName='0.0.135'" "$RUNNER_TEMP/badge.txt"
+          sha256sum "signed/$base.apk" "signed/$base.aab"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mochi-free-135
+          path: |
+            signed/MOCHI-ESCAPE-0.0.135.apk
+            signed/MOCHI-ESCAPE-0.0.135.aab
+          if-no-files-found: error
+          retention-days: 7
+  phone:
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mochi-free-135
+      - name: Publish the verified Android installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release create mochi-0.0.135 MOCHI-ESCAPE-0.0.135.apk --target "$GITHUB_SHA" --prerelease --title "Mochi Escape 0.0.135" --notes "Versione gratuita per Android. Aggiorna Mochi Escape 0.0.134. Mochi Escape Test rimane separata. Il Bazar usa i bottoni d’ambra guadagnati giocando."
